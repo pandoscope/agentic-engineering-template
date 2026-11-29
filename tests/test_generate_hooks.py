@@ -6,6 +6,7 @@ the repo-owned hooks the stamped config delegates to.
 from __future__ import annotations
 
 import os
+import re
 import shlex
 import subprocess
 from dataclasses import dataclass
@@ -353,3 +354,54 @@ def test_repo_owned_hooks_get_a_seeded_config_of_their_own(
         vcs_ref="HEAD",
     )
     assert local.read_text() == "repos:\n  - repo: local\n    hooks: []\n"
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#256: the lint hook runs on glossary edits only"
+)
+@pytest.mark.parametrize(
+    ("roots", "triggers", "skips"),
+    [
+        (
+            "",
+            ["README.md", "docs/glossary/org.md"],
+            ["docs/README.md", "docs/conventions.md", "src/app.py"],
+        ),
+        (
+            "docs/glossary/ --roots docs/conventions.md 'docs/notes/*.md'",
+            [
+                "README.md",
+                "docs/glossary/org.md",
+                "docs/conventions.md",
+                "docs/notes/a.md",
+            ],
+            ["docs/notes/deep/a.md", "docs/conventions.md.bak", "src/app.py"],
+        ),
+    ],
+)
+def test_the_lint_hook_runs_when_a_lint_root_changes(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+    roots: str,
+    triggers: list[str],
+    skips: list[str],
+) -> None:
+    """A README edit can orphan a term, so it runs the lint as a glossary
+    edit does (review of #342): the README keeps the shared terms
+    reachable, and a trimmed index otherwise passed every local hook and
+    failed only in CI. The filter follows the roots answer."""
+    answers = {**base_answers, "agentic_disambiguate_roots": roots}
+    dst_path = render_answers(tmp_path, answers, "lint-files")
+
+    config = yaml.safe_load((dst_path / ".pre-commit-config.yaml").read_text())
+    (hook,) = [
+        hook
+        for repo in config["repos"]
+        for hook in repo.get("hooks", [])
+        if hook["id"] == "disambiguate-lint"
+    ]
+    pattern = re.compile(hook["files"])
+    for path in triggers:
+        assert pattern.search(path), f"{path} must run the lint ({hook['files']})"
+    for path in skips:
+        assert not pattern.search(path), f"{path} must not ({hook['files']})"

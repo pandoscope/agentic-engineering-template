@@ -93,6 +93,20 @@ def test_the_index_lists_the_shared_terms_by_slug(
     assert shared == sorted(shared), shared
 
 
+@pytest.mark.xfail(strict=True, reason="#256: the prose names the term unlinked")
+def test_the_prose_links_template_stamp_where_it_names_it(
+    tmp_path: Path, base_answers: dict[str, str]
+) -> None:
+    """The sentence above the index says "template stamp": linked there,
+    trimming the term's index line cannot leave an unlinked mention for
+    the drift check."""
+    dst = render_answers(tmp_path, base_answers, "empty")
+
+    text = (dst / "README.md").read_text(encoding="utf-8")
+    prose = text.split("## Glossary", 1)[1].split("\n- [", 1)[0]
+    assert "[template stamp](docs/glossary/template-stamp.md)" in prose, prose
+
+
 def test_an_existing_readme_is_left_untouched(
     tmp_path: Path, base_answers: dict[str, str]
 ) -> None:

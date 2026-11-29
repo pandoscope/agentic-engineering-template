@@ -68,11 +68,12 @@ agentic_disambiguate_version:
 
 # Template-managed like the pin above: the major of @commitlint/cli
 # that the commitlint hook's pinned rev carries. The hook's preset is
-# pinned to it, so a new preset major cannot pair with an older CLI.
+# pinned to it, so a new preset major cannot pair with an older CLI,
+# and the PR commitlint job installs it, so CI and the hook agree.
 # Bump it with the hook rev.
 agentic_commitlint_major:
   type: str
-  help: "Major of @commitlint/cli the commitlint hook rev carries; the preset is pinned to it."
+  help: "Major of @commitlint/cli the commitlint hook rev carries; the hook's preset and the PR commitlint job use it."
   default: "20"
   when: false
 

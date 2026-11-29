@@ -119,10 +119,12 @@ jobs:
       # resolves the config's `extends` preset from the REPO directory,
       # so a cache-only install dies with MODULE_NOT_FOUND in every
       # repo that carries no node_modules of its own. --no-save keeps
-      # the lockfile-less repos clean; CI discards the directory.
+      # the lockfile-less repos clean; CI discards the directory. The
+      # major is the commitlint hook's, so CI and the hook judge a
+      # message with the same rules.
       - name: Lint every commit on this PR
         run: |
-          npm install --no-save --no-audit --no-fund @commitlint/cli@19 @commitlint/config-conventional@19
+          npm install --no-save --no-audit --no-fund @commitlint/cli@{{ agentic_commitlint_major }} @commitlint/config-conventional@{{ agentic_commitlint_major }}
           npx --no-install commitlint --config commitlint.config.mjs --from {% raw %}${{ github.event.pull_request.base.sha }}{% endraw %} --to {% raw %}${{ github.event.pull_request.head.sha }}{% endraw %}
 
   # Linear history (skills#147): a working branch is rebased onto

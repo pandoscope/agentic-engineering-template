@@ -170,8 +170,9 @@ def test_github_forge_ships_lint_workflow_with_prek_job(
             "${{ github.ref }}",
             # commitlint resolves the `extends` preset from the repo
             # directory, so the preset is installed there — a cache-only
-            # `npx -p` install dies with MODULE_NOT_FOUND (#137).
-            "npm install --no-save --no-audit --no-fund @commitlint/cli@19 @commitlint/config-conventional@19",
+            # `npx -p` install dies with MODULE_NOT_FOUND (#137). The
+            # version is the hook's, pinned in test_generate_hooks.
+            "npm install --no-save --no-audit --no-fund @commitlint/cli@",
             "npx --no-install commitlint --config commitlint.config.mjs",
         ],
     )

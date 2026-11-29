@@ -314,6 +314,29 @@ def test_commitlint_hook_pins_the_config_to_its_cli_major(
     assert commitlint_hook(PROJECT_ROOT / ".pre-commit-config.yaml") == hook
 
 
+def test_commitlint_ci_job_checks_with_the_hooks_major(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    """The PR commitlint job installs the major the local hook runs.
+
+    The job installed CLI and preset 19 while the hook ran 20, so a
+    commit message was judged by two versions (review of #342,
+    finding 1).
+    """
+    dst_path = render_answers(tmp_path, base_answers, "commitlint-ci-major")
+
+    hook = commitlint_hook(dst_path / ".pre-commit-config.yaml")
+    major = COMMITLINT_HOOK_CLI_MAJOR[hook["rev"]]
+    check_file_contents(
+        dst_path / ".github" / "workflows" / "lint.yml",
+        [
+            "npm install --no-save --no-audit --no-fund"
+            f" @commitlint/cli@{major} @commitlint/config-conventional@{major}\n",
+        ],
+    )
+
+
 def test_repo_owned_hooks_pass_while_the_seeded_config_is_hookless(
     tmp_path: Path,
     base_answers: dict[str, str],

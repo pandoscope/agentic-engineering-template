@@ -15,7 +15,6 @@ import os
 import subprocess
 from pathlib import Path
 
-import pytest
 import yaml
 
 from tests.render_support import render_answers
@@ -64,7 +63,6 @@ def _run(tmp_path: Path, repo: Path, script: str) -> subprocess.CompletedProcess
     )
 
 
-@pytest.mark.xfail(strict=True, reason="#256: the job blames the template")
 def test_pruned_terms_alone_point_at_the_prune(
     tmp_path: Path, base_answers: dict[str, str]
 ) -> None:

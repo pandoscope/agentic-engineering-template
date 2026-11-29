@@ -88,6 +88,14 @@ jobs:
           if [ -n "$(git status --porcelain)" ]; then
             git status --porcelain
             git diff
+            # Deleted term files and nothing else: the template agrees
+            # with the repo, which carries terms it no longer links (a
+            # trimmed README index, say). The prune is the fix (#256).
+            others="$(git status --porcelain | grep -vE '^ D docs/glossary/[^/]+\.md$' || true)"
+            if [ -z "$others" ]; then
+              echo "::error::Only glossary terms differ from the stamped template ($stamped): nothing links them any more, so the prune removes them. Run scripts/ci/prune_glossary.sh and commit the deletions."
+              exit 1
+            fi
             echo "::error::Vendored files differ from the stamped template ($stamped). These files are template-owned: change them in the template repo and let the release fan-out deliver the update, or revert the local edit."
             exit 1
           fi

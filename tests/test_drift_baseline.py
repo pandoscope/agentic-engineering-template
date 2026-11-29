@@ -10,6 +10,7 @@ copier task and the template-update workflow both run it.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -75,6 +76,33 @@ def test_an_existing_baseline_is_left_alone(tmp_path: Path) -> None:
 
     assert result.returncode == 0, result.stderr
     assert (repo / BASELINE).read_text() == sentinel
+
+
+@pytest.mark.xfail(strict=True, reason="#256: the seed runs on outside a work tree")
+def test_outside_a_git_work_tree_the_seed_says_so_and_writes_nothing(
+    tmp_path: Path,
+) -> None:
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    shutil.copytree(PROJECT_ROOT / "docs", plain / "docs")
+    (plain / "scripts" / "ci").mkdir(parents=True)
+    shutil.copy2(SCRIPT, plain / "scripts" / "ci" / SCRIPT.name)
+    (plain / "scripts" / "ci" / "disambiguate-version").write_text(f"{_pin()}\n")
+    (plain / "README.md").write_text("# Plain\n")
+
+    result = subprocess.run(
+        ["bash", "scripts/ci/drift_baseline.sh"],
+        cwd=plain,
+        capture_output=True,
+        text=True,
+        env={**os.environ, "GIT_CEILING_DIRECTORIES": str(tmp_path)},
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip().splitlines() == [
+        "drift_baseline: not inside a git work tree, nothing to seed"
+    ]
+    assert not (plain / BASELINE).exists()
 
 
 def test_the_stamped_seed_is_not_executable(

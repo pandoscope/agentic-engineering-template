@@ -13,6 +13,7 @@ time), pinned identical here like the shared workflows are.
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -182,6 +183,36 @@ def test_a_repo_without_a_glossary_has_nothing_to_prune(tmp_path: Path) -> None:
 
     assert result.returncode == 0, result.stderr
     assert "nothing to prune" in result.stdout
+
+
+@pytest.mark.xfail(strict=True, reason="#256: the script runs on outside a work tree")
+def test_outside_a_git_work_tree_the_prune_says_so_and_does_nothing(
+    tmp_path: Path,
+) -> None:
+    """copier may render into a plain directory; the task is then a no-op
+    that says why, never a prune of whatever directory it was run from."""
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    shutil.copytree(PROJECT_ROOT / "docs", plain / "docs")
+    (plain / "scripts" / "ci").mkdir(parents=True)
+    shutil.copy2(SCRIPT, plain / "scripts" / "ci" / SCRIPT.name)
+    (plain / "scripts" / "ci" / "disambiguate-version").write_text(f"{_pin()}\n")
+    (plain / "README.md").write_text("# Plain\n")
+    terms = _terms(plain)
+
+    result = subprocess.run(
+        ["bash", "scripts/ci/prune_glossary.sh"],
+        cwd=plain,
+        capture_output=True,
+        text=True,
+        env={**os.environ, "GIT_CEILING_DIRECTORIES": str(tmp_path)},
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip().splitlines() == [
+        "prune_glossary: not inside a git work tree, nothing to prune"
+    ]
+    assert _terms(plain) == terms
 
 
 def test_a_missing_pin_is_its_own_loud_failure(tmp_path: Path) -> None:

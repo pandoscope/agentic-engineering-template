@@ -194,6 +194,16 @@ _subdirectory: "{{ agentic_subtemplate }}"
 # repos instead of copying (a copy would be empty — skills install post-render).
 _preserve_symlinks: true
 _answers_file: .copier-answers.agentic.yml
+# The README is rendered on copy only (#256). It is a seed like the
+# _skip_if_exists files below, but its glossary index changes whenever
+# the shared term set does, and `copier update` merges a skip-if-exists
+# file once the repo has removed any stamped file, as the glossary prune
+# does: a trimmed index then conflicts on every such release. Excluded on
+# update, neither the old nor the new render carries a README, so the
+# repo's own is never merged. A stopgap: pandoscope/pandoscope#73 plans
+# to compose the README from fragments with a generated glossary section.
+_exclude:
+  - "{% if agentic_subtemplate == 'template' and _copier_operation == 'update' %}README.md{% endif %}"
 # Seeded once, never overwritten on `copier update` — rich repo-local rules
 # live there so AGENTS.md updates never conflict with hand-written content.
 _skip_if_exists:

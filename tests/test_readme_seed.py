@@ -118,7 +118,6 @@ def test_a_stamp_into_an_empty_git_repo_keeps_every_term_through_the_prune(
     assert _terms(dst) == before, f"prune removed {sorted(before - _terms(dst))}"
 
 
-@pytest.mark.xfail(strict=True, reason="#256: copier update still merges the README")
 def test_an_update_leaves_a_trimmed_readme_alone(
     tmp_path: Path, base_answers: dict[str, str]
 ) -> None:

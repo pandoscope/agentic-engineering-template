@@ -94,6 +94,9 @@ repos:
         entry: bash -c 'p=$(printf %s "${PUSH_BLOCKLIST:-}" | tr -d "\r\n" | sed "s/=[^|]*//g;s/||*/|/g;s/^|//;s/|$//"); [ -z "$p" ] || ! grep -IilE -- "$p" "$@"' --
         language: system
         stages: [commit-msg]
+  # The rev carries @commitlint/cli 20; the preset is pinned to that
+  # major, since a newer preset major needs rules the older CLI lacks.
+  # Bump it with the rev, as copier.yml's agentic_commitlint_major.
   - repo: https://github.com/alessandrojcm/commitlint-pre-commit-hook
     rev: v9.24.0
     hooks:

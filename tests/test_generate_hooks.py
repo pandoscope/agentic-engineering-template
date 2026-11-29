@@ -271,6 +271,49 @@ def test_commitlint_config_rejects_fixup_and_squash_commits(
     )
 
 
+# The @commitlint/cli major each pinned hook rev carries, read from
+# the hook repository's package.json at that tag. A bumped rev fails
+# the pin test below until its major is entered here.
+COMMITLINT_HOOK_CLI_MAJOR = {"v9.24.0": "20"}
+
+
+def commitlint_hook(config: Path) -> dict:
+    """The commitlint hook repo entry of a pre-commit config.
+
+    @param config: path to a `.pre-commit-config.yaml`
+    @returns: the `repos` entry whose url is the commitlint hook
+    @raises StopIteration: the config carries no commitlint hook
+    """
+    stamped = yaml.safe_load(config.read_text())
+    return next(
+        repo
+        for repo in stamped["repos"]
+        if repo["repo"].endswith("/commitlint-pre-commit-hook")
+    )
+
+
+def test_commitlint_hook_pins_the_config_to_its_cli_major(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    """The preset is pinned to the major of the CLI the hook rev carries.
+
+    Unpinned, every hook environment built after
+    @commitlint/config-conventional 21.3.0 paired that preset with the
+    hook's CLI 20 and died on "Found rules without implementation:
+    header-breaking-change" (review of #342, finding 0). The repo's
+    own config, which diverges from the render, carries the same entry.
+    """
+    dst_path = render_answers(tmp_path, base_answers, "commitlint-pin")
+
+    hook = commitlint_hook(dst_path / ".pre-commit-config.yaml")
+    major = COMMITLINT_HOOK_CLI_MAJOR[hook["rev"]]
+    assert hook["hooks"][0]["additional_dependencies"] == [
+        f"@commitlint/config-conventional@{major}"
+    ]
+    assert commitlint_hook(PROJECT_ROOT / ".pre-commit-config.yaml") == hook
+
+
 def test_repo_owned_hooks_pass_while_the_seeded_config_is_hookless(
     tmp_path: Path,
     base_answers: dict[str, str],

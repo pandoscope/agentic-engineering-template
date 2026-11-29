@@ -13,12 +13,13 @@ from __future__ import annotations
 
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 
-import pytest
-
 import copier
+import pytest
+import yaml
 
 from tests.render_support import PROJECT_ROOT, check_file_contents, render_answers
 from tests.test_shared_glossary import SHARED_TERMS
@@ -215,3 +216,43 @@ def test_an_update_leaves_a_trimmed_readme_alone(
     ).stdout
     assert "README.md" not in status, status
     assert readme.read_text(encoding="utf-8") == trimmed
+
+
+def test_a_fresh_stamp_passes_its_own_glossary_hooks(
+    tmp_path: Path, base_answers: dict[str, str]
+) -> None:
+    """The claim of #256 itself: a stamp into a new, empty repo passes
+    the `disambiguate --lint` and `--drift` hooks it ships.
+
+    The hooks' own entries run, at the pin the stamp renders, after the
+    prune the copy task runs. No drift baseline is seeded, so a finding
+    fails here instead of being grandfathered.
+    """
+    if shutil.which("uvx") is None:
+        pytest.skip("the hooks run disambiguate through uvx")
+    dst = tmp_path / "fresh"
+    dst.mkdir()
+    _git(dst, "init", "-q", "-b", "main")
+    render_answers(tmp_path, base_answers, "fresh")
+    subprocess.run(
+        ["bash", "scripts/ci/prune_glossary.sh"],
+        cwd=dst,
+        check=True,
+        capture_output=True,
+    )
+
+    pin = (dst / "scripts" / "ci" / "disambiguate-version").read_text().strip()
+    config = yaml.safe_load((dst / ".pre-commit-config.yaml").read_text())
+    entries = {
+        hook["id"]: hook["entry"]
+        for repo in config["repos"]
+        for hook in repo.get("hooks", [])
+        if hook["id"] in {"disambiguate-lint", "disambiguate-drift"}
+    }
+    assert set(entries) == {"disambiguate-lint", "disambiguate-drift"}
+    for hook_id, entry in sorted(entries.items()):
+        assert f"disambiguate=={pin} " in entry, f"{hook_id} runs the pin: {entry}"
+        result = subprocess.run(
+            shlex.split(entry), cwd=dst, capture_output=True, text=True
+        )
+        assert result.returncode == 0, f"{hook_id}:\n{result.stdout}{result.stderr}"

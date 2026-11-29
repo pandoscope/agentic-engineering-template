@@ -78,7 +78,6 @@ def test_an_existing_baseline_is_left_alone(tmp_path: Path) -> None:
     assert (repo / BASELINE).read_text() == sentinel
 
 
-@pytest.mark.xfail(strict=True, reason="#256: the seed runs on outside a work tree")
 def test_outside_a_git_work_tree_the_seed_says_so_and_writes_nothing(
     tmp_path: Path,
 ) -> None:

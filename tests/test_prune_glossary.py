@@ -185,7 +185,6 @@ def test_a_repo_without_a_glossary_has_nothing_to_prune(tmp_path: Path) -> None:
     assert "nothing to prune" in result.stdout
 
 
-@pytest.mark.xfail(strict=True, reason="#256: the script runs on outside a work tree")
 def test_outside_a_git_work_tree_the_prune_says_so_and_does_nothing(
     tmp_path: Path,
 ) -> None:

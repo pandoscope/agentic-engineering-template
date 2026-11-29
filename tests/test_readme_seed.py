@@ -12,6 +12,7 @@ the prune's roots reach them whether or not the prune counts mentions
 from __future__ import annotations
 
 from pathlib import Path
+import re
 import shutil
 import subprocess
 
@@ -76,6 +77,21 @@ def test_an_empty_target_gets_a_readme_with_name_description_and_index(
     text = readme.read_text(encoding="utf-8")
     for term in sorted(SHARED_TERMS | {"snake-farm"}):
         assert f"(docs/glossary/{term}.md)" in text, f"index misses {term}"
+
+
+@pytest.mark.xfail(strict=True, reason="#256: the index is sorted by file name")
+def test_the_index_lists_the_shared_terms_by_slug(
+    tmp_path: Path, base_answers: dict[str, str]
+) -> None:
+    """By slug, so "Org" comes before "Org genome": sorted by file name,
+    the `-` of `org-genome.md` would sort before the `.` of `org.md`."""
+    dst = render_answers(tmp_path, base_answers, "empty")
+
+    text = (dst / "README.md").read_text(encoding="utf-8")
+    slugs = re.findall(r"^- \[[^]]+\]\(docs/glossary/([a-z0-9-]+)\.md\)$", text, re.M)
+    shared = slugs[1:]
+    assert slugs[0] == "snake-farm", "the project's own term comes first"
+    assert shared == sorted(shared), shared
 
 
 def test_an_existing_readme_is_left_untouched(

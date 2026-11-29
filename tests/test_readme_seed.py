@@ -79,7 +79,6 @@ def test_an_empty_target_gets_a_readme_with_name_description_and_index(
         assert f"(docs/glossary/{term}.md)" in text, f"index misses {term}"
 
 
-@pytest.mark.xfail(strict=True, reason="#256: the index is sorted by file name")
 def test_the_index_lists_the_shared_terms_by_slug(
     tmp_path: Path, base_answers: dict[str, str]
 ) -> None:

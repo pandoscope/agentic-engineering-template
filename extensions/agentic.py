@@ -46,7 +46,7 @@ def shared_glossary_terms() -> list[tuple[str, str]]:
     term is a jinja file and is linked by the template directly.
     """
     terms: list[tuple[str, str]] = []
-    for path in sorted(_GLOSSARY_DIR.glob("*.md")):
+    for path in sorted(_GLOSSARY_DIR.glob("*.md"), key=lambda p: p.stem):
         heading = path.read_text(encoding="utf-8").splitlines()[0]
         terms.append((path.stem, heading.lstrip("#").strip()))
     return terms

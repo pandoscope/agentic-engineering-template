@@ -93,7 +93,6 @@ def test_the_index_lists_the_shared_terms_by_slug(
     assert shared == sorted(shared), shared
 
 
-@pytest.mark.xfail(strict=True, reason="#256: the prose names the term unlinked")
 def test_the_prose_links_template_stamp_where_it_names_it(
     tmp_path: Path, base_answers: dict[str, str]
 ) -> None:

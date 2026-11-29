@@ -356,9 +356,6 @@ def test_repo_owned_hooks_get_a_seeded_config_of_their_own(
     assert local.read_text() == "repos:\n  - repo: local\n    hooks: []\n"
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#256: the lint hook runs on glossary edits only"
-)
 @pytest.mark.parametrize(
     ("roots", "triggers", "skips"),
     [

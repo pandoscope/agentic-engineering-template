@@ -420,7 +420,7 @@ def test_disambiguate_version_pins_hook_and_docs_commands(
         [
             "disambiguate-lint",
             "entry: uvx disambiguate==0.9.9 --lint",
-            "files: ^docs/glossary/",
+            "files: '^(docs/glossary/|README\\.md$)'",
         ],
     )
 

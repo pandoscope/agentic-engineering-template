@@ -158,7 +158,9 @@ repos:
         name: disambiguate --lint
         entry: uvx disambiguate=={{ agentic_disambiguate_version }} --lint{% if agentic_disambiguate_roots %} {{ agentic_disambiguate_roots }}{% endif %}
         language: system
-        files: ^docs/glossary/
+        # The glossary and every lint root (#256): a README edit can
+        # orphan a term as surely as a glossary edit can.
+        files: '{{ disambiguate_lint_files(agentic_disambiguate_roots) | replace("'", "''") }}'
         pass_filenames: false
       # Prose reachable from the roots that names a term without linking
       # it, or uses an avoided spelling (#267). .drift-baseline.json

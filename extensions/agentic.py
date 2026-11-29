@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -50,6 +51,63 @@ def shared_glossary_terms() -> list[tuple[str, str]]:
         heading = path.read_text(encoding="utf-8").splitlines()[0]
         terms.append((path.stem, heading.lstrip("#").strip()))
     return terms
+
+
+# Regex metacharacters a lint root may contain; a glob's `*` and `?`
+# are translated, not escaped. Only these are escaped because prek
+# compiles `files` with Rust's regex, which refuses some escapes Python's
+# re.escape emits.
+_REGEX_SPECIAL = frozenset(".^$+()[]{}|\\")
+
+
+def _glob_regex(glob: str) -> str:
+    out: list[str] = []
+    i = 0
+    while i < len(glob):
+        if glob.startswith("**", i):
+            out.append(".*")
+            i += 2
+            continue
+        char = glob[i]
+        if char == "*":
+            out.append("[^/]*")
+        elif char == "?":
+            out.append("[^/]")
+        elif char in _REGEX_SPECIAL:
+            out.append("\\" + char)
+        else:
+            out.append(char)
+        i += 1
+    return "".join(out)
+
+
+def disambiguate_lint_files(roots: str) -> str:
+    """The `files` filter of the glossary lint hook: the glossary and its roots.
+
+    The lint judges reachability from its roots, so an edit to a root
+    can orphan a term as surely as an edit to the glossary (#256). Every
+    path in the roots answer counts (the `--roots` values, a `--glossary`
+    directory, a bare path), and README.md always does: it is
+    disambiguate's default root and the seeded README keeps the shared
+    terms reachable; a spurious run costs one lint. A path ending in `/`
+    matches what lies under it, a glob matches as disambiguate expands
+    it, anything else matches exactly.
+    """
+    try:
+        tokens = shlex.split(roots or "")
+    except ValueError:
+        tokens = (roots or "").split()
+    paths = ["docs/glossary/", "README.md"]
+    for token in tokens:
+        if token.startswith("-"):
+            token = token.partition("=")[2]
+        token = token.removeprefix("./")
+        if token and token not in paths:
+            paths.append(token)
+    alternatives = [
+        _glob_regex(path) + ("" if path.endswith("/") else "$") for path in paths
+    ]
+    return "^(" + "|".join(alternatives) + ")"
 
 
 def _git_remote_url() -> str | None:
@@ -113,3 +171,4 @@ class AgenticExtension(Extension):
         environment.globals["resolve_repo_owner"] = resolve_repo_owner
         environment.globals["reference_keywords"] = reference_keywords
         environment.globals["shared_glossary_terms"] = shared_glossary_terms
+        environment.globals["disambiguate_lint_files"] = disambiguate_lint_files

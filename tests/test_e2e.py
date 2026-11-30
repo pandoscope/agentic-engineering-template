@@ -286,9 +286,8 @@ def test_reporting_tasks_cannot_roll_back_a_render() -> None:
 
     Copier rolls the whole render back on a non-zero task, so
     `scripts/doctor.sh` exiting on a missing host tool loses the stamp
-    entirely. `gh` is deliberately absent from remote agent sessions —
-    the repo CLAUDE.md files say to use forge MCP tools instead — which
-    makes the abort the normal case there rather than an edge one.
+    entirely. `gh` is deliberately absent from remote agent sessions,
+    which makes the abort the normal case there rather than an edge one.
 
     Asserted on the task string because that is where the tolerance
     lives: doctor's own exit code stays meaningful when invoked directly,

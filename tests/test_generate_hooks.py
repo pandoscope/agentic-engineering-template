@@ -6,6 +6,7 @@ the repo-owned hooks the stamped config delegates to.
 from __future__ import annotations
 
 import os
+import re
 import shlex
 import subprocess
 from dataclasses import dataclass
@@ -270,6 +271,72 @@ def test_commitlint_config_rejects_fixup_and_squash_commits(
     )
 
 
+# The @commitlint/cli major each pinned hook rev carries, read from
+# the hook repository's package.json at that tag. A bumped rev fails
+# the pin test below until its major is entered here.
+COMMITLINT_HOOK_CLI_MAJOR = {"v9.24.0": "20"}
+
+
+def commitlint_hook(config: Path) -> dict:
+    """The commitlint hook repo entry of a pre-commit config.
+
+    @param config: path to a `.pre-commit-config.yaml`
+    @returns: the `repos` entry whose url is the commitlint hook
+    @raises StopIteration: the config carries no commitlint hook
+    """
+    stamped = yaml.safe_load(config.read_text())
+    return next(
+        repo
+        for repo in stamped["repos"]
+        if repo["repo"].endswith("/commitlint-pre-commit-hook")
+    )
+
+
+def test_commitlint_hook_pins_the_config_to_its_cli_major(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    """The preset is pinned to the major of the CLI the hook rev carries.
+
+    Unpinned, every hook environment built after
+    @commitlint/config-conventional 21.3.0 paired that preset with the
+    hook's CLI 20 and died on "Found rules without implementation:
+    header-breaking-change" (review of #342, finding 0). The repo's
+    own config, which diverges from the render, carries the same entry.
+    """
+    dst_path = render_answers(tmp_path, base_answers, "commitlint-pin")
+
+    hook = commitlint_hook(dst_path / ".pre-commit-config.yaml")
+    major = COMMITLINT_HOOK_CLI_MAJOR[hook["rev"]]
+    assert hook["hooks"][0]["additional_dependencies"] == [
+        f"@commitlint/config-conventional@{major}"
+    ]
+    assert commitlint_hook(PROJECT_ROOT / ".pre-commit-config.yaml") == hook
+
+
+def test_commitlint_ci_job_checks_with_the_hooks_major(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    """The PR commitlint job installs the major the local hook runs.
+
+    The job installed CLI and preset 19 while the hook ran 20, so a
+    commit message was judged by two versions (review of #342,
+    finding 1).
+    """
+    dst_path = render_answers(tmp_path, base_answers, "commitlint-ci-major")
+
+    hook = commitlint_hook(dst_path / ".pre-commit-config.yaml")
+    major = COMMITLINT_HOOK_CLI_MAJOR[hook["rev"]]
+    check_file_contents(
+        dst_path / ".github" / "workflows" / "lint.yml",
+        [
+            "npm install --no-save --no-audit --no-fund"
+            f" @commitlint/cli@{major} @commitlint/config-conventional@{major}\n",
+        ],
+    )
+
+
 def test_repo_owned_hooks_pass_while_the_seeded_config_is_hookless(
     tmp_path: Path,
     base_answers: dict[str, str],
@@ -353,3 +420,51 @@ def test_repo_owned_hooks_get_a_seeded_config_of_their_own(
         vcs_ref="HEAD",
     )
     assert local.read_text() == "repos:\n  - repo: local\n    hooks: []\n"
+
+
+@pytest.mark.parametrize(
+    ("roots", "triggers", "skips"),
+    [
+        (
+            "",
+            ["README.md", "docs/glossary/org.md"],
+            ["docs/README.md", "docs/conventions.md", "src/app.py"],
+        ),
+        (
+            "docs/glossary/ --roots docs/conventions.md 'docs/notes/*.md'",
+            [
+                "README.md",
+                "docs/glossary/org.md",
+                "docs/conventions.md",
+                "docs/notes/a.md",
+            ],
+            ["docs/notes/deep/a.md", "docs/conventions.md.bak", "src/app.py"],
+        ),
+    ],
+)
+def test_the_lint_hook_runs_when_a_lint_root_changes(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+    roots: str,
+    triggers: list[str],
+    skips: list[str],
+) -> None:
+    """A README edit can orphan a term, so it runs the lint as a glossary
+    edit does (review of #342): the README keeps the shared terms
+    reachable, and a trimmed index otherwise passed every local hook and
+    failed only in CI. The filter follows the roots answer."""
+    answers = {**base_answers, "agentic_disambiguate_roots": roots}
+    dst_path = render_answers(tmp_path, answers, "lint-files")
+
+    config = yaml.safe_load((dst_path / ".pre-commit-config.yaml").read_text())
+    (hook,) = [
+        hook
+        for repo in config["repos"]
+        for hook in repo.get("hooks", [])
+        if hook["id"] == "disambiguate-lint"
+    ]
+    pattern = re.compile(hook["files"])
+    for path in triggers:
+        assert pattern.search(path), f"{path} must run the lint ({hook['files']})"
+    for path in skips:
+        assert not pattern.search(path), f"{path} must not ({hook['files']})"

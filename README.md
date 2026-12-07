@@ -169,8 +169,8 @@ what makes them lintable here.
 The session terms follow one picture, a horse-drawn coach.
 A [large language model](docs/glossary/large-language-model.md) is the horse: it has all the power,
 but it cannot pull a coach on its own, because it has no arms.
-A [harness](docs/glossary/harness.md) lets the horse pull,
-just as an agent harness lets a model act on a computer: read and write files, run commands, call tools.
+A harness lets the horse pull,
+just as an [LLM harness](docs/glossary/llm-harness.md) lets a model act on a computer: read and write files, run commands, call tools.
 The horse in its harness is the [agent](docs/glossary/agent.md),
 and the [reinset](docs/glossary/reinset.md) is the set of reins that let the [driver](docs/glossary/pando-driver.md) steer it.
 
@@ -182,8 +182,8 @@ and the [reinset](docs/glossary/reinset.md) is the set of reins that let the [dr
 - [evidence-memory](docs/glossary/evidence-memory.md)
 - [org genome](docs/glossary/org-genome.md)
 - [grilling](docs/glossary/grilling.md)
-- [harness](docs/glossary/harness.md)
 - [large language model](docs/glossary/large-language-model.md)
+- [LLM harness](docs/glossary/llm-harness.md)
 - [memory repo](docs/glossary/memory-repo.md)
 - [org](docs/glossary/org.md)
 - [pando](docs/glossary/pando.md)

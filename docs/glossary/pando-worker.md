@@ -7,7 +7,7 @@
      from a repo that never links it. -->
 
 A **Pando worker** is an [agent](agent.md), a
-[model](large-language-model.md) in a [harness](harness.md), with a
+[model](large-language-model.md) in an [LLM harness](llm-harness.md), with a
 worker role assigned, such as reviewer or implementer. The role decides
 whether the model may write or only reads and reviews. A worker starts
 only from a waybill order: [Pando](pando.md) starts one by creating an

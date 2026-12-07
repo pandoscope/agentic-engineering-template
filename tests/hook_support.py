@@ -9,7 +9,45 @@ fails on a host with a newer git although the hook is in place.
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
+
+GIT_VERSION_WRAPPER = """#!/bin/sh
+# Reports git {version} to `git ... --version` and runs {git} for the rest.
+for arg in "$@"; do last=$arg; done
+if [ "${{last:-}}" = "--version" ]; then
+    echo "git version {version}"
+    exit 0
+fi
+exec "{git}" "$@"
+"""
+
+
+def fake_git_version(directory: Path, version: str) -> Path:
+    """Write a ``git`` that reports ``version`` and runs the real git otherwise.
+
+    prek asks ``git --version`` which way to register a hook, so a test
+    that puts the returned directory first on PATH drives either way on
+    any host. Only the version answer changes; every other call reaches
+    the git that was on PATH when the wrapper was written.
+
+    Args:
+        directory: an existing directory to write ``git`` into.
+        version: the version to report, e.g. ``2.56.1``.
+
+    Returns:
+        ``directory``, to put first on PATH.
+
+    Raises:
+        FileNotFoundError: no git is on PATH.
+    """
+    real_git = shutil.which("git")
+    if real_git is None:
+        raise FileNotFoundError(f"no git on PATH to wrap for version={version}")
+    wrapper = directory / "git"
+    wrapper.write_text(GIT_VERSION_WRAPPER.format(version=version, git=real_git))
+    wrapper.chmod(0o755)
+    return directory
 
 
 def pre_commit_registration(repo: Path) -> str | None:

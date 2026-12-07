@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -11,6 +12,8 @@ from pathlib import Path
 import copier
 import pytest
 import yaml
+
+from tests.hook_support import assert_pre_commit_registered, fake_git_version
 
 PROJECT_ROOT = Path(__file__).parent.parent
 
@@ -301,19 +304,38 @@ def test_reporting_tasks_cannot_roll_back_a_render() -> None:
         assert "|| true" in task, f"doctor task can abort a render: {task}"
 
 
+@pytest.mark.parametrize(
+    "git_version",
+    [
+        # Before git 2.54 prek writes a hook file into .git/hooks.
+        pytest.param("2.43.0", id="hook-file"),
+        # From git 2.54 prek 0.6 registers the hook in .git/config and
+        # writes no file: the CI runners' git 2.56.1 (#353).
+        pytest.param("2.56.1", id="config-hook"),
+    ],
+)
 def test_e2e_prek_install_registers_git_hooks(
     tmp_path: Path,
     base_answers: dict[str, str],
+    git_version: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Post-render tasks run ``prek install`` so commits trigger prek hooks.
 
     Without this, a rendered repo has ``.pre-commit-config.yaml`` but no
-    ``.git/hooks/pre-commit`` script, so prek never runs on commit. The task
+    pre-commit hook registered, so prek never runs on commit. The task
     only fires inside a git work tree, so we init one before rendering.
+    Which way prek registers the hook depends on the git version it sees,
+    so a wrapper reports each version on any host.
     """
     missing = [tool for tool in SMOKE_REQUIRED_TOOLS if shutil.which(tool) is None]
     if missing:
         pytest.skip(f"prek hook test needs host tools on PATH: {missing}")
+
+    wrapper_dir = tmp_path / "git-wrapper"
+    wrapper_dir.mkdir()
+    fake_git_version(wrapper_dir, git_version)
+    monkeypatch.setenv("PATH", f"{wrapper_dir}{os.pathsep}{os.environ['PATH']}")
 
     dst_path = tmp_path / "hooks"
     dst_path.mkdir()
@@ -328,8 +350,7 @@ def test_e2e_prek_install_registers_git_hooks(
         vcs_ref="HEAD",
     )
 
-    hook = dst_path / ".git" / "hooks" / "pre-commit"
-    assert hook.exists(), "prek install must register a pre-commit git hook"
+    assert_pre_commit_registered(dst_path)
 
 
 def test_e2e_smoke_full_render_runs_tasks(

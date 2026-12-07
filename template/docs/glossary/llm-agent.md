@@ -1,4 +1,4 @@
-## Agent
+## LLM agent
 
 <!-- d10e: auto-prune -->
 <!-- Copier-vendored from the agentic-engineering-template — do NOT edit
@@ -6,7 +6,7 @@
      auto-prune marker above lets `disambiguate prune` remove this term
      from a repo that never links it. -->
 
-An **agent** is the combination of a [model](large-language-model.md) and an
+An **LLM agent** is the combination of an [LLM](large-language-model.md) and an
 [LLM harness](llm-harness.md).
 
 _Avoid_: assistant

@@ -44,7 +44,7 @@ SHARED_TERMS = frozenset(
         "session-memory",
         "record-contract",
         "agent-session",
-        "agent",
+        "llm-agent",
         "llm-harness",
         "large-language-model",
         "template-stamp",
@@ -204,7 +204,7 @@ def test_a_stamped_repo_keeps_only_the_shared_terms_it_links(
     # AGENTS.md and CLAUDE.md link these three in every stamped repo, so
     # they never go (skills#201); every other shared term the README
     # does not link is pruned.
-    always_linked = {"agent", "llm-harness", "large-language-model"}
+    always_linked = {"llm-agent", "llm-harness", "large-language-model"}
     assert survivors & SHARED_TERMS == always_linked, (
         "unlinked shared terms must be pruned"
     )

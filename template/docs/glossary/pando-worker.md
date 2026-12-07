@@ -6,7 +6,7 @@
      auto-prune marker above lets `disambiguate prune` remove this term
      from a repo that never links it. -->
 
-A **Pando worker** is an [agent](agent.md), a
+A **Pando worker** is an [LLM agent](llm-agent.md), a
 [model](large-language-model.md) in an [LLM harness](llm-harness.md), with a
 worker role assigned, such as reviewer or implementer. The role decides
 whether the model may write or only reads and reviews. A worker starts

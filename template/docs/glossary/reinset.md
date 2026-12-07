@@ -7,7 +7,7 @@
      from a repo that never links it. -->
 
 The set of reins delivered to an [org](org.md)'s
-[agents](agent.md): the tests, checks, and rules that govern the
+[LLM agents](llm-agent.md): the tests, checks, and rules that govern the
 energy harnessed from the [LLM](large-language-model.md). Where a violation is machine-fixable, the
 reinset repairs and reports rather than merely rejecting — it supplies
 the auto-formatters. A rein enters the reinset only on evidence — an

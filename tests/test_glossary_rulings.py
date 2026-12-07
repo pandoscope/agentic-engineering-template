@@ -70,3 +70,19 @@ def test_the_harness_is_renamed_llm_harness_with_the_principals_definition() -> 
     assert "start the model through a webhook" in prose
     assert _avoid_list("llm-harness") == ["wrapper"]
     assert _template_files_linking("harness") == []
+
+
+def test_the_agent_is_renamed_llm_agent_and_names_its_two_parts() -> None:
+    # Ruling 3, for the reason of ruling 2; agent session keeps its name.
+    assert not (SOURCE_DIR / "agent.md").exists()
+    body = (SOURCE_DIR / "llm-agent.md").read_text()
+    prose = " ".join(body.split())
+    assert body.startswith("## LLM agent\n")
+    assert (
+        "An **LLM agent** is the combination of an "
+        "[LLM](large-language-model.md) and an [LLM harness](llm-harness.md)."
+    ) in prose
+    assert _avoid_list("llm-agent") == ["assistant"]
+    assert _template_files_linking("agent") == []
+    session = (SOURCE_DIR / "agent-session.md").read_text()
+    assert "[LLM agent](llm-agent.md)" in session

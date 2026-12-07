@@ -29,3 +29,11 @@ def _avoid_list(term: str) -> list[str]:
 def test_the_worker_avoids_cell_and_pando_cell_beside_subagent() -> None:
     # Ruling 0, as aet#296 specifies: the old names of the entry.
     assert _avoid_list("pando-worker") == ["subagent", "cell", "Pando cell"]
+
+
+def test_the_tool_entry_creates_a_forge_org_not_a_github_organization() -> None:
+    # Ruling 1: the rest of the entry keeps the principal's wording.
+    body = (SOURCE_DIR / "pandoscope-tool.md").read_text()
+    prose = " ".join(body.split())
+    assert "This tool can create a forge [org](org.md) and" in prose
+    assert "GitHub" not in body

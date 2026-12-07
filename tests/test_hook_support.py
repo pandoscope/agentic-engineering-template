@@ -88,7 +88,6 @@ def test_the_reported_commands_are_the_prek_tasks_in_order() -> None:
     )
 
 
-@pytest.mark.xfail(strict=True, reason="red: #353")
 def test_a_failing_prek_install_is_named_with_its_output(
     repo: Path,
     tmp_path: Path,

@@ -9,6 +9,7 @@ fails on a host with a newer git although the hook is in place.
 
 from __future__ import annotations
 
+import shlex
 import shutil
 import subprocess
 from pathlib import Path
@@ -116,6 +117,40 @@ def assert_pre_commit_registered(repo: Path) -> str:
     """
     registration = pre_commit_registration(repo)
     assert registration is not None, (
-        f"prek install must register a pre-commit git hook in repo={repo}"
+        f"prek install must register a pre-commit git hook in repo={repo}\n"
+        f"The prek task's commands, run again there:\n{prek_task_report(repo)}"
     )
     return registration
+
+
+def prek_task_report(repo: Path) -> str:
+    """Run the prek task's commands in ``repo`` and say what each did.
+
+    copier runs the task as one `&&` chain behind `|| true` (#257), so a
+    failure inside it is silent and its output carries no command name.
+    The commands run here one by one, in the task's order, and the first
+    failure ends the run as `&&` would.
+
+    Args:
+        repo: the directory the task ran in.
+
+    Returns:
+        One block per command run: the command, its exit status, its
+        stdout and its stderr.
+    """
+    blocks = []
+    for command in PREK_TASK_COMMANDS:
+        result = subprocess.run(
+            shlex.split(command),
+            cwd=repo,
+            capture_output=True,
+            text=True,
+        )
+        blocks.append(
+            f"`{command}` exited {result.returncode}\n"
+            f"stdout:\n{result.stdout}\n"
+            f"stderr:\n{result.stderr}"
+        )
+        if result.returncode != 0:
+            break
+    return "\n".join(blocks)

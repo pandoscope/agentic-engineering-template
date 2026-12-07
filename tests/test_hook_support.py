@@ -6,8 +6,15 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
-from tests.hook_support import assert_pre_commit_registered, pre_commit_registration
+from tests.hook_support import (
+    PREK_TASK_COMMANDS,
+    assert_pre_commit_registered,
+    pre_commit_registration,
+)
+
+PROJECT_ROOT = Path(__file__).parent.parent
 
 
 def _git(repo: Path, *args: str) -> None:
@@ -64,3 +71,17 @@ def test_the_assertion_returns_the_registration(repo: Path) -> None:
 def test_the_assertion_fails_without_a_registration(repo: Path) -> None:
     with pytest.raises(AssertionError, match="register a pre-commit git hook"):
         assert_pre_commit_registered(repo)
+
+
+def test_the_reported_commands_are_the_prek_tasks_in_order() -> None:
+    tasks = yaml.safe_load((PROJECT_ROOT / "copier.yml").read_text())["_tasks"]
+    prek_tasks = [task for task in tasks if "prek install" in task]
+    assert len(prek_tasks) == 1, f"expected one prek task in copier.yml: {prek_tasks}"
+    task = prek_tasks[0]
+
+    positions = [task.find(command) for command in PREK_TASK_COMMANDS]
+
+    assert -1 not in positions, f"commands={PREK_TASK_COMMANDS} task={task!r}"
+    assert positions == sorted(positions), (
+        f"commands={PREK_TASK_COMMANDS} task={task!r}"
+    )

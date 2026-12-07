@@ -13,6 +13,11 @@ import shutil
 import subprocess
 from pathlib import Path
 
+# Mirrored pair: the commands of the prek task in copier.yml `_tasks`, which
+# is the authoritative side, in the order its `&&` chain runs them.
+# test_hook_support.py checks that the task still runs these.
+PREK_TASK_COMMANDS = ("git rev-parse --is-inside-work-tree", "prek install")
+
 GIT_VERSION_WRAPPER = """#!/bin/sh
 # Reports git {version} to `git ... --version` and runs {git} for the rest.
 for arg in "$@"; do last=$arg; done

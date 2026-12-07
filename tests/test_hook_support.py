@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -85,3 +86,25 @@ def test_the_reported_commands_are_the_prek_tasks_in_order() -> None:
     assert positions == sorted(positions), (
         f"commands={PREK_TASK_COMMANDS} task={task!r}"
     )
+
+
+@pytest.mark.xfail(strict=True, reason="red: #353")
+def test_a_failing_prek_install_is_named_with_its_output(
+    repo: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    prek = bin_dir / "prek"
+    prek.write_text("#!/bin/sh\necho prek-said-out\necho prek-said-err >&2\nexit 3\n")
+    prek.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+
+    with pytest.raises(AssertionError) as failure:
+        assert_pre_commit_registered(repo)
+
+    message = str(failure.value)
+    assert "`prek install` exited 3" in message
+    assert "prek-said-out" in message
+    assert "prek-said-err" in message

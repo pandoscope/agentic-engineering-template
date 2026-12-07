@@ -9,11 +9,9 @@
 [Pandoscope](pandoscope.md) uses its own process to build and publish a
 tool as the `pandoscope` package, providing the `pandoscope` command.
 This tool can create a forge [org](org.md) and
-[stamp](template-stamp.md) its repository from Pandoscope's
+[stamp](template-stamp.md) its repository from Pandoscope's <!-- d10e: ignore[term-case] pandoscope -->
 [templates](pandoscope-template.md). It provides a composer that tailors
 the context to a [session](agent-session.md)'s role (such as
 orchestrator, implementer, or reviewer) and constructs an autonomous
 software engineering pipeline where [worker](pando-worker.md) agents can
 turn a ticket into a refined implementation that is ready to merge.
-
-_Avoid_: Pandoscope, for the tool

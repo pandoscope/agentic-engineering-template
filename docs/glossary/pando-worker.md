@@ -21,4 +21,5 @@ orchestrator role, talks with the [principal](principal.md), and is not
 a worker. Each task gets a new worker with a fresh context, so the
 worker starts unbiased.
 
-_Avoid_: subagent
+<!-- d10e: ignore[term-case] pando -->
+_Avoid_: subagent, cell, Pando cell

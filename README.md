@@ -171,10 +171,9 @@ A [large language model](docs/glossary/large-language-model.md) is the horse: it
 but it cannot pull a coach on its own, because it has no arms.
 A harness lets the horse pull,
 just as an [LLM harness](docs/glossary/llm-harness.md) lets a model act on a computer: read and write files, run commands, call tools.
-The horse in its harness is the [agent](docs/glossary/agent.md),
+The horse in its harness is the [LLM agent](docs/glossary/llm-agent.md),
 and the [reinset](docs/glossary/reinset.md) is the set of reins that let the [driver](docs/glossary/pando-driver.md) steer it.
 
-- [agent](docs/glossary/agent.md)
 - [agentic-engineering-template](docs/glossary/agentic-engineering-template.md)
 - [decision-memory](docs/glossary/decision-memory.md)
 - [decision record](docs/glossary/decision-record.md)
@@ -183,6 +182,7 @@ and the [reinset](docs/glossary/reinset.md) is the set of reins that let the [dr
 - [org genome](docs/glossary/org-genome.md)
 - [grilling](docs/glossary/grilling.md)
 - [large language model](docs/glossary/large-language-model.md)
+- [LLM agent](docs/glossary/llm-agent.md)
 - [LLM harness](docs/glossary/llm-harness.md)
 - [memory repo](docs/glossary/memory-repo.md)
 - [org](docs/glossary/org.md)

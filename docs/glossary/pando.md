@@ -6,7 +6,7 @@
      auto-prune marker above lets `disambiguate prune` remove this term
      from a repo that never links it. -->
 
-**Pando** is the orchestrator [agent](agent.md): the
+**Pando** is the orchestrator [LLM agent](llm-agent.md): the
 [principal](principal.md)'s single interface to an [org](org.md), like a
 ship's First Mate. Every orchestrator session counts as Pando, and the
 principal may run several at once. Only the principal sets the

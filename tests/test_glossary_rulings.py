@@ -9,6 +9,7 @@ test. The rulings are entries of the disposition file
 from __future__ import annotations
 
 from pathlib import Path
+import re
 
 PROJECT_ROOT = Path(__file__).parent.parent
 SOURCE_DIR = PROJECT_ROOT / "template" / "docs" / "glossary"
@@ -37,3 +38,35 @@ def test_the_tool_entry_creates_a_forge_org_not_a_github_organization() -> None:
     prose = " ".join(body.split())
     assert "This tool can create a forge [org](org.md) and" in prose
     assert "GitHub" not in body
+
+
+def _template_files_linking(slug: str) -> list[str]:
+    """Template sources that link the glossary file `<slug>.md`.
+
+    A longer slug ending in the same words, such as `llm-harness` for
+    `harness`, is not a link to it.
+    """
+    link = re.compile(rf"(?<![\w-]){re.escape(slug)}\.md\b")
+    hits: list[str] = []
+    for path in sorted((PROJECT_ROOT / "template").rglob("*")):
+        if path.is_file() and link.search(path.read_text(errors="replace")):
+            hits.append(str(path.relative_to(PROJECT_ROOT)))
+    return hits
+
+
+def test_the_harness_is_renamed_llm_harness_with_the_principals_definition() -> None:
+    # Ruling 2: a glossary term pairs with at least one other word
+    # (skills#284); only the term changes, the definition stays.
+    assert not (SOURCE_DIR / "harness.md").exists()
+    body = (SOURCE_DIR / "llm-harness.md").read_text()
+    prose = " ".join(body.split())
+    assert body.startswith("## LLM harness\n")
+    assert (
+        "An environment that harnesses the _energy_ of an "
+        "[LLM](large-language-model.md). An **LLM harness** such as "
+        "Claude Code, Hermes or Codex gives the model tools, files and a "
+        "working environment."
+    ) in prose
+    assert "start the model through a webhook" in prose
+    assert _avoid_list("llm-harness") == ["wrapper"]
+    assert _template_files_linking("harness") == []

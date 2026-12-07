@@ -60,7 +60,7 @@ COMMON_FILES = frozenset(
         "docs/glossary/record-contract.md",
         "docs/glossary/agent-session.md",
         "docs/glossary/agent.md",
-        "docs/glossary/harness.md",
+        "docs/glossary/llm-harness.md",
         "docs/glossary/pando-driver.md",
         "docs/glossary/disposition-file.md",
         "docs/glossary/pandoscope-tool.md",

@@ -86,3 +86,23 @@ def test_the_agent_is_renamed_llm_agent_and_names_its_two_parts() -> None:
     assert _template_files_linking("agent") == []
     session = (SOURCE_DIR / "agent-session.md").read_text()
     assert "[LLM agent](llm-agent.md)" in session
+
+
+def test_the_driver_links_pando_in_its_text_not_as_its_namesake() -> None:
+    # Ruling 5, on the fix of entry 4: the driver links Pando the way the
+    # worker does, in the sentence on who starts the session.
+    body = (SOURCE_DIR / "pando-driver.md").read_text()
+    prose = " ".join(body.split())
+    assert "named after" not in prose
+    assert body.count("](pando.md)") == 1
+    assert (
+        "The **Pando driver** is the set of hooks installed into the "
+        "[LLM agent](llm-agent.md)'s [LLM harness](llm-harness.md) that "
+        "steers one [agent session](agent-session.md): the hooks keep the "
+        "session's conversation going."
+    ) in prose
+    assert (
+        "When [Pando](pando.md) creates a waybill order, a Routine starts a "
+        "session that installs them, and the session works until the "
+        "driver's checks pass."
+    ) in prose

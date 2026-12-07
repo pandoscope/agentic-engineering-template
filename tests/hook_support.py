@@ -10,6 +10,7 @@ fails on a host with a newer git although the hook is in place.
 from __future__ import annotations
 
 import shutil
+import subprocess
 from pathlib import Path
 
 GIT_VERSION_WRAPPER = """#!/bin/sh
@@ -65,7 +66,35 @@ def pre_commit_registration(repo: Path) -> str | None:
         subprocess.CalledProcessError: git fails on ``repo``, for one
             because it is no work tree.
     """
-    raise NotImplementedError
+    # --git-path follows core.hooksPath, as git does when it looks for the file.
+    hook_path = subprocess.run(
+        ["git", "rev-parse", "--git-path", "hooks/pre-commit"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    hook_file = repo / hook_path
+    if hook_file.is_file():
+        return f"file {hook_file}"
+
+    # The repository's own config only: a hook in the user's global config
+    # is no proof that the render registered one.
+    listing = subprocess.run(
+        ["git", "config", "--local", "--get-regexp", r"^hook\..*\.event$"],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+    )
+    # git config exits 1, printing nothing, when no key matches.
+    if listing.returncode == 1 and not listing.stdout and not listing.stderr:
+        return None
+    listing.check_returncode()
+    for line in listing.stdout.splitlines():
+        key, _, event = line.partition(" ")
+        if event == "pre-commit":
+            return f"config {key.removesuffix('.event')}"
+    return None
 
 
 def assert_pre_commit_registered(repo: Path) -> str:
@@ -80,4 +109,8 @@ def assert_pre_commit_registered(repo: Path) -> str:
     Raises:
         AssertionError: ``repo`` registers no pre-commit hook.
     """
-    raise NotImplementedError
+    registration = pre_commit_registration(repo)
+    assert registration is not None, (
+        f"prek install must register a pre-commit git hook in repo={repo}"
+    )
+    return registration

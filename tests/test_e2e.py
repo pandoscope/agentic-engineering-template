@@ -304,7 +304,6 @@ def test_reporting_tasks_cannot_roll_back_a_render() -> None:
         assert "|| true" in task, f"doctor task can abort a render: {task}"
 
 
-@pytest.mark.xfail(strict=True, reason="red: #353")
 @pytest.mark.parametrize(
     "git_version",
     [

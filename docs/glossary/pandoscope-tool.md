@@ -8,7 +8,7 @@
 
 [Pandoscope](pandoscope.md) uses its own process to build and publish a
 tool as the `pandoscope` package, providing the `pandoscope` command.
-This tool can create a GitHub [organization](org.md) and
+This tool can create a forge [org](org.md) and
 [stamp](template-stamp.md) its repository from Pandoscope's
 [templates](pandoscope-template.md). It provides a composer that tailors
 the context to a [session](agent-session.md)'s role (such as

@@ -42,10 +42,17 @@ agentic_project_slug:
 
 agentic_project_kind:
   type: str
-  help: "Repository kind. `code` renders code-specific artifacts (coding rules, code skills, architecture stub); `docs` omits them. Flip the answer and run `copier update` when code lands."
+  help: >-
+    Repository kind. `code` renders code-specific artifacts (coding rules,
+    code skills, architecture stub); `docs` omits them. Flip the answer and
+    run `copier update` when code lands. `config` is the org's config
+    repository: `docs`, plus the reconcilers that converge every repo of the
+    org on the settings, rulesets, Actions credentials and collaborator
+    roles it declares.
   choices:
     - code
     - docs
+    - config
   default: code
   when: "{{ agentic_subtemplate == 'template' }}"
 
@@ -250,6 +257,13 @@ _skip_if_exists:
   # .claude/settings.json is template-owned and runs this script last, so a
   # repo's session tooling lives here instead of drifting the settings file.
   - "{% if agentic_subtemplate == 'template' %}scripts/session-start.local.sh{% endif %}"
+  # The config repository's declarations: which settings, rulesets and
+  # collaborator ceiling hold for which of the org's repos. Seeded with
+  # neutral defaults and the org's name, then the org's own; the
+  # reconcilers and the ruleset bodies they read stay template-owned.
+  - "{% if agentic_subtemplate == 'template' and agentic_project_kind == 'config' %}scripts/repo-settings.conf{% endif %}"
+  - "{% if agentic_subtemplate == 'template' and agentic_project_kind == 'config' %}scripts/repo-rulesets.conf{% endif %}"
+  - "{% if agentic_subtemplate == 'template' and agentic_project_kind == 'config' %}scripts/repo-collaborators.conf{% endif %}"
   # The store's preference set (source + render) and its config knobs are
   # seeded once and owned by the store; everything else in the decision-memory
   # subtemplate is vendored (overwritten on copier update). Clobbering any of

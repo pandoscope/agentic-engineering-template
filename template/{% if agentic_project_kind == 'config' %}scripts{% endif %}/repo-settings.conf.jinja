@@ -1,0 +1,43 @@
+# Desired repository settings, consumed by scripts/sync-gh-repo-settings.sh.
+#
+# One line per setting:
+#
+#   "key|value|scope"
+#
+#   key    a property of the repository object (PATCH /repos/{org}/{repo})
+#   value  the desired value, as the API returns it (true/false, or a string)
+#   scope  all | only:r1,r2 | except:r1,r2 — same grammar as the other
+#          two reconcilers
+#
+# These are repo PROPERTIES, not rulesets: a ruleset rejects the wrong
+# action at press time, a setting removes the button. Where both exist
+# (merge methods), they must say the same thing — protect-main.json's
+# allowed_merge_methods is the ruleset half of the first three lines.
+#
+# The template seeds this file once; the org owns it from then on.
+#
+# shellcheck shell=bash
+
+ORG="{{ agentic_repo_owner }}"
+
+SETTINGS=(
+    # The merge-method convention (merge commits only, history
+    # unsquashed) — the setting half of protect-main's
+    # allowed_merge_methods, so the wrong button is not even shown.
+    "allow_merge_commit|true|all"
+    "allow_squash_merge|false|all"
+    "allow_rebase_merge|false|all"
+    # A merged head branch left standing goes stale across releases,
+    # and a later push to it is blocked. Per-ticket branches make every
+    # head branch disposable, so deleting on merge closes the class.
+    "delete_branch_on_merge|true|all"
+    # Wanted for the drive-to-green flow: a session marks the PR ready
+    # and CI carries it in.
+    "allow_auto_merge|true|all"
+    # One place for docs and one board: a wiki nobody uses is a second
+    # place for pages to rot, and repo-level (classic) projects are not
+    # the org Projects the trackers actually use.
+    "has_wiki|false|all"
+    "has_projects|false|all"
+    "has_issues|true|all"
+)

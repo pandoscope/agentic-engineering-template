@@ -1,0 +1,26 @@
+# Desired collaborator ceiling. scripts/sync-gh-repo-collaborators.sh
+# reads this file.
+#
+# The reconciler holds each direct collaborator at MANAGED_ROLE on
+# every private repo that carries the SWITCH variable. It skips org
+# owners. It declares no scope of its own:
+# scripts/sync-gh-actions-credentials.sh places the variable from
+# actions-credentials.conf, and that file holds the scope once.
+#
+# Why a ceiling: GitHub Free enforces no rulesets on private repos, so
+# the merge button works on red there. Repository permissions are the
+# control the plan still honours, so the merge bot becomes the one path
+# to main, and the bot merges only once ci-ok is green.
+#
+# Org owners keep admin on every repo; GitHub lets no one demote them.
+# The reconciler names them as its stated limit and never touches them.
+#
+# The template seeds this file once; the org owns it from then on.
+#
+# shellcheck shell=bash
+
+ORG="{{ agentic_repo_owner }}"
+# The variable the rendered bot-merge workflow reads (gate_merge.py's
+# SWITCH): the two must name the same one.
+SWITCH="BOT_MERGE_ENABLED"
+MANAGED_ROLE="triage"

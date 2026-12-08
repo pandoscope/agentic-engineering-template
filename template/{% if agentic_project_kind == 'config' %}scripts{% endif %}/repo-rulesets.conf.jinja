@@ -1,0 +1,61 @@
+# Desired repository rulesets, consumed by scripts/sync-gh-repo-rulesets.sh.
+#
+# One line per ruleset:
+#
+#   "file.json|scope"
+#
+#   file   canonical ruleset body under scripts/rulesets/ — the JSON you
+#          would PUT, matched to live rulesets by its .name
+#   scope  all | only:r1,r2 | except:r1,r2 — same grammar as the
+#          credentials sync
+#
+# GitHub Free has no org-level rulesets, so per-repo convergence is the
+# only way to "set once, enforce everywhere" — exactly the gap this
+# closes. Note: rulesets on PRIVATE repos are not enforced on the Free
+# plan; the sync still converges their configuration (it activates the
+# day the plan changes) and reports what the API says.
+#
+# The template seeds this file once; the org owns it from then on. The
+# bodies under scripts/rulesets/ are the template's: a rule of the org's
+# own goes into a body file of its own, named here.
+#
+# shellcheck shell=bash
+
+ORG="{{ agentic_repo_owner }}"
+
+RULESETS=(
+    # Every branch, every repo: commits must carry verified signatures.
+    # Safe because every bot the template ships commits through the
+    # API, so its commits arrive Verified.
+    "verified-signatures.json|all"
+    # Default-branch protection; signatures live in
+    # verified-signatures, layered, not here.
+    # required_approving_review_count stays 0: the ci-ok gate's
+    # `merge approval` job is the human approval, one mechanism on
+    # every forge. A forge-side count would add a second mechanism,
+    # and private repos on the Free plan cannot carry one anyway. On
+    # the private repos that need branch protection, the merge bot
+    # merges once ci-ok is green and humans hold triage
+    # (repo-collaborators.conf). Public repos keep the required ci-ok
+    # context below.
+    # except session-memory: the ledger's design is recorder and bots
+    # pushing straight to main — a PR gate there would break the store
+    # the day the plan starts enforcing rulesets on private repos.
+    # except waybill too: a session pushes its order and its result
+    # straight to main, the same write path.
+    "protect-main.json|except:session-memory,waybill"
+    # The uniform CI gate: merging into the default branch requires the
+    # one aggregate context every repo stamped from the template
+    # exposes under the same name. Layered beside protect-main rather
+    # than folded into it: one canonical body cannot be present in some
+    # repos and absent in others. session-memory and waybill stay out.
+    # Both take direct pushes by design, the same exception as
+    # protect-main.
+    "require-ci-ok.json|except:session-memory,waybill"
+    # Release tags are history: semantic-release compare links and the
+    # changelog embedded in every consumer update PR dereference v*
+    # forever, so a moved or deleted tag silently rewrites what every
+    # consumer believes it shipped. update+deletion only — creation
+    # stays open because the release bot cuts a new v* tag per release.
+    "protect-release-tags.json|all"
+)

@@ -66,12 +66,17 @@ agentic_disambiguate_version:
   default: "0.4.0"
   when: false
 
-# Template-managed like the pin above (#357): whether the glossary tool
-# runs from the repository's own checkout instead of the pinned release.
+# Template-managed like the pin above (#357): the repository that builds
+# disambiguate runs its glossary tool from its own checkout. There the
+# pinned release cannot judge a rule the branch adds: the branch writes
+# the rule's findings into .drift-baseline.json, and the release reports
+# each one as stale. Computed from the slug, so no stamp is asked, and
+# the hooks, the AGENTS.md commands and scripts/ci/disambiguate-version
+# (which the drift seed and the prune read) follow it.
 agentic_disambiguate_from_source:
   type: bool
-  help: "Run disambiguate from the repository's own checkout (`uv run disambiguate`) instead of the pinned release."
-  default: false
+  help: "Run disambiguate from the repository's own checkout (`uv run disambiguate`) instead of the pinned release; on only in the repository that builds disambiguate."
+  default: "{{ agentic_subtemplate == 'template' and agentic_project_slug == 'disambiguate' }}"
   when: false
 
 # Template-managed like the pin above: the major of @commitlint/cli

@@ -66,6 +66,14 @@ agentic_disambiguate_version:
   default: "0.4.0"
   when: false
 
+# Template-managed like the pin above (#357): whether the glossary tool
+# runs from the repository's own checkout instead of the pinned release.
+agentic_disambiguate_from_source:
+  type: bool
+  help: "Run disambiguate from the repository's own checkout (`uv run disambiguate`) instead of the pinned release."
+  default: false
+  when: false
+
 # Template-managed like the pin above: the major of @commitlint/cli
 # that the commitlint hook's pinned rev carries. The hook's preset is
 # pinned to it, so a new preset major cannot pair with an older CLI,

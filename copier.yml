@@ -264,6 +264,10 @@ _skip_if_exists:
   - "{% if agentic_subtemplate == 'template' and agentic_project_kind == 'config' %}scripts/repo-settings.conf{% endif %}"
   - "{% if agentic_subtemplate == 'template' and agentic_project_kind == 'config' %}scripts/repo-rulesets.conf{% endif %}"
   - "{% if agentic_subtemplate == 'template' and agentic_project_kind == 'config' %}scripts/repo-collaborators.conf{% endif %}"
+  # A config repository keeps the reconcilers' secret material out of
+  # git. Seeded: a repo that already has a .gitignore owns it, and must
+  # ignore .secrets/ itself.
+  - "{% if agentic_subtemplate == 'template' and agentic_project_kind == 'config' %}.gitignore{% endif %}"
   # The store's preference set (source + render) and its config knobs are
   # seeded once and owned by the store; everything else in the decision-memory
   # subtemplate is vendored (overwritten on copier update). Clobbering any of

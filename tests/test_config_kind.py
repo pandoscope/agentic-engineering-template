@@ -47,8 +47,9 @@ CONFIG_VENDORED = frozenset(
     }
 )
 
-# Seeded once and the org's from then on.
-CONFIG_SEEDS = CONFIG_CONFS
+# Seeded once and the org's from then on: the confs, and the
+# .gitignore that keeps the reconcilers' secret material out of git.
+CONFIG_SEEDS = CONFIG_CONFS | {".gitignore"}
 
 CONFIG_FILES = CONFIG_SEEDS | CONFIG_VENDORED
 
@@ -148,3 +149,12 @@ def test_the_reconcilers_are_vendored(
 
     for relpath in sorted(CONFIG_VENDORED):
         assert (dst_path / relpath).read_text() == rendered[relpath], relpath
+
+
+def test_the_secret_material_stays_out_of_git(
+    render_project: Callable[..., Path],
+) -> None:
+    """The credentials sync writes key material under .secrets/."""
+    dst_path = render_project(agentic_project_kind="config")
+
+    assert ".secrets/" in (dst_path / ".gitignore").read_text().splitlines()

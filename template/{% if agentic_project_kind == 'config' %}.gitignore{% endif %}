@@ -1,0 +1,5 @@
+# Secret material and live-state snapshots the reconcilers write
+# (scripts/sync-gh-*.sh): one file per secret, named in
+# scripts/actions-credentials.conf, and what --seed read off the forge.
+# Never commit.
+.secrets/

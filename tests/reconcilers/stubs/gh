@@ -1,0 +1,212 @@
+#!/usr/bin/env bash
+# gh stub for the reconcilers' tests (tests/reconcilers/). Serves the org
+# picture under $GH_STUB_STATE and journals every mutation to
+# $GH_STUB_STATE/log — names only, never secret material, matching
+# what the real API exposes.
+#
+# State layout:
+#   repos                       "name visibility id" lines
+#   org_vars/NAME               value
+#   org_var_meta/NAME           visibility (absent = all)
+#   org_var_repos/NAME          selected repo names, one per line
+#   org_secrets/NAME            exists = secret exists
+#   org_secret_meta/NAME        visibility (absent = all)
+#   org_secret_repos/NAME       selected repo names
+#   repo_vars/REPO/NAME         value
+#   repo_secrets/REPO/NAME      exists = secret exists
+#   installation.json           the (pre-filtered) installation object
+#   installation_repos          covered repo names; ABSENT = unreadable
+#   org_owners                            org owner logins, one per line
+#   collaborators/REPO                    "login role_name" lines, direct affiliation
+#   repos_unavailable                     exists = the org's repo listing is refused
+#   scopes                                the token's X-OAuth-Scopes value, served
+#                                         with `api user --include`; ABSENT = no
+#                                         such header (a fine-grained or app token)
+#   org_owners_unavailable                exists = the org's owner listing is refused
+#   refuse                                "<code> <path glob> [<after>]" lines: a
+#                                         read whose path matches is refused with
+#                                         that HTTP code (403 or 404), as gh does,
+#                                         or by the plan (code "plan": the 403 of a
+#                                         private repo's rulesets under GitHub Free);
+#                                         with <after>, only once the path has
+#                                         been read <after> times
+#   reads                                 every read path, one per line, kept
+#                                         while a refuse file exists
+set -euo pipefail
+
+STATE="$GH_STUB_STATE"
+
+log() { echo "$*" >>"$STATE/log"; }
+
+vis_of() {
+    local meta=$1
+    [[ -f "$meta" ]] && cat "$meta" || echo "all"
+}
+
+case "$1" in
+    api)
+        if [[ "$2" == "-X" ]]; then
+            # Mutating call: journal it with its field arguments, so a
+            # test can assert WHAT was patched, not only where. The stub
+            # drains a body on stdin (--input -), as the real gh does,
+            # so the writer never sees a closed pipe.
+            case " ${*:5} " in *" --input - "*) cat >/dev/null ;; esac
+            log "api $3 $4 ${*:5}"
+            exit 0
+        fi
+        path="$2"
+        # A refused read answers as the real gh answers an HTTP error:
+        # the error body on stdout, gh's one-line reason on stderr,
+        # exit 1. A reader that keeps stdout on failure would take the
+        # body for data.
+        if [[ -f "$STATE/refuse" ]]; then
+            echo "$path" >>"$STATE/reads"
+            seen="$(grep -cxF -- "$path" "$STATE/reads")"
+            while read -r code glob after; do
+                [[ -z "$code" ]] && continue
+                # shellcheck disable=SC2053 # the right side is a glob on purpose
+                [[ "$path" == $glob ]] || continue
+                [[ -n "$after" && "$seen" -le "$after" ]] && continue
+                case "$code" in
+                    plan)
+                        code=403
+                        message="Upgrade to GitHub Pro or make this repository public to enable this feature."
+                        ;;
+                    403) message="Resource not accessible by integration" ;;
+                    404) message="Not Found" ;;
+                    *) message="HTTP $code" ;;
+                esac
+                printf '{"message":"%s","status":"%s"}\n' "$message" "$code"
+                echo "gh: $message (HTTP $code)" >&2
+                exit 1
+            done <"$STATE/refuse"
+        fi
+        case "$path" in
+            repos/*/rulesets/*)
+                repo="$(cut -d/ -f3 <<<"$path")"
+                id="$(cut -d/ -f5 <<<"$path")"
+                cat "$GH_STUB_STATE/rulesets/$repo/$id.json" 2>/dev/null || exit 1
+                ;;
+            repos/*/rulesets)
+                repo="$(cut -d/ -f3 <<<"$path")"
+                # Sentinel: the plan/token refuses ruleset listing here.
+                [[ -e "$GH_STUB_STATE/rulesets_unavailable/$repo" ]] && exit 1
+                if [[ -d "$GH_STUB_STATE/rulesets/$repo" ]]; then
+                    for f in "$GH_STUB_STATE/rulesets/$repo"/*.json; do
+                        [[ -e "$f" ]] || continue
+                        jq -r '"\(.id) \(.name)"' "$f"
+                    done
+                fi
+                ;;
+            orgs/*/actions/variables/*/repositories)
+                name="$(cut -d/ -f5 <<<"$path")"
+                cat "$STATE/org_var_repos/$name" 2>/dev/null || true
+                ;;
+            orgs/*/actions/secrets/*/repositories)
+                name="$(cut -d/ -f5 <<<"$path")"
+                cat "$STATE/org_secret_repos/$name" 2>/dev/null || true
+                ;;
+            orgs/*/repos)
+                if [[ -e "$STATE/repos_unavailable" ]]; then
+                    echo "gh: Forbidden (HTTP 403)" >&2
+                    exit 1
+                fi
+                cat "$STATE/repos"
+                ;;
+            orgs/*/actions/variables)
+                if [[ -d "$STATE/org_vars" ]]; then
+                    for f in "$STATE/org_vars"/*; do
+                        [[ -e "$f" ]] || continue
+                        n="$(basename "$f")"
+                        printf '%s|%s|%s\n' "$n" \
+                            "$(vis_of "$STATE/org_var_meta/$n")" "$(cat "$f")"
+                    done
+                fi
+                ;;
+            orgs/*/actions/secrets)
+                if [[ -d "$STATE/org_secrets" ]]; then
+                    for f in "$STATE/org_secrets"/*; do
+                        [[ -e "$f" ]] || continue
+                        n="$(basename "$f")"
+                        printf '%s|%s\n' "$n" "$(vis_of "$STATE/org_secret_meta/$n")"
+                    done
+                fi
+                ;;
+            repos/*/actions/variables)
+                repo="$(cut -d/ -f3 <<<"$path")"
+                if [[ -d "$STATE/repo_vars/$repo" ]]; then
+                    for f in "$STATE/repo_vars/$repo"/*; do
+                        [[ -e "$f" ]] || continue
+                        printf '%s=%s\n' "$(basename "$f")" "$(cat "$f")"
+                    done
+                fi
+                ;;
+            repos/*/actions/secrets)
+                repo="$(cut -d/ -f3 <<<"$path")"
+                if [[ -d "$STATE/repo_secrets/$repo" ]]; then
+                    for f in "$STATE/repo_secrets/$repo"/*; do
+                        [[ -e "$f" ]] || continue
+                        basename "$f"
+                    done
+                fi
+                ;;
+            repos/*/collaborators | repos/*/collaborators\?*)
+                # The collaborator sync asks for direct collaborators
+                # with their role. The stub serves the script's --jq
+                # output.
+                repo="$(cut -d/ -f3 <<<"$path")"
+                cat "$STATE/collaborators/$repo" 2>/dev/null || true
+                ;;
+            orgs/*/members | orgs/*/members\?*)
+                # The script asks with ?role=admin, so the stub serves
+                # owners only.
+                if [[ -e "$STATE/org_owners_unavailable" ]]; then
+                    echo "gh: Forbidden (HTTP 403)" >&2
+                    exit 1
+                fi
+                cat "$STATE/org_owners" 2>/dev/null || true
+                ;;
+            repos/*/*)
+                # The bare repository object, for the settings sync.
+                # Matched LAST among repos/ paths — every deeper endpoint
+                # is handled above. Absent file = unreadable repo.
+                repo="$(cut -d/ -f3 <<<"$path")"
+                cat "$STATE/repo_settings/$repo.json" 2>/dev/null || exit 1
+                ;;
+            user)
+                # The authenticated user, asked with --include for the
+                # token's scopes: headers, a blank line, the body, as gh
+                # prints them.
+                printf 'HTTP/2.0 200 OK\r\nContent-Type: application/json\r\n'
+                [[ -f "$STATE/scopes" ]] && printf 'X-Oauth-Scopes: %s\r\n' "$(cat "$STATE/scopes")"
+                printf '\r\n{"login":"stub"}\n'
+                ;;
+            orgs/*/installations)
+                # The script filters with --jq; serve the object as the
+                # filtered result, like a matching installation would be.
+                [[ -f "$STATE/installation.json" ]] || exit 0
+                cat "$STATE/installation.json"
+                ;;
+            user/installations/*/repositories)
+                # Absent file = the token cannot read the list (the real
+                # API 403s), which is not the same as an empty list.
+                [[ -f "$STATE/installation_repos" ]] || exit 1
+                cat "$STATE/installation_repos"
+                ;;
+            *)
+                echo "gh stub: unhandled api path $path" >&2
+                exit 64
+                ;;
+        esac
+        ;;
+    variable | secret)
+        # set carries material on stdin for secrets; delete must not
+        # read — in the script's repo loop, stdin is the repo list.
+        [[ "$1 $2" == "secret set" ]] && cat >/dev/null
+        log "$*"
+        ;;
+    *)
+        echo "gh stub: unhandled command $1" >&2
+        exit 64
+        ;;
+esac

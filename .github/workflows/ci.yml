@@ -37,6 +37,10 @@ jobs:
           uv tool install prek
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
         shell: bash
+      # The config stamp's reconcilers are bash; their suites are bats
+      # (tests/test_reconcilers.py), which no runner image ships.
+      - run: npm install -g bats@1.13.0
+        shell: bash
       - run: uv sync --no-python-downloads
         shell: bash
       - run: uv run pytest

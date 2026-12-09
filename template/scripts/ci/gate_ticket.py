@@ -70,6 +70,11 @@ def ticket_violations(body, branch, labels, author, config):
     return problems, False
 
 
+def commit_violations(commits, config):
+    """Closing keywords in the PR's commit messages (#366). Stub."""
+    return []
+
+
 def closing_refs(body, config, repo):
     """The tickets this PR would close on merge, as owner/repo#n.
 

@@ -1,5 +1,6 @@
 """The `ticket` subcommand: the PR names its tickets in the canonical
-ALL-CAPS form (#137).
+ALL-CAPS form (#137), and no commit it adds carries a closing keyword
+(#366).
 
 `REF` and `reference_config` live here because the keyword file is the
 ticket gate's own, and the reviews and leaks jobs read them from here.
@@ -68,6 +69,64 @@ def ticket_violations(body, branch, labels, author, config):
                 f"references #{number} with a canonical keyword"
             )
     return problems, False
+
+
+# An issue URL, which the forge accepts after a closing keyword too.
+ISSUE_URL = r"https?://[\w.-]+/[\w.-]+/[\w.-]+/issues/\d+"
+
+
+def commit_violations(commits, config):
+    """Closing keywords in the PR's commit messages (#366).
+
+    A merge commit keeps the branch's commits on main, and the forge
+    closes a ticket on a closing keyword in any of their messages,
+    whatever its case — past a body that said only ADVANCES. So every
+    closing keyword fails here, the canonical CLOSES and FIXES as much
+    as the forge's lowercase ones: the body is the one place the gate
+    audits a close. A plain `#n`, or ADVANCES, names the ticket without
+    closing it and passes. `commits` is the list
+    `GET /pulls/{n}/commits` returns.
+    """
+    closers = {word.lower() for word in config["github_native"]}
+    closers |= {w.lower() for w, kind in config["allowed"].items() if kind == "closing"}
+    keyword = "|".join(map(re.escape, sorted(closers, key=len, reverse=True)))
+    pattern = re.compile(
+        r"\b(?:" + keyword + r"):?[ \t]+(?:" + REF + "|" + ISSUE_URL + r")\b",
+        re.IGNORECASE,
+    )
+    problems = []
+    for entry in commits:
+        message = entry.get("commit", {}).get("message") or ""
+        for match in pattern.finditer(message):
+            said = " ".join(match.group(0).split())
+            problems.append(
+                f"commit {entry['sha'][:7]} says '{said}' in its message — "
+                "closing keywords belong in the PR body, where the gate audits "
+                "them; name the ticket in a commit as a plain #n or with ADVANCES"
+            )
+    return problems
+
+
+def read_commit_violations(repo, number, config, token):
+    """`commit_violations` over the PR's live commits.
+
+    The verdict needs the read: without a token, or when the read
+    fails, the gate says so as a violation rather than passing commits
+    it never saw. A re-run retries the read.
+    """
+    if not token:
+        return [
+            "no GH_TOKEN — cannot read the PR's commits to check their "
+            "messages for closing keywords"
+        ]
+    try:
+        commits = paginate(f"/repos/{repo}/pulls/{number}/commits", token)
+    except (OSError, ValueError) as error:
+        return [
+            f"could not read the PR's commits ({error}) — their messages "
+            "are unchecked for closing keywords; re-run the job"
+        ]
+    return commit_violations(commits, config)
 
 
 def closing_refs(body, config, repo):
@@ -184,10 +243,16 @@ def run_ticket():
     if escaped:
         print("automated escape: bot-authored PR carries the automated label.")
         return 0
+    problems += read_commit_violations(
+        os.environ["GITHUB_REPOSITORY"],
+        pr["number"],
+        config,
+        os.environ.get("GH_TOKEN"),
+    )
     for problem in problems:
         print(f"::error::{problem}")
     if not problems:
-        print("Ticket references are canonical.")
+        print("Ticket references are canonical; no commit message closes a ticket.")
     warn_premature_close(
         pr.get("body"),
         config,

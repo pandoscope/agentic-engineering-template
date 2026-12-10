@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 
 STORE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -24,9 +25,11 @@ import config as store_config  # noqa: E402,F401
 import decision_validator  # noqa: E402,F401
 import extraction  # noqa: E402,F401
 import guards  # noqa: E402,F401
+import preference_ids  # noqa: E402,F401
 import preferences_guard as guard  # noqa: E402,F401
 import render_preferences  # noqa: E402,F401
 import replay  # noqa: E402,F401
+import replay_cases  # noqa: E402,F401
 import similarity  # noqa: E402,F401
 import similarity_measure  # noqa: E402,F401
 
@@ -64,14 +67,31 @@ def make_prediction(record_id, slot, rules=()):
     return {"id": record_id, "predicted_slot": slot, "rules_cited": list(rules)}
 
 
+def id_for(text):
+    """A valid rule id derived from ``text``: its first letter-only words.
+
+    Two or three words, at most 24 characters; a one-word text gets a
+    ``rule-`` prefix. Fixtures stay readable without naming every id.
+    """
+    words = re.findall(r"[a-z]+", text.lower())
+    if len(words) < 2:
+        words = ["rule", *words]
+    chosen = words[:2]
+    if len(words) > 2 and len("-".join(words[:3])) <= 24:
+        chosen = words[:3]
+    return "-".join(chosen)
+
+
 def make_rule(
     text="a short rule.",
     confirmed=1,
     independent=0,
     last="2026-07-15",
     doc=None,
+    rule_id=None,
 ):
     return {
+        "id": rule_id if rule_id is not None else id_for(text),
         "rule": text,
         "confirmed": confirmed,
         "independent": independent,
@@ -80,8 +100,15 @@ def make_rule(
     }
 
 
-def make_preferences(*rules):
-    return {"rules": list(rules)}
+def make_preferences(*rules, retired=None):
+    data = {"rules": list(rules)}
+    if retired is not None:
+        data["retired"] = list(retired)
+    return data
+
+
+def retired_entry(rule_id, successors=(), date="2026-12-10"):
+    return {"id": rule_id, "date": date, "successors": list(successors)}
 
 
 def source_text(*rules):

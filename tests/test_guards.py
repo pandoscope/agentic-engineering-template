@@ -36,9 +36,15 @@ def test_foreign_commit_subjects_fail() -> None:
 
 
 def _rule(
-    text="Rejects new deps.", confirmed=3, independent=0, last="2026-07-15", doc=None
+    text="Rejects new deps.",
+    confirmed=3,
+    independent=0,
+    last="2026-07-15",
+    doc=None,
+    rule_id="new-deps",
 ):
     return {
+        "id": rule_id,
         "rule": text,
         "confirmed": confirmed,
         "independent": independent,

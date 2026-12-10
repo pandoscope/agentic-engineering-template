@@ -326,7 +326,12 @@ class FixtureStoreTests(unittest.TestCase):
         """The render lands over the vendored 2000-token default but under
         the store's own 4000 — the store's number wins."""
         rules = [
-            make_rule(text=f"rule number {index} " + "x" * 40 + ".")
+            make_rule(
+                text=f"rule number {index} " + "x" * 40 + ".",
+                rule_id="rule-"
+                + "abcdefghij"[index // 20]
+                + "abcdefghijklmnopqrst"[index % 20],
+            )
             for index in range(200)
         ]
         self._write_preferences(make_preferences(*rules))

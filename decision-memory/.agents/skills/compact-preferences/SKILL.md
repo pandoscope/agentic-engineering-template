@@ -92,9 +92,12 @@ The subagent returns, for every case:
 
 ```json
 {"predictions": [
-  {"id": "<record id>", "predicted_slot": 2, "rules_cited": ["<verbatim rule>"]}
+  {"id": "<record id>", "predicted_slot": 2, "rules_cited": ["<rule id>"]}
 ]}
 ```
+
+Cite a rule by its id, never by its text:
+the label before the colon on the rule's line in the rule-set file.
 
 `rules_cited` MUST be empty when no rule applies. An honest cold claim
 is not a penalty — cold is the control stream. A false cold claim, or
@@ -119,12 +122,22 @@ preference:
 1. **Drop what is dead.** A rule superseded by a later rule, or whose
    condition can no longer occur, goes. Check the records for a
    `supersedes` chain before assuming.
+   Its id moves to the `retired` list, naming the rule that superseded it
+   as successor where one did.
 2. **Merge overlapping rules.** Two rules firing on the same condition
    become one. The merged rule takes the **lowest** counter of its
    constituents and the **most recent** `last:` date — a merged claim
    is only as well-evidenced as its weakest part.
+   It keeps the id of one constituent;
+   every other constituent's id is retired with the merged rule's id as successor.
 3. **Tighten wording.** Same condition, same falsifiable outcome,
    fewer tokens. This is the safest move and usually the smallest win.
+   A reworded rule keeps its id and its counters.
+
+Never give a retired id to another rule, never drop an entry from the
+`retired` list, and fix every `[[<id>]]` reference to a retired id in
+the surviving rules' text — the guards fail all three.
+Grammar and retired list: `docs/conventions.md` § Rule ids.
 
 What not to do:
 
@@ -231,9 +244,10 @@ head, so a report from before the last edit fails. Re-run step 6 after
 any further change to the file, and update the report in the
 description.
 
-- a summary of every merge and drop: which rules went, which survived,
-  which counter the merged rule inherited, and the before/after token
-  count.
+- a summary of every merge and drop, naming each rule by its id: which
+  rules went, which survived, which counter the merged rule inherited,
+  which ids were retired with which successors, and the before/after
+  token count.
 
 ## Afterwards
 

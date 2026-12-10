@@ -32,6 +32,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import validator_core  # noqa: E402  (path bootstrap above)
+import preference_ids  # noqa: E402  (path bootstrap above)
 
 SCHEMA_VERSION = validator_core.SCHEMA_VERSION
 RECORD_TYPE = "decision"
@@ -113,7 +114,15 @@ DOC_KEY = "doc"
 # append at the end; moving one is a rewrite of the active set and
 # gated like any other. Nothing here enforces a particular order — the
 # order IS the ruling.
-RULE_KEYS = ("rule", COUNTER_KEY, INDEPENDENT_KEY, DATE_KEY, DOC_KEY)
+#
+# DECISION:IFACE — `id` is a required key and the render labels each
+# line with it; every store adds ids to its rules once, in one `chore`
+# commit merged over a red check (#372).
+# `id` names the rule for references from other rules, proposals and
+# drift flags; its grammar, the reference syntax and the retired list
+# live in ``preference_ids``.
+ID_KEY = preference_ids.ID_KEY
+RULE_KEYS = (ID_KEY, "rule", COUNTER_KEY, INDEPENDENT_KEY, DATE_KEY, DOC_KEY)
 
 
 def parse_preferences(text: str) -> tuple[dict | None, list[str]]:
@@ -135,6 +144,8 @@ def _validate_rule(index: int, rule: object) -> list[str]:
     where = f"rules[{index}]"
     if not isinstance(rule, dict):
         return [f"{where}: must be an object"]
+    if ID_KEY not in rule:
+        return [f"{where} ({rule.get('rule')!r}): has no id — every rule carries one"]
     if tuple(rule) != RULE_KEYS:
         return [f"{where}: keys must be exactly {list(RULE_KEYS)}, got {list(rule)}"]
     errors: list[str] = []
@@ -175,10 +186,15 @@ def validate_preferences(data: object) -> list[str]:
     if not isinstance(data, dict):
         return ["top level must be a JSON object"]
     errors: list[str] = []
-    unknown = [key for key in data if key not in ("rules", "_comment")]
+    # DECISION:SCOPE — `retired` is optional and absent reads as an
+    # empty list, so a store that never retired an id carries no key and
+    # an empty store needs no migration.
+    known = ("rules", preference_ids.RETIRED_KEY, "_comment")
+    unknown = [key for key in data if key not in known]
     if unknown:
         errors.append(
-            f"unknown top-level key(s) {unknown} — only 'rules' (and a '_comment' banner) are read"
+            f"unknown top-level key(s) {unknown} — only 'rules', "
+            f"'{preference_ids.RETIRED_KEY}' (and a '_comment' banner) are read"
         )
     rules = data.get("rules")
     if not isinstance(rules, list):
@@ -197,21 +213,26 @@ def validate_preferences(data: object) -> list[str]:
                 "text, so it must be unique"
             )
         seen_text[normalized] = index
+    errors.extend(preference_ids.validate_ids(data))
     return errors
 
 
 def render_preferences(data: dict) -> str:
     """Render the injected surface from the source of truth.
 
-    A plain ordered list — one rule per line, in source order (the
-    order is the priority order), nothing else. Counters and dates are
+    An ordered list — one rule per line, in source order (the order is
+    the priority order), each labelled with its id (``id: text``) and
+    each reference printed as the bare id. Counters and dates are
     update-time bookkeeping and stay in the JSON: numbers in-session
     would invite the reader to discount young rules, and a promoted
     rule is equally binding at zero confirmations. Deterministic —
     equal data renders byte-equal, which is what lets the guard check
     the mirror by re-rendering.
     """
-    lines = [rule["rule"] for rule in data.get("rules", [])]
+    lines = [
+        f"{rule[ID_KEY]}: {preference_ids.render_text(rule['rule'])}"
+        for rule in data.get("rules", [])
+    ]
     return "\n".join(lines) + "\n" if lines else ""
 
 

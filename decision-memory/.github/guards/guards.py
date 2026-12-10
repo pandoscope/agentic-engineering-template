@@ -17,7 +17,10 @@ Checks, per PR (run with --base <base-sha> from a full checkout):
 3. Dangling-reference check across the corpus.
 4. The preference-set pair: preferences.json validates against its
    schema, preferences.txt equals its render (per commit and at head),
-   and the render fits the repo-local token budget.
+   and the render fits the repo-local token budget. Rule ids are
+   unique and well formed, every reference names a rule the set or
+   its retired list holds, and no commit frees an id
+   (`preference_ids.py`).
 5. Commit lint: every PR commit subject uses one of the repo's own
    types (decision/prediction/pref-proposal/pref-promote/
    pref-confirm/pref-compact/pref-drift/pref-extract/chore).
@@ -40,6 +43,7 @@ sys.path.insert(
 
 import config as store_config  # noqa: E402  (path bootstrap above)
 import decision_validator  # noqa: E402  (path bootstrap above)
+import preference_ids  # noqa: E402  (path bootstrap above)
 
 # Match-side of the repo's own commit types. Grammar authority:
 # docs/conventions.md (§ Commit types, vendored with this file); the
@@ -108,6 +112,11 @@ def validate_pref_confirm_change(old_data: dict, new_data: dict) -> list[str]:
         if old == new:
             continue
         changed += 1
+        if old["id"] != new["id"]:
+            errors.append(
+                f"pref-confirm: rule id changed: {old['id']!r} -> {new['id']!r}"
+            )
+            continue
         if old["rule"] != new["rule"]:
             errors.append(
                 f"pref-confirm: rule text changed: {old['rule']!r} -> {new['rule']!r}"
@@ -124,6 +133,10 @@ def validate_pref_confirm_change(old_data: dict, new_data: dict) -> list[str]:
                 f"{old[INDEPENDENT_KEY]} -> {new[INDEPENDENT_KEY]}; a bump may "
                 "hold it or raise it by exactly 1"
             )
+    if old_data.get(preference_ids.RETIRED_KEY, []) != new_data.get(
+        preference_ids.RETIRED_KEY, []
+    ):
+        errors.append("pref-confirm: must not change the retired list")
     if not changed:
         errors.append("pref-confirm: changes no counter")
     return errors
@@ -229,6 +242,14 @@ def classify_preferences_change(
         if not new_errors and is_doc_backfill(old_text, new_text):
             return "migration", []
         return "invalid", old_errors + new_errors
+    # DECISION:SCOPE — the ticket's checks run on one file; these two run
+    # across a commit. An id leaving the active set unretired, or a
+    # retired entry dropped, would free the id for another rule two
+    # commits later: refused whatever the commit type, so a rename or a
+    # removal cannot strand a referrer.
+    id_errors = preference_ids.lifecycle_errors(old_data, new_data)
+    if id_errors:
+        return "rewrite", id_errors
     old_rules = old_data.get("rules", [])
     new_rules = new_data.get("rules", [])
     if old_rules == new_rules:
@@ -396,6 +417,7 @@ def check_corpus(root: str = ".") -> list[str]:
     errors.extend(f"{PREFERENCES_SOURCE}: {e}" for e in source_errors)
     if source_errors:
         return errors
+    errors.extend(preference_ids.proposal_errors(root, data))
     if not os.path.isfile(rendered_path):
         errors.append(
             f"{PREFERENCES_RENDERED}: missing — run "

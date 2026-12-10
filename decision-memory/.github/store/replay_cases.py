@@ -195,8 +195,9 @@ def build_cases(
             "For each case, predict which slot the decider will choose. "
             "Answer only from the injected preference set plus the case "
             'itself. Emit {"predictions": [{"id", "predicted_slot", '
-            '"rules_cited"}]}; rules_cited lists the verbatim preference '
-            "rules that drove the prediction and MUST be empty when none "
+            '"rules_cited"}]}; rules_cited lists the rule ids (the label '
+            "before each rule's colon) of the rules that drove the "
+            "prediction and MUST be empty when none "
             "applies (an honest cold claim — cold is the control stream, "
             "not a penalty). Slot numbers are shuffled per case and carry "
             "no meaning across cases — judge each option on its content. "

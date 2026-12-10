@@ -157,8 +157,10 @@ class PreferenceSetTests(unittest.TestCase):
             ),
         )
         expected = (
-            "Rejects a new dependency unless it removes a whole class of maintenance.\n"
-            "Prefers machine checks over model checks wherever feasible.\n"
+            "rejects-a-new: Rejects a new dependency unless it removes a whole "
+            "class of maintenance.\n"
+            "prefers-machine-checks: Prefers machine checks over model checks "
+            "wherever feasible.\n"
         )
         self.assertEqual(decision_validator.render_preferences(data), expected)
 
@@ -172,7 +174,7 @@ class PreferenceSetTests(unittest.TestCase):
         rendered = decision_validator.render_preferences(
             make_preferences(make_rule(confirmed=7, independent=2))
         )
-        self.assertEqual(rendered, "a short rule.\n")
+        self.assertEqual(rendered, "a-short-rule: a short rule.\n")
 
     def test_parse_preferences_reports_bad_json(self):
         data, errors = decision_validator.parse_preferences("{nope")
@@ -202,8 +204,12 @@ class PrefConfirmMathTests(unittest.TestCase):
         self.assertEqual(guards.validate_pref_confirm_change(old, new), [])
 
     def test_rule_text_may_not_change(self):
-        old = make_preferences(make_rule(text="old rule.", confirmed=3))
-        new = make_preferences(make_rule(text="new rule.", confirmed=4))
+        old = make_preferences(
+            make_rule(text="old rule.", confirmed=3, rule_id="some-rule")
+        )
+        new = make_preferences(
+            make_rule(text="new rule.", confirmed=4, rule_id="some-rule")
+        )
         errors = guards.validate_pref_confirm_change(old, new)
         self.assertTrue(any("rule text changed" in e for e in errors))
 

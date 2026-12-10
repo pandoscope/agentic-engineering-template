@@ -41,6 +41,7 @@ STORE_FILES = frozenset(
         ".github/store/tests/test_config.py",
         ".github/store/tests/test_extraction.py",
         ".github/store/tests/test_guards.py",
+        ".github/store/tests/test_preference_ids.py",
         ".github/store/tests/test_preferences.py",
         ".github/store/tests/test_replay.py",
         ".github/store/tests/test_similarity.py",

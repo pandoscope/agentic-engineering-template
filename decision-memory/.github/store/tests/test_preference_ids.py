@@ -46,12 +46,23 @@ def errors_of(data):
 
 
 class IdGrammarTests(unittest.TestCase):
-    """Two or three lowercase words joined by hyphens, at most 24 chars."""
+    """Two or three words joined by hyphens, at most 24 chars; a word
+    holds lowercase letters and digits, with at least one letter."""
 
     def test_two_and_three_words_are_valid(self):
         for value in ("loop-limit", "failure-noticed", "one-two-three"):
             with self.subTest(value=value):
                 self.assertIsNone(preference_ids.id_error(value))
+
+    def test_a_word_may_hold_digits_beside_a_letter(self):
+        for value in ("utf8-only", "only-utf8", "4k-screen", "a1-b2-c3"):
+            with self.subTest(value=value):
+                self.assertIsNone(preference_ids.id_error(value))
+
+    def test_a_word_of_digits_alone_is_refused(self):
+        for value in ("rule-2", "2024-only", "loop-42-limit"):
+            with self.subTest(value=value):
+                self.assertIsNotNone(preference_ids.id_error(value))
 
     def test_twenty_four_characters_is_the_limit(self):
         self.assertIsNone(preference_ids.id_error("abcdefghijk-lmnopqrstuvw"))
@@ -65,7 +76,7 @@ class IdGrammarTests(unittest.TestCase):
             "loop_limit",
             "loop-limit-",
             "loop--limit",
-            "utf8-only",
+            "Utf8-only",
             "",
             7,
             None,

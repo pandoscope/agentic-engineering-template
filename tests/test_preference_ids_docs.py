@@ -18,7 +18,8 @@ def _conventions_section() -> str:
 
 def test_the_conventions_describe_the_id() -> None:
     section = _conventions_section()
-    assert "two or three lowercase words" in section
+    assert "two or three words" in section
+    assert "lowercase letters and digits, with at least one letter" in section
     assert "at most 24 characters" in section
 
 

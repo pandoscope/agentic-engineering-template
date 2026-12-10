@@ -34,22 +34,26 @@ RETIRED_ENTRY_KEYS = ("id", "date", "successors")
 MAX_ID_LENGTH = 24
 PROPOSALS_DIR = "proposals"
 
-# DECISION:SCOPE — "lowercase words" read as letters only: `utf8-only`
-# is refused. A digit in an id invites numbering (`rule-2`), which names
-# a position rather than a meaning.
-_ID_RE = re.compile(r"[a-z]+(?:-[a-z]+){1,2}")
+# A word holds lowercase letters and digits, with at least one letter:
+# `utf8-only` is an id, `rule-2` is not.
+_WORD = r"[a-z0-9]*[a-z][a-z0-9]*"
+_ID_RE = re.compile(rf"{_WORD}(?:-{_WORD}){{1,2}}")
 _REFERENCE_RE = re.compile(r"\[\[([^\[\]]*)\]\]")
 
 
 def id_error(value: object) -> str | None:
     """Why ``value`` is not a valid rule id, or None when it is.
 
-    Valid: two or three lowercase words joined by hyphens, at most
-    ``MAX_ID_LENGTH`` characters. Returns the reason as a phrase that
+    Valid: two or three words joined by hyphens, at most
+    ``MAX_ID_LENGTH`` characters, each word of lowercase letters and
+    digits with at least one letter. Returns the reason as a phrase that
     completes "id <value> …", or None.
     """
     if not isinstance(value, str) or not _ID_RE.fullmatch(value):
-        return "breaks the grammar: two or three lowercase words joined by hyphens"
+        return (
+            "breaks the grammar: two or three words of lowercase letters and digits,"
+            " each with a letter, joined by hyphens"
+        )
     if len(value) > MAX_ID_LENGTH:
         return f"is {len(value)} characters, over the limit of {MAX_ID_LENGTH}"
     return None

@@ -155,7 +155,10 @@ def _active_id_errors(rules: list[dict], retired: set[str]) -> list[str]:
 def _reference_errors(
     rules: list[dict], active: set[str], retired: set[str]
 ) -> list[str]:
-    """Self-references, dangling references and stray brackets in rule text."""
+    """Self-references, dangling references and unclosed `[[` in rule text.
+
+    A ``]]`` that closes no reference is ordinary text and no error.
+    """
     errors: list[str] = []
     for index, rule in enumerate(rules):
         text = rule.get("rule")
@@ -175,8 +178,8 @@ def _reference_errors(
                     f"{name}: refers to [[{target}]], an id the set does not hold"
                 )
         leftover = _REFERENCE_RE.sub("", text)
-        if "[[" in leftover or "]]" in leftover:
-            errors.append(f"{name}: unbalanced reference brackets in {text!r}")
+        if "[[" in leftover:
+            errors.append(f"{name}: an opening [[ that no ]] closes in {text!r}")
     return errors
 
 

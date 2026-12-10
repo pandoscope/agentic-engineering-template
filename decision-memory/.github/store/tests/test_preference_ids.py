@@ -166,6 +166,12 @@ def _self_reference():
     )
 
 
+def _unclosed_opening():
+    return make_preferences(
+        make_rule(text="Marks an unfinished note as [[draft.", rule_id="draft-marker")
+    )
+
+
 def _retired_id_given_to_a_rule():
     return make_preferences(
         make_rule(text="A new rule under an old name.", rule_id="old-rule"),
@@ -186,6 +192,10 @@ SET_ERRORS = {
     "a reference to a retired id": (
         _reference_to_a_retired_id,
         ["rules[0]", "'leaning-rule'", "old-rule"],
+    ),
+    "an opening [[ that no ]] closes": (
+        _unclosed_opening,
+        ["rules[0]", "'draft-marker'", "[["],
     ),
     "a rule that refers to itself": (_self_reference, ["rules[0]", "'circular-rule'"]),
     "a rule whose id is on the retired list": (
@@ -228,6 +238,29 @@ class SharedValidationTests(unittest.TestCase):
                 self.assertTrue(errors)
                 for needle in needles:
                     self.assertIn(needle, "\n".join(errors))
+
+
+class StrayClosingBracketTests(unittest.TestCase):
+    """A `]]` that closes no reference is ordinary text and no error."""
+
+    def test_a_closing_pair_without_an_opening_is_no_error(self):
+        data = make_preferences(
+            make_rule(
+                text="Writes nested indexing as a[b[0]] with no spaces.",
+                rule_id="index-style",
+            )
+        )
+        self.assertEqual(errors_of(data), [])
+
+    def test_a_closing_pair_after_a_reference_is_no_error(self):
+        data = make_preferences(
+            FAILURE_NOTICED,
+            make_rule(
+                text="Cites [[failure-noticed]] and indexes as a[b[0]].",
+                rule_id="index-style",
+            ),
+        )
+        self.assertEqual(errors_of(data), [])
 
 
 class RetiredListShapeTests(unittest.TestCase):

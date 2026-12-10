@@ -282,6 +282,7 @@ A repeat goes stale when the rule is reworded, merged or removed; an id does not
   and unique in the set: `loop-limit`, `failure-noticed`.
 - **References.** A rule's text marks a reference with double square brackets,
   `[[failure-noticed]]`.
+  A `]]` that closes no reference is ordinary text.
   The render labels each line with its id and prints a reference as the bare id:
 
   ```text
@@ -321,6 +322,7 @@ a rule without an id;
 an id that breaks the grammar;
 two rules with one id;
 a reference in a rule's text to an id the set does not hold;
+an opening `[[` in a rule's text that no `]]` closes;
 a rule that refers to itself;
 a rule whose id is on the retired list;
 a reference in a proposal or a drift flag to an id that is neither active nor retired.

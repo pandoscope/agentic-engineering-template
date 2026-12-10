@@ -276,10 +276,11 @@ Every rule carries an `id`,
 so another rule, a proposal or a drift flag can point at it without repeating its text.
 A repeat goes stale when the rule is reworded, merged or removed; an id does not.
 
-- **Grammar.** An id is two or three words joined by hyphens,
+- **Grammar.** An id is one word or several words joined by hyphens,
   at most 24 characters,
-  and unique in the set: `loop-limit`, `failure-noticed`, `utf8-only`.
+  and unique in the set: `idempotency`, `loop-limit`, `utf8-only`, `one-home-per-fact`.
   A word holds lowercase letters and digits, with at least one letter.
+  The count of words has no limit of its own; the length limit bounds the id.
 - **References.** A rule's text marks a reference with double square brackets,
   `[[failure-noticed]]`.
   A `]]` that closes no reference is ordinary text.

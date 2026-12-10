@@ -152,7 +152,7 @@ If you cannot state what would falsify it, it is an observation, not a
 rule.
 
 Propose an id for it too —
-two or three lowercase words joined by hyphens, at most 24 characters,
+one lowercase word or several joined by hyphens, at most 24 characters,
 neither active nor retired —
 and cite any rule it builds on as `[[<id>]]`.
 

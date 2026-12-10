@@ -99,6 +99,15 @@ Compare each candidate against the current `preferences.json` and
 everything in `proposals/`: a rule proposed on an earlier branch and
 not yet promoted is not a new discovery.
 
+Cite a rule by its id, never by its text.
+Every rule in `preferences.json` carries an `id`,
+and `preferences.txt` prints it before the colon on the rule's line.
+In a proposal, a drift flag or a PR description,
+write a reference as `[[<id>]]` — for example `[[failure-noticed]]`.
+A proposal or a drift flag may cite an active or a retired id;
+the guards fail a reference to any other id.
+Grammar and retired list: `docs/conventions.md` § Rule ids.
+
 ### 3. Classify — exactly one outcome each
 
 **a) Matches an existing rule → confirm.** Bump counter and date in
@@ -119,8 +128,8 @@ the recommendation caused the choice it would be credited with
 predicting. Zero independent evidence.
 
 **b) Contradicts an existing rule → flag drift.** Never rewrite the
-rule. Write `proposals/<YYYY-MM-DD>-drift-<slug>.md` naming the rule,
-the contradicting records, and a choice between conditionalizing it
+rule. Write `proposals/<YYYY-MM-DD>-drift-<slug>.md` naming the rule
+by its id (`[[<id>]]`), the contradicting records, and a choice between conditionalizing it
 (holds, but only under a condition the records now show) and retiring
 it (the principle changed).
 
@@ -142,13 +151,18 @@ pref-proposal: prefers the simplest solution that solves the actual problem
 If you cannot state what would falsify it, it is an observation, not a
 rule.
 
+Propose an id for it too —
+two or three lowercase words joined by hyphens, at most 24 characters,
+neither active nor retired —
+and cite any rule it builds on as `[[<id>]]`.
+
 **d) A later rule keeps beating an earlier one → propose a reorder.**
 Rule order is priority — earlier wins. The batch's `conflict_tally`
 counts decided contests between current rules (the chosen option's
 cited rules beat the cited rules of options the decider declined). An
 entry with `order_violation: true` says the evidence disagrees with
 the order. Write `proposals/<YYYY-MM-DD>-reorder-<slug>.md` naming the
-pair, the counts, and the records behind them:
+pair by their ids, the counts, and the records behind them:
 
 ```text
 pref-proposal: move machine-checks above simplest-shape (3 contests, 3 wins)

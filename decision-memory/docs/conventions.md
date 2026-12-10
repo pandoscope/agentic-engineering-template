@@ -205,21 +205,23 @@ Storage and priming are two concerns, so the set is a pair:
 
   ```json
   {"rules": [
-    {"rule": "Prefers machine checks over model checks wherever feasible.",
+    {"id": "machine-checks",
+     "rule": "Prefers machine checks over model checks wherever feasible.",
      "confirmed": 3, "independent": 1, "last": "2026-08-11",
      "doc": "https://github.com/<owner>/<store>/blob/main/proposals/2026-08-06-machine-checks.md"}
   ]}
   ```
 
 - **`preferences.txt` is its render and the ONLY file injected into
-  sessions.** A plain ordered list — one rule per line, nothing else.
+  sessions.** A plain ordered list — one rule per line,
+  labelled with its id, nothing else.
   ALL bookkeeping stays out: counters and dates matter at update time,
   never in-session, and numbers in the render would invite the reader
   to discount young rules — a promoted rule is equally binding at zero
   confirmations. The order carries the only in-session ranking.
 
   ```text
-  Prefers machine checks over model checks wherever feasible.
+  machine-checks: Prefers machine checks over model checks wherever feasible.
   ```
 
 - **The pair is a declared mirror with a machine check.** The guards
@@ -242,7 +244,7 @@ Storage and priming are two concerns, so the set is a pair:
   where a later rule beat an earlier one are extraction findings that
   PROPOSE a reorder, never apply one.
 - Rules are conditional and falsifiable, one object each. The schema
-  is a closed set — `rule`, `confirmed`, `independent`, `last`, `doc`,
+  is a closed set — `id`, `rule`, `confirmed`, `independent`, `last`, `doc`,
   nothing else — so a rule cannot gain keys nothing reads, and a
   hand-added rule cannot enter without counters.
 - **`doc` is the rule's promotion provenance, required-but-nullable**:
@@ -267,6 +269,63 @@ Counter semantics:
 | `confirmed` | Times the rule predicted the chosen slot |
 | `independent` | Of those, how many were NOT the rule citing itself into the slot that was then chosen. Never greater than `confirmed` |
 | `last` | Date of the most recent confirmation |
+
+### Rule ids
+
+Every rule carries an `id`,
+so another rule, a proposal or a drift flag can point at it without repeating its text.
+A repeat goes stale when the rule is reworded, merged or removed; an id does not.
+
+- **Grammar.** An id is two or three lowercase words joined by hyphens,
+  letters only,
+  at most 24 characters,
+  and unique in the set: `loop-limit`, `failure-noticed`.
+- **References.** A rule's text marks a reference with double square brackets,
+  `[[failure-noticed]]`.
+  The render labels each line with its id and prints a reference as the bare id:
+
+  ```text
+  failure-noticed: Never lets an unhandled failure go unnoticed.
+  loop-limit: Stops a loop that does not converge at a small fixed limit and treats the stop as a failure (failure-noticed).
+  ```
+
+  A rule's text may refer only to another active rule.
+  A proposal or a drift flag under `proposals/` may refer to an active or a retired id.
+  In-session citations, replay predictions and proposals cite a rule by its id.
+- **Retired ids.** Decision records are append-only,
+  so a record that cites an id cannot follow a rename.
+  An id that leaves the active set therefore moves to the source file's `"retired"` list,
+  one entry each:
+
+  ```json
+  "retired": [
+    {"id": "loop-cap", "date": "2026-12-10", "successors": ["loop-limit"]}
+  ]
+  ```
+
+  `successors` names each rule that took over, and is empty when none did.
+  A retired id is never given to another rule,
+  and the list only grows.
+  A store that never retired an id may leave the key out.
+- **Rewording, renaming, splitting.**
+  A reworded rule keeps its id and its counters.
+  A rename retires the old id and names the new one as its successor.
+  A split starts each new rule with the counters of the rule it came from,
+  and retires the old id naming every successor.
+  All three rewrite the active set,
+  so they take a `pref-promote` or `pref-compact` commit and the carve-out label.
+
+The render and the guards share one validation,
+and each of these fails both, with a message naming the rule and the id:
+a rule without an id;
+an id that breaks the grammar;
+two rules with one id;
+a reference in a rule's text to an id the set does not hold;
+a rule that refers to itself;
+a rule whose id is on the retired list;
+a reference in a proposal or a drift flag to an id that is neither active nor retired.
+Per commit, the guards also refuse an id that leaves the active set without a retired entry,
+and a retired entry that is dropped or changed.
 
 ### Counter updates
 
@@ -448,6 +507,8 @@ Stdlib-only, no dependencies; fails soft on factory loss. Checks:
 - The preferences.json schema, the preferences.txt mirror (re-rendered
   and compared), and the token budget on the render, against
   `budget_tokens`.
+- Rule ids and the references to them, in the set and in `proposals/`
+  (see [Rule ids](#rule-ids)).
 - Commit lint (the types above).
 - A PR adding records contains a `pref-extract:` commit, with no
   record added after it.

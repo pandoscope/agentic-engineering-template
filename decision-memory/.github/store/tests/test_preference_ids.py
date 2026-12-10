@@ -46,43 +46,90 @@ def errors_of(data):
 
 
 class IdGrammarTests(unittest.TestCase):
-    """Two or three words joined by hyphens, at most 24 chars; a word
-    holds lowercase letters and digits, with at least one letter."""
+    """One word or several words joined by hyphens, at most 24 chars; a
+    word holds lowercase letters and digits, with at least one letter.
+    The count of words has no limit of its own."""
 
     def test_two_and_three_words_are_valid(self):
         for value in ("loop-limit", "failure-noticed", "one-two-three"):
             with self.subTest(value=value):
                 self.assertIsNone(preference_ids.id_error(value))
 
+    def test_four_words_are_valid(self):
+        for value in (
+            "one-home-per-fact",
+            "no-error-no-evidence",
+            "one-name-per-thing",
+        ):
+            with self.subTest(value=value):
+                self.assertIsNone(preference_ids.id_error(value))
+
+    def test_one_word_is_valid(self):
+        self.assertIsNone(preference_ids.id_error("idempotency"))
+
+    def test_the_validation_accepts_a_set_of_such_ids(self):
+        ids = (
+            "one-home-per-fact",
+            "no-error-no-evidence",
+            "one-name-per-thing",
+            "idempotency",
+        )
+        data = make_preferences(
+            *(make_rule(text=f"Rule {rule_id}.", rule_id=rule_id) for rule_id in ids)
+        )
+        self.assertEqual(errors_of(data), [])
+
     def test_a_word_may_hold_digits_beside_a_letter(self):
-        for value in ("utf8-only", "only-utf8", "4k-screen", "a1-b2-c3"):
+        for value in ("utf8-only", "only-utf8", "4k-screen", "a1-b2-c3", "utf8"):
             with self.subTest(value=value):
                 self.assertIsNone(preference_ids.id_error(value))
 
     def test_a_word_of_digits_alone_is_refused(self):
-        for value in ("rule-2", "2024-only", "loop-42-limit"):
+        for value in ("rule-2", "2024-only", "loop-42-limit", "42"):
+            with self.subTest(value=value):
+                self.assertIsNotNone(preference_ids.id_error(value))
+
+    def test_an_empty_word_is_refused(self):
+        for value in ("loop-limit-", "-loop-limit", "loop--limit", "-", ""):
             with self.subTest(value=value):
                 self.assertIsNotNone(preference_ids.id_error(value))
 
     def test_twenty_four_characters_is_the_limit(self):
         self.assertIsNone(preference_ids.id_error("abcdefghijk-lmnopqrstuvw"))
-        self.assertIsNotNone(preference_ids.id_error("abcdefghijkl-mnopqrstuvwx"))
+        self.assertIsNone(preference_ids.id_error("a-b-c-d-e-f-g-h-i-j-k-lm"))
+        self.assertIsNone(preference_ids.id_error("abcdefghijklmnopqrstuvwx"))
+
+    def test_twenty_five_characters_is_refused(self):
+        for value in (
+            "abcdefghijkl-mnopqrstuvwx",
+            "a-b-c-d-e-f-g-h-i-j-k-l-m",
+            "abcdefghijklmnopqrstuvwxy",
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(len(value), 25)
+                self.assertIsNotNone(preference_ids.id_error(value))
 
     def test_ids_breaking_the_grammar_are_refused(self):
         for value in (
-            "loop",
-            "one-two-three-four",
             "Loop-limit",
             "loop_limit",
-            "loop-limit-",
-            "loop--limit",
             "Utf8-only",
-            "",
+            "loop limit",
             7,
             None,
         ):
             with self.subTest(value=value):
                 self.assertIsNotNone(preference_ids.id_error(value))
+
+    def test_the_grammar_error_states_the_grammar(self):
+        for value in ("loop--limit", "rule-2", "Loop-limit", None):
+            with self.subTest(value=value):
+                message = preference_ids.id_error(value)
+                self.assertIn("one word or several words joined by hyphens", message)
+                self.assertIn(
+                    "lowercase letters and digits, with at least one letter", message
+                )
+                self.assertNotIn("two or three", message)
 
 
 class ReferenceTests(unittest.TestCase):

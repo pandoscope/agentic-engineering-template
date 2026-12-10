@@ -32,6 +32,7 @@ sys.path.insert(
 )
 
 import decision_validator  # noqa: E402  (path bootstrap above)
+import preference_ids  # noqa: E402  (path bootstrap above)
 
 
 def _paths(root: str) -> tuple[str, str]:
@@ -41,19 +42,27 @@ def _paths(root: str) -> tuple[str, str]:
     )
 
 
-def _load_source(source_path: str) -> tuple[dict | None, list[str]]:
+def _load_source(root: str, source_path: str) -> tuple[dict | None, list[str]]:
+    """The validated source file, or None and every error found.
+
+    The same checks the guards run: the schema with its ids and
+    references, then the references in ``proposals/``.
+    """
     if not os.path.isfile(source_path):
         return None, [f"{source_path} is missing"]
     with open(source_path, encoding="utf-8") as handle:
         data, errors = decision_validator.parse_preferences(handle.read())
     if errors:
         return None, [f"{decision_validator.PREFERENCES_SOURCE}: {e}" for e in errors]
+    errors = preference_ids.proposal_errors(root, data)
+    if errors:
+        return None, errors
     return data, []
 
 
 def cmd_render(root: str) -> int:
     source_path, rendered_path = _paths(root)
-    data, errors = _load_source(source_path)
+    data, errors = _load_source(root, source_path)
     if errors:
         for error in errors:
             print(f"RENDER FAIL: {error}", file=sys.stderr)
@@ -71,7 +80,7 @@ def cmd_render(root: str) -> int:
 
 def cmd_check(root: str) -> int:
     source_path, rendered_path = _paths(root)
-    data, errors = _load_source(source_path)
+    data, errors = _load_source(root, source_path)
     if errors:
         for error in errors:
             print(f"CHECK FAIL: {error}", file=sys.stderr)

@@ -30,6 +30,11 @@ Verbs:
            clean preference-driven hits, push, open the PR (or emit
            the managed-environment handoff)
   propose  write a preference-rule proposal file with its commit
+  promote  write one rule into the active set at a given position,
+           with its id, render preferences.txt, and commit it as
+           `pref-promote:` quoting the principal's verdict and naming
+           the session link; the principal's approving review on the
+           session's PR is the promotion
 
 Configuration: DECISION_MEMORY_URL (full git URL of the data repo;
 never commit it anywhere public).
@@ -418,7 +423,7 @@ def cmd_submit(args: argparse.Namespace) -> int:
     title = f"decision session {branch.split('/', 1)[1]} — " + (
         f"{len(records)} record(s)"
     )
-    open_pr(branch, title, build_pr_body(records, streams))
+    open_pr(branch, default_branch(repo_dir), title, build_pr_body(records, streams))
     return 0
 
 
@@ -448,6 +453,15 @@ def cmd_propose(args: argparse.Namespace) -> int:
     run_git(repo_dir, "commit", "-m", f"pref-proposal: {rule}")
     print(f"Proposed: {path.name}")
     return 0
+
+
+def cmd_promote(args: argparse.Namespace) -> int:
+    """Promote one rule on this recording session's branch.
+
+    The body is ``record_promote.promote``; this verb only binds it to
+    the checkout this recorder lives in.
+    """
+    raise NotImplementedError
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -490,6 +504,27 @@ def main(argv: list[str] | None = None) -> int:
     p_propose.add_argument("--rule", required=True, help="the rule text")
     p_propose.add_argument("--slug", help="override the derived file slug")
     p_propose.set_defaults(func=cmd_propose)
+
+    p_promote = sub.add_parser(
+        "promote", help="write a promoted rule into the active set"
+    )
+    p_promote.add_argument("--rule", required=True, help="the rule text")
+    p_promote.add_argument("--id", dest="rule_id", required=True, help="its id")
+    p_promote.add_argument(
+        "--position",
+        type=int,
+        help="1-based place in the active set (default: append at the end)",
+    )
+    p_promote.add_argument(
+        "--doc", help="the promotion doc's http(s) URL (default: doc null)"
+    )
+    p_promote.add_argument(
+        "--verdict", required=True, help="the principal's verdict, verbatim"
+    )
+    p_promote.add_argument(
+        "--session-link", required=True, help="link to the session that ruled"
+    )
+    p_promote.set_defaults(func=cmd_promote)
 
     args = parser.parse_args(argv)
     return args.func(args)

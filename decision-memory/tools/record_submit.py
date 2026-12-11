@@ -104,8 +104,11 @@ def confirm_preferences(
             _bump_cited_rule(repo_dir, validator, rule, today, independent=independent)
 
 
-def open_pr(branch: str, title: str, body: str) -> None:
-    """Open the session's PR, or print the handoff when nothing can."""
+def open_pr(branch: str, base: str, title: str, body: str) -> None:
+    """Open the session's PR from ``branch`` into ``base``.
+
+    Prints the PR's URL, or the handoff when nothing can open it.
+    """
     url = os.environ.get("DECISION_MEMORY_URL", "")
     slug = github_slug(url)
     if slug and shutil.which("gh"):

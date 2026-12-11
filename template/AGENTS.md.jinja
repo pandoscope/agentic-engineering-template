@@ -9,7 +9,7 @@ Repo: <https://{{ agentic_repo_host }}/{{ agentic_repo_owner }}/{{ agentic_proje
 Ubiquitous language is defined in docs/glossary/. Use
 
 ```bash
-uvx disambiguate=={{ agentic_disambiguate_version }} <term>
+{{ disambiguate_command(agentic_disambiguate_from_source, agentic_disambiguate_version) }} <term>
 ```
 
 to get a topologically ordered glossary disambiguating all relevant terms
@@ -18,13 +18,13 @@ to understand the given term.
 Before working on a ticket, run:
 
 ```bash
-uvx disambiguate=={{ agentic_disambiguate_version }} --from <ticket-file>
+{{ disambiguate_command(agentic_disambiguate_from_source, agentic_disambiguate_version) }} --from <ticket-file>
 ```
 
 or for GitHub issues:
 
 ```bash
-{{ agentic_tracker_cli }} issue view <number> --json body -q .body | uvx disambiguate=={{ agentic_disambiguate_version }} --from -
+{{ agentic_tracker_cli }} issue view <number> --json body -q .body | {{ disambiguate_command(agentic_disambiguate_from_source, agentic_disambiguate_version) }} --from -
 ```
 
 to resolve all referenced terms at once.
@@ -35,7 +35,7 @@ is drift. The `disambiguate --drift` hook reports it on every commit.
 arrived; a new finding fails, and a fixed one fails until
 
 ```bash
-uvx disambiguate=={{ agentic_disambiguate_version }} --drift --write-baseline
+{{ disambiguate_command(agentic_disambiguate_from_source, agentic_disambiguate_version) }} --drift --write-baseline
 ```
 
 shrinks the file and the shrink is committed.

@@ -23,7 +23,6 @@ from tests.recorder_support import (
     make_store,
 )
 
-RED = pytest.mark.xfail(strict=True, reason="no REST path yet (#359)")
 
 DRAFT = {
     "slug": "rest-fallback",
@@ -80,7 +79,6 @@ def fields(call: list[str]) -> dict[str, str]:
     return dict(pair.split("=", 1) for pair in pairs)
 
 
-@RED
 def test_submit_opens_the_pr_through_rest_when_gh_pr_create_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
 ) -> None:
@@ -99,7 +97,6 @@ def test_submit_opens_the_pr_through_rest_when_gh_pr_create_is_refused(
     assert "PR handoff" not in out
 
 
-@RED
 def test_submit_hands_off_when_rest_is_refused_too(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
 ) -> None:

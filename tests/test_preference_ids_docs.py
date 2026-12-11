@@ -1,4 +1,4 @@
-"""The prose half of rule ids (#372): the store's conventions describe
+"""The prose half of rule ids (#372, #378): the store's conventions describe
 them, and the skills that write about rules cite rules by id."""
 
 from __future__ import annotations
@@ -18,9 +18,21 @@ def _conventions_section() -> str:
 
 def test_the_conventions_describe_the_id() -> None:
     section = _conventions_section()
-    assert "two or three words" in section
+    assert "one word or several words joined by hyphens" in section
+    assert "two or three" not in section
     assert "lowercase letters and digits, with at least one letter" in section
     assert "at most 24 characters" in section
+
+
+def test_the_extraction_skill_states_the_grammar() -> None:
+    text = (SKILLS / "extract-preferences" / "SKILL.md").read_text(encoding="utf-8")
+    assert "one lowercase word or several joined by hyphens" in text
+    assert "two or three" not in text
+
+
+def test_no_skill_states_the_old_grammar() -> None:
+    for skill in sorted(SKILLS.glob("*/SKILL.md")):
+        assert "two or three" not in skill.read_text(encoding="utf-8"), skill
 
 
 def test_the_conventions_describe_the_reference_syntax() -> None:

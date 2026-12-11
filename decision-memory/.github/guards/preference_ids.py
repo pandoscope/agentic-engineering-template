@@ -35,24 +35,26 @@ MAX_ID_LENGTH = 24
 PROPOSALS_DIR = "proposals"
 
 # A word holds lowercase letters and digits, with at least one letter:
-# `utf8-only` is an id, `rule-2` is not.
-_WORD = r"[a-z0-9]*[a-z][a-z0-9]*"
-_ID_RE = re.compile(rf"{_WORD}(?:-{_WORD}){{1,2}}")
+# `utf8-only` is an id, `rule-2` is not. The digits before the first
+# letter are matched apart, so a word matches one way only. The count of
+# words has no limit of its own; `MAX_ID_LENGTH` bounds the id.
+_WORD = r"[0-9]*[a-z][a-z0-9]*"
+_ID_RE = re.compile(rf"{_WORD}(?:-{_WORD})*")
 _REFERENCE_RE = re.compile(r"\[\[([^\[\]]*)\]\]")
 
 
 def id_error(value: object) -> str | None:
     """Why ``value`` is not a valid rule id, or None when it is.
 
-    Valid: two or three words joined by hyphens, at most
+    Valid: one word or several words joined by hyphens, at most
     ``MAX_ID_LENGTH`` characters, each word of lowercase letters and
     digits with at least one letter. Returns the reason as a phrase that
     completes "id <value> …", or None.
     """
     if not isinstance(value, str) or not _ID_RE.fullmatch(value):
         return (
-            "breaks the grammar: two or three words of lowercase letters and digits,"
-            " each with a letter, joined by hyphens"
+            "breaks the grammar: one word or several words joined by hyphens,"
+            " each word of lowercase letters and digits, with at least one letter"
         )
     if len(value) > MAX_ID_LENGTH:
         return f"is {len(value)} characters, over the limit of {MAX_ID_LENGTH}"

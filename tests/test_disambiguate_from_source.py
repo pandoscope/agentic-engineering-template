@@ -261,3 +261,20 @@ def test_the_prune_of_a_pinned_stamp_runs_the_release_as_on_main(
 
     assert result.returncode == 0, result.stderr
     assert _calls(tmp_path) == [f"uvx disambiguate=={_pin()} prune"]
+
+
+def test_the_readme_names_the_source_stamp_wherever_it_says_the_tool_runs_pinned() -> (
+    None
+):
+    """The README's list of what a stamp gets holds for the disambiguate stamp too."""
+    readme = (PROJECT_ROOT / "README.md").read_text()
+    ships = readme.split("## What it ships", 1)[1].split("\n## ", 1)[0]
+    pinned = [
+        line
+        for line in ships.splitlines()
+        if "uvx disambiguate==" in line or "pinned `disambiguate" in line
+    ]
+
+    assert len(pinned) == 2, pinned
+    for line in pinned:
+        assert "agentic_disambiguate_from_source" in line, line

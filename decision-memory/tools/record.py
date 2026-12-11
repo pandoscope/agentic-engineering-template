@@ -30,6 +30,11 @@ Verbs:
            clean preference-driven hits, push, open the PR (or emit
            the managed-environment handoff)
   propose  write a preference-rule proposal file with its commit
+  promote  write one rule into the active set at a given position,
+           with its id, render preferences.txt, and commit it as
+           `pref-promote:` quoting the principal's verdict and naming
+           the session link; the principal's approving review on the
+           session's PR is the promotion
 
 Configuration: DECISION_MEMORY_URL (full git URL of the data repo;
 never commit it anywhere public).
@@ -70,6 +75,7 @@ from record_confirm import (  # noqa: E402
     build_pr_body,
     session_hit_rates,
 )
+from record_promote import promote  # noqa: E402
 from record_submit import (  # noqa: E402
     confirm_preferences,
     open_pr,
@@ -418,7 +424,7 @@ def cmd_submit(args: argparse.Namespace) -> int:
     title = f"decision session {branch.split('/', 1)[1]} — " + (
         f"{len(records)} record(s)"
     )
-    open_pr(branch, title, build_pr_body(records, streams))
+    open_pr(branch, default_branch(repo_dir), title, build_pr_body(records, streams))
     return 0
 
 
@@ -439,14 +445,44 @@ def cmd_propose(args: argparse.Namespace) -> int:
     path.write_text(
         f"# Preference proposal: {slug}\n\n"
         f"- {rule} [confirmed: 0, last: {today}]\n\n"
-        "Promotion is human-only: a `pref-promote` commit moves the rule "
-        "into the active set (preferences.json + its render); merging "
-        "this file is not promotion.\n",
+        "Promotion is a `pref-promote` commit that moves the rule into "
+        "the active set (preferences.json + its render), approved by the "
+        "principal's review; merging this file is not promotion.\n",
         encoding="utf-8",
     )
     run_git(repo_dir, "add", str(path))
     run_git(repo_dir, "commit", "-m", f"pref-proposal: {rule}")
     print(f"Proposed: {path.name}")
+    return 0
+
+
+def cmd_promote(args: argparse.Namespace) -> int:
+    """Promote one rule on this recording session's branch.
+
+    The body is ``record_promote.promote``; this verb only binds it to
+    the checkout this recorder lives in, on the branch ``open`` made.
+    Raises SystemExit when no session is open or the checkout has left
+    its branch.
+    """
+    repo_dir = store_root()
+    state = load_state(repo_dir)
+    branch = run_git(repo_dir, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    if branch != state["branch"]:
+        raise fail(
+            f"{repo_dir} is on {branch!r}, not on this session's branch "
+            f"{state['branch']!r} — a promotion lands on the session's PR"
+        )
+    promote(
+        repo_dir,
+        load_validator(repo_dir),
+        dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d"),
+        rule=args.rule,
+        rule_id=args.rule_id,
+        position=args.position,
+        doc=args.doc,
+        verdict=args.verdict,
+        session_link=args.session_link,
+    )
     return 0
 
 
@@ -490,6 +526,27 @@ def main(argv: list[str] | None = None) -> int:
     p_propose.add_argument("--rule", required=True, help="the rule text")
     p_propose.add_argument("--slug", help="override the derived file slug")
     p_propose.set_defaults(func=cmd_propose)
+
+    p_promote = sub.add_parser(
+        "promote", help="write a promoted rule into the active set"
+    )
+    p_promote.add_argument("--rule", required=True, help="the rule text")
+    p_promote.add_argument("--id", dest="rule_id", required=True, help="its id")
+    p_promote.add_argument(
+        "--position",
+        type=int,
+        help="1-based place in the active set (default: append at the end)",
+    )
+    p_promote.add_argument(
+        "--doc", help="the promotion doc's http(s) URL (default: doc null)"
+    )
+    p_promote.add_argument(
+        "--verdict", required=True, help="the principal's verdict, verbatim"
+    )
+    p_promote.add_argument(
+        "--session-link", required=True, help="link to the session that ruled"
+    )
+    p_promote.set_defaults(func=cmd_promote)
 
     args = parser.parse_args(argv)
     return args.func(args)

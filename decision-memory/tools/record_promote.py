@@ -1,0 +1,114 @@
+"""What `record.py promote` does: adopt one rule into the active set.
+
+Copier-vendored from the agentic-engineering-template guard
+subtemplate — change it there, pull via `copier update`.
+
+An agent writes the `pref-promote:` commit on the session's PR; the
+principal's approving review on that PR is the promotion. Contract:
+the store's docs/conventions.md (§ Counter updates, § Commit types).
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from record_store import fail, push_session, run_git  # noqa: E402
+
+
+def promote(
+    repo_dir: Path,
+    validator,
+    today: str,
+    *,
+    rule: str,
+    rule_id: str,
+    position: int | None,
+    doc: str | None,
+    verdict: str,
+    session_link: str,
+) -> dict:
+    """Write one rule into the active set, render it, commit and push.
+
+    Params:
+      repo_dir: the store checkout, on its recording session's branch.
+      validator: the store's vendored ``decision_validator`` module.
+      today: the promotion date, YYYY-MM-DD; the rule's ``last``.
+      rule: the rule text; whitespace runs collapse to single spaces.
+      rule_id: the rule's id (grammar: conventions § Rule ids).
+      position: 1-based place in the active set, the order being
+        priority; None appends at the end, the lowest priority.
+      doc: the promotion doc's http(s) URL, or None for ``doc: null``.
+      verdict: the principal's verdict, quoted in the commit body.
+      session_link: the link to the session that ruled, named in the
+        commit body.
+
+    Returns the rule object as written to ``preferences.json``.
+
+    Raises SystemExit, with nothing written, when ``preferences.json``
+    is missing or invalid, the position is outside the set, or the set
+    with the new rule fails the store's validation (a duplicate id or
+    text, a bad id, a dangling reference); and when the commit or the
+    push fails.
+    """
+    source_path = repo_dir / validator.PREFERENCES_SOURCE
+    if not source_path.exists():
+        raise fail(
+            f"{source_path} missing — every store carries an active set, empty or not"
+        )
+    data, errors = validator.parse_preferences(source_path.read_text(encoding="utf-8"))
+    if errors:
+        raise fail(
+            f"{validator.PREFERENCES_SOURCE} is invalid — fix it before "
+            "promoting:\n" + "\n".join(errors)
+        )
+    rules = data["rules"]
+    if position is None:
+        position = len(rules) + 1
+    if not 1 <= position <= len(rules) + 1:
+        raise fail(
+            f"position {position} is outside the active set: it holds "
+            f"{len(rules)} rule(s), so a new one goes at 1 to {len(rules) + 1}"
+        )
+
+    text = " ".join(rule.split())
+    new_rule = {
+        validator.ID_KEY: rule_id,
+        "rule": text,
+        validator.COUNTER_KEY: 0,
+        validator.INDEPENDENT_KEY: 0,
+        # A rule never confirmed is dated by its promotion
+        # (conventions § Counter semantics).
+        validator.DATE_KEY: today,
+        validator.DOC_KEY: doc,
+    }
+    rules.insert(position - 1, new_rule)
+    errors = validator.validate_preferences(data)
+    if errors:
+        raise fail(
+            f"the active set cannot hold rule {rule_id!r} ({text!r}) — "
+            "nothing written:\n" + "\n".join(errors)
+        )
+
+    source_path.write_text(validator.serialize_preferences(data), encoding="utf-8")
+    rendered_path = repo_dir / validator.PREFERENCES_RENDERED
+    rendered_path.write_text(validator.render_preferences(data), encoding="utf-8")
+    run_git(
+        repo_dir, "add", validator.PREFERENCES_SOURCE, validator.PREFERENCES_RENDERED
+    )
+    # Body grammar authority: the store's docs/conventions.md
+    # (§ Commit types) — the verdict, quoted, and the session link.
+    message = (
+        f"pref-promote: {text}\n\n"
+        f'Verdict: "{" ".join(verdict.split())}"\n'
+        f"Session: {session_link}\n"
+    )
+    run_git(repo_dir, "commit", "--quiet", "-m", message)
+    # DECISION: pushed as it lands, like every record: the promotion
+    # belongs on the session's PR, where the principal's review reads it.
+    push_session(repo_dir)
+    print(f"pref-promote: {rule_id} at position {position} of {len(rules)}")
+    return new_rule

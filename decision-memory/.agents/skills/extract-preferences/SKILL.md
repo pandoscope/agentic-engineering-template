@@ -36,6 +36,12 @@ whenever extraction legitimately had nothing to say.
 records since the watermark. Evidence — what you may reason from — is
 the whole corpus, shipped as `history`.
 
+**The pass runs in a sub-agent of its own.**
+The session that recorded the records spawns it on the session branch,
+and the sub-agent sees the records, not the conversation.
+If you are that session, hand the sub-agent the branch and no summary of the conversation.
+If you are the sub-agent, reason from the store alone.
+
 ## Invariants
 
 CI rejects the PR if any of these break.
@@ -43,7 +49,7 @@ CI rejects the PR if any of these break.
 - **`decisions/` is read-only here.** Extraction never modifies,
   deletes or renames a record; there is no carve-out.
 - **Merging is not promotion.** Agents write candidates to
-  `proposals/`; only a human `pref-promote` commit moves text into
+  `proposals/`; a `pref-promote` commit that the principal approves moves text into
   the active set. This skill touches the active set only for
   `pref-confirm` counter bumps.
 - **One outcome per pattern.** Confirm, flag drift, or propose — never
@@ -198,8 +204,9 @@ record added after it.
   deliberately NOT counted.
 
 Merging is promotion only for the `pref-confirm` bumps. Proposals and
-drift flags land as files; a human turns them into rules with a
-`pref-promote` commit, or does not.
+drift flags land as files.
+The principal rules on them,
+and each rule promoted lands as a `pref-promote` commit (`docs/conventions.md` § Counter updates).
 
 ## Afterwards
 

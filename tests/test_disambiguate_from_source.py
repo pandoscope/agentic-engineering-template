@@ -135,21 +135,23 @@ def test_any_other_slug_renders_the_released_hook_entries(
 
 # The scripts read scripts/ci/disambiguate-version. Stubs for `uv` and
 # `uvx` record what a script runs, so the switch is judged without a
-# disambiguate checkout; `uvx` fails, since a source stamp must not
-# reach the release.
-_STUB_UV = """#!/usr/bin/env bash
-echo "uv $*" >> "$STUB_LOG"
-if [ "$*" = "run disambiguate --drift --write-baseline" ]; then
-    echo '{"version": 1, "findings": []}' > .drift-baseline.json
-fi
-"""
-_STUB_UVX = """#!/usr/bin/env bash
-echo "uvx $*" >> "$STUB_LOG"
-exit 9
+# disambiguate checkout or a download. The tool that the pin rules out
+# fails: a source stamp must not reach the release, and a pinned stamp
+# must not reach the checkout.
+_STUB = """#!/usr/bin/env bash
+echo "{name} $*" >> "$STUB_LOG"
+[ "$STUB_DENY" = {name} ] && exit 9
+case " $* " in
+    *" --drift --write-baseline"*)
+        echo '{{"version": 1, "findings": []}}' > .drift-baseline.json ;;
+esac
+exit 0
 """
 
 
-def _source_repo(tmp_path: Path, script: str) -> tuple[Path, dict[str, str]]:
+def _source_repo(
+    tmp_path: Path, script: str, pin: str = "source", answers: str | None = None
+) -> tuple[Path, dict[str, str]]:
     repo = tmp_path / "repo"
     (repo / "scripts" / "ci").mkdir(parents=True)
     (repo / "docs" / "glossary").mkdir(parents=True)
@@ -158,20 +160,23 @@ def _source_repo(tmp_path: Path, script: str) -> tuple[Path, dict[str, str]]:
         PROJECT_ROOT / "template" / "scripts" / "ci" / script,
         repo / "scripts" / "ci" / script,
     )
-    (repo / "scripts" / "ci" / "disambiguate-version").write_text("source\n")
+    (repo / "scripts" / "ci" / "disambiguate-version").write_text(f"{pin}\n")
+    if answers is not None:
+        (repo / ".copier-answers.agentic.yml").write_text(answers)
     _git(repo, "init", "-q")
     _git(repo, "add", "-A")
     _git(repo, "commit", "-q", "-m", "fixture")
 
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    for name, body in (("uv", _STUB_UV), ("uvx", _STUB_UVX)):
-        (bin_dir / name).write_text(body)
+    for name in ("uv", "uvx"):
+        (bin_dir / name).write_text(_STUB.format(name=name))
         (bin_dir / name).chmod(0o755)
     env = {
         **os.environ,
         "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
         "STUB_LOG": str(tmp_path / "calls.log"),
+        "STUB_DENY": "uvx" if pin == "source" else "uv",
     }
     return repo, env
 
@@ -209,3 +214,50 @@ def test_the_prune_of_a_source_stamp_runs_the_checkout(tmp_path: Path) -> None:
 
     assert result.returncode == 0, result.stderr
     assert _calls(tmp_path) == ["uv run disambiguate prune"]
+
+
+# Spec item 2, as the principal ruled it on 2026-12-11: a shared script
+# that this change edits may differ from main in its bytes, and with a
+# version in the pin file it runs the pinned release with main's
+# arguments. Main's calls are `uvx "disambiguate==$pin" --drift
+# --write-baseline $roots` and `uvx "disambiguate==$pin" prune`.
+def test_the_drift_seed_of_a_pinned_stamp_runs_the_release_as_on_main(
+    tmp_path: Path,
+) -> None:
+    roots = "docs/glossary/ --roots docs/conventions.md"
+    repo, env = _source_repo(
+        tmp_path,
+        "drift_baseline.sh",
+        pin=_pin(),
+        answers=f"agentic_disambiguate_roots: {roots}\n",
+    )
+
+    result = subprocess.run(
+        ["bash", "scripts/ci/drift_baseline.sh"],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert _calls(tmp_path) == [
+        f"uvx disambiguate=={_pin()} --drift --write-baseline {roots}"
+    ]
+
+
+def test_the_prune_of_a_pinned_stamp_runs_the_release_as_on_main(
+    tmp_path: Path,
+) -> None:
+    repo, env = _source_repo(tmp_path, "prune_glossary.sh", pin=_pin())
+
+    result = subprocess.run(
+        ["bash", "scripts/ci/prune_glossary.sh"],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert _calls(tmp_path) == [f"uvx disambiguate=={_pin()} prune"]

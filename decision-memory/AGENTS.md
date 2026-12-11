@@ -28,11 +28,11 @@ authoritative contract.
   parked on someone else's branch. Hand-written records are allowed;
   they get no help and face the same guards.
 - The active set may only change via counter bumps (`pref-confirm`),
-  human promotion (`pref-promote`), or a gated compaction
+  promotion (`pref-promote`), or a gated compaction
   (`pref-compact`, carve-out label + replay report) — always by
   editing `preferences.json` and re-rendering `preferences.txt`
-  (`python .github/store/render_preferences.py render`). Promotion is
-  human-only, always.
+  (`python .github/store/render_preferences.py render`).
+  The principal's approving review is the promotion: `docs/conventions.md` § Counter updates.
 - Growing and shrinking the preference set are two manual skills, run
   in that order — see [Preference-set lifecycle](#preference-set-lifecycle)
   below. Neither runs on a schedule or as a side effect of another

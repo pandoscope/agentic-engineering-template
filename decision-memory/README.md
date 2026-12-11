@@ -61,8 +61,8 @@ protecting the data's integrity.
   one sanctioned routine edit; everything else goes through the
   lifecycle below.
 - **Proposals:** agents write candidate rules to `proposals/` (one
-  rule per file); only a human `pref-promote` commit moves content
-  into the active set.
+  rule per file); a `pref-promote` commit moves content
+  into the active set, and the principal's approving review on its pull request is the promotion.
 - **Write flow:** one PR per session, one commit per record. Merging a
   PR accepts the records. Closing a PR without merging is itself
   signal: the next session records why (`closure_of`).

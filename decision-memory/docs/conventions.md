@@ -199,8 +199,8 @@ everywhere — new optional fields need no migration.
 Storage and priming are two concerns, so the set is a pair:
 
 - **`preferences.json` is the source of truth**, machine-owned. Every
-  write goes here, through tooling — `submit`'s counter bumps, a
-  human's promote/compact edits followed by a re-render. One object
+  write goes here, through tooling — `submit`'s counter bumps,
+  `promote`'s new rules, compaction edits followed by a re-render. One object
   per rule:
 
   ```json
@@ -237,8 +237,8 @@ Storage and priming are two concerns, so the set is a pair:
   another ("promote requires demote").
 - **Rule order is priority, and it is a ruling.** When two rules match
   contradicting solutions, the earlier rule wins. The order is
-  human-owned: a newly promoted rule appends at the END (lowest
-  priority) unless the promoting human places it; moving an existing
+  the principal's: a newly promoted rule appends at the END (lowest
+  priority) unless the principal's verdict places it; moving an existing
   rule is a rewrite of the active set and takes the carve-out label
   like any other. Nothing recomputes the order — observed conflicts
   where a later rule beat an earlier one are extraction findings that
@@ -249,7 +249,7 @@ Storage and priming are two concerns, so the set is a pair:
   hand-added rule cannot enter without counters.
 - **`doc` is the rule's promotion provenance, required-but-nullable**:
   the http(s) URL of the doc that promoted the rule (typically its
-  `proposals/` file), written by the promoting human in the promoting
+  `proposals/` file), written in the promoting
   commit. `doc: null` is the explicit "no promotion doc exists"
   declaration, so a missing key is always a defect the guard rejects —
   absence stays observable, never ambiguous. The render never emits
@@ -268,7 +268,7 @@ Counter semantics:
 | --- | --- |
 | `confirmed` | Times the rule predicted the chosen slot |
 | `independent` | Of those, how many were NOT the rule citing itself into the slot that was then chosen. Never greater than `confirmed` |
-| `last` | Date of the most recent confirmation |
+| `last` | Date of the most recent confirmation; for a rule never confirmed, the date of its promotion |
 
 ### Rule ids
 
@@ -351,10 +351,13 @@ and a retired entry that is dropped or changed.
   correcting a count, backfilling a field — rewrites an existing rule,
   so it needs the carve-out label and a replay report like any other
   edit to the active set.
-- Promotion is separate and human-only: agents write candidate rules
-  to `proposals/<YYYY-MM-DD>-<slug>.md` (one rule per file); only a
-  human `pref-promote` commit moves content into the active set.
+- Promotion is separate from counter updates.
+  Agents write candidate rules to `proposals/<YYYY-MM-DD>-<slug>.md`, one rule per file.
   Merging a proposal file is NOT promotion.
+  An agent writes the `pref-promote` commit with `python tools/record.py promote`,
+  and the principal's approving review on its pull request is the promotion.
+  The `merge approval` check verifies that review.
+  The commit lands on the session's pull request, beside the records the verdict came from.
 
 ## Ingestion gate
 
@@ -437,7 +440,7 @@ commit:
 
 - `decision(<project>): <slug> — <chosen>`
 - `pref-proposal: <rule>`
-- `pref-promote: <rule>` (human only)
+- `pref-promote: <rule>` (written by an agent, approved by the principal)
 - `pref-confirm: <rule> (n=<count>)` (counter bump)
 - `pref-compact: <summary>` (compaction of the active set)
 - `pref-drift: <summary>` (a rule the records contradict)
@@ -446,7 +449,7 @@ commit:
 
 Three of these may REWRITE existing rules in the active set:
 `pref-confirm` (counter bumps, math CI-validated),
-`pref-promote` (a human adopting a rule, possibly demoting another to
+`pref-promote` (the principal adopting a rule, possibly demoting another to
 make room), and `pref-compact` (rewriting the set without adding
 anything that was not already promoted).
 They are separate types because they are separate acts: compaction is
@@ -454,6 +457,16 @@ not promotion, and a log where both read `pref-promote:` cannot tell a
 reader which one happened.
 The human gate on compaction is the merge plus the carve-out label,
 not the commit subject.
+
+A `pref-promote` commit holds the principal's verdict, quoted, and the link to the session that ruled.
+`record.py promote` writes both into the commit body:
+
+```text
+pref-promote: Reuses a mechanism the project already runs before designing a new one.
+
+Verdict: "Promote as recommended."
+Session: https://claude.ai/code/session_<id>
+```
 
 `pref-drift` adds a file to `proposals/` and never touches the active
 set: a rule the records contradict is conditionalized or retired by a

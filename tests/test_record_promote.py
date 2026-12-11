@@ -25,7 +25,6 @@ from tests.recorder_support import (
     rule,
 )
 
-RED = pytest.mark.xfail(strict=True, reason="promote is a stub (#359)")
 
 RULE = "Reuses a mechanism the project already runs before designing a new one."
 VERDICT = "Promote as recommended."
@@ -79,7 +78,6 @@ def ids(store: Path) -> list[str]:
     return [entry["id"] for entry in active_set(store)["rules"]]
 
 
-@RED
 def test_promote_places_the_rule_at_the_given_position(session) -> None:
     """The order is priority, so where the rule lands is part of the ruling."""
     recorder, store = session
@@ -87,7 +85,6 @@ def test_promote_places_the_rule_at_the_given_position(session) -> None:
     assert ids(store) == ["machine-checks", "reuse-mechanism", "simplest-shape"]
 
 
-@RED
 def test_promote_without_a_position_appends_the_rule(session) -> None:
     """A rule nobody placed takes the lowest priority."""
     recorder, store = session
@@ -95,7 +92,6 @@ def test_promote_without_a_position_appends_the_rule(session) -> None:
     assert ids(store) == ["machine-checks", "simplest-shape", "reuse-mechanism"]
 
 
-@RED
 def test_the_promoted_rule_starts_unconfirmed_and_dated_by_its_promotion(
     session,
 ) -> None:
@@ -127,14 +123,12 @@ def test_the_promoted_rule_starts_unconfirmed_and_dated_by_its_promotion(
     }
 
 
-@RED
 def test_promote_without_a_doc_declares_none(session) -> None:
     recorder, store = session
     promote(recorder)
     assert active_set(store)["rules"][-1]["doc"] is None
 
 
-@RED
 def test_promote_renders_preferences_txt(session) -> None:
     """The render is the only file a session reads; it moves with the source."""
     recorder, store = session
@@ -144,7 +138,6 @@ def test_promote_renders_preferences_txt(session) -> None:
     assert rendered.splitlines()[0] == f"reuse-mechanism: {RULE}"
 
 
-@RED
 def test_the_promotion_commit_quotes_the_verdict_and_names_the_session(
     session,
 ) -> None:
@@ -159,7 +152,6 @@ def test_the_promotion_commit_quotes_the_verdict_and_names_the_session(
     assert sorted(changed) == ["preferences.json", "preferences.txt"]
 
 
-@RED
 def test_the_promotion_reaches_the_remote(session) -> None:
     """The commit lands on the session's PR, so the clone holds nothing the
     remote does not."""
@@ -170,7 +162,6 @@ def test_the_promotion_reaches_the_remote(session) -> None:
     assert advertised[0] == git(store, "rev-parse", "HEAD").strip()
 
 
-@RED
 def test_the_promotion_commit_passes_the_store_guards(
     session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -184,7 +175,6 @@ def test_the_promotion_commit_passes_the_store_guards(
     assert guards.check_commits("origin/main") == []
 
 
-@RED
 @pytest.mark.parametrize(
     ("rule_id", "text"),
     [
@@ -222,7 +212,6 @@ def test_promote_refuses_a_rule_the_set_cannot_hold(
     assert git(store, "rev-parse", "HEAD") == head
 
 
-@RED
 @pytest.mark.parametrize("position", ["0", "4"])
 def test_promote_refuses_a_position_outside_the_set(session, position: str) -> None:
     recorder, store = session
@@ -233,7 +222,6 @@ def test_promote_refuses_a_position_outside_the_set(session, position: str) -> N
     assert (store / "preferences.json").read_text(encoding="utf-8") == before
 
 
-@RED
 def test_promote_refuses_outside_a_recording_session(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

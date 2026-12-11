@@ -75,6 +75,7 @@ from record_confirm import (  # noqa: E402
     build_pr_body,
     session_hit_rates,
 )
+from record_promote import promote  # noqa: E402
 from record_submit import (  # noqa: E402
     confirm_preferences,
     open_pr,
@@ -459,9 +460,30 @@ def cmd_promote(args: argparse.Namespace) -> int:
     """Promote one rule on this recording session's branch.
 
     The body is ``record_promote.promote``; this verb only binds it to
-    the checkout this recorder lives in.
+    the checkout this recorder lives in, on the branch ``open`` made.
+    Raises SystemExit when no session is open or the checkout has left
+    its branch.
     """
-    raise NotImplementedError
+    repo_dir = store_root()
+    state = load_state(repo_dir)
+    branch = run_git(repo_dir, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    if branch != state["branch"]:
+        raise fail(
+            f"{repo_dir} is on {branch!r}, not on this session's branch "
+            f"{state['branch']!r} — a promotion lands on the session's PR"
+        )
+    promote(
+        repo_dir,
+        load_validator(repo_dir),
+        dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d"),
+        rule=args.rule,
+        rule_id=args.rule_id,
+        position=args.position,
+        doc=args.doc,
+        verdict=args.verdict,
+        session_link=args.session_link,
+    )
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:

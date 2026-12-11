@@ -337,6 +337,23 @@ Add packages using the package manager only, never edit requirements/dependencie
 
 A preventable failure counts as unfixed until its prevention is encoded: a hook or CI check; else a doctor check; else a prose rule, in the rules artifact of agentic-engineering-template#123 with an ID and a tier, or in the skill it alone applies to. Until #123 is built, the rule waits as a ticket on #123. Before filing on the owning repo, search the org's open tickets for the same defect; add to an existing ticket when there is one.
 
+## Learnings
+
+Non-obvious findings about the Pandoscope setup — its hooks, tools and failure modes — go here, tersely,
+when they hold in any harness.
+Findings that hold in one harness only go in that harness's file, such as `CLAUDE.md`.
+
+- Aim a `fixup!` at the last commit that touched its lines;
+  an older target conflicts on folding when later commits changed the same lines.
+- `disambiguate --lint` rejects links that form a cycle between glossary entries, and a term no root links:
+  link a new term from `README.md`, and link each entry only to the terms it builds on.
+- The local commitlint hook rejects `fixup!` headers:
+  run `prek run --all-files`, commit with `--no-verify`, and fold before pushing.
+- `uvx prek` runs `prek` without installing it, so hooks and tests that look for `prek` on `PATH` still miss it:
+  install it with `uv tool install prek`, which `scripts/ensure-prek.sh` does.
+- The thread-ledger heartbeat does not count a pull request created or edited in the turn as an update to its ticket
+  ([skills#254](https://github.com/pandoscope/skills/issues/254)): redeclare the turn with a `--no-update` waiver for it.
+
 ## Project Conventions
 
 Repo-specific rules live in [docs/conventions.md](docs/conventions.md). Copier seeds that file once and never overwrites it — put rich local conventions there, not in this template-owned file.

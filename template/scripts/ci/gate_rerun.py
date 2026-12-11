@@ -43,6 +43,16 @@ def gate_busy(runs, gate_path):
     )
 
 
+def run_head(run):
+    """The `owner:branch` a run ran on, or None. Stub (#389)."""
+    return None
+
+
+def of_closed_pull_request(run, pulls_by_head):
+    """Does the run belong to a closed pull request? Stub (#389)."""
+    return False
+
+
 def run_rerun():
     """Re-run each stale red gate run once, serially, then stop.
 

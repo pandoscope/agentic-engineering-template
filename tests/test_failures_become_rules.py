@@ -4,13 +4,16 @@ The section names where the prevention of a failure goes, in the order
 of the admission bar of agentic-engineering-template#63: machine
 enforcement first, prose only for the residue. It also tells the
 session to look for an open ticket on the same defect before it files
-one (agentic-engineering-template#376). Each check runs on the rendered
-template and on this repository's own stamp.
+one (agentic-engineering-template#376). Its opening says a failure
+counts as unfixed until its prevention is encoded, so no one reads it as
+leaving the failure unrepaired (agentic-engineering-template#382). Each
+check runs on the rendered template and on this repository's own stamp.
 """
 
 from __future__ import annotations
 
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -23,6 +26,11 @@ HEADING = "Failures Become Rules"
 # measured in words and in characters of the Markdown source.
 WORDS_BEFORE = 85
 CHARACTERS_BEFORE = 550
+
+# The opening before agentic-engineering-template#382, split so this
+# file does not quote it.
+OLD_OPENING = " ".join(["A preventable failure", "stays", "unfixed"])
+NEW_OPENING = "A preventable failure counts as unfixed until its prevention is encoded"
 
 
 def _section(text: str) -> str:
@@ -58,6 +66,35 @@ def section(
         rendered = render_answers(tmp_path, base_answers, "failures-rules")
         agents_md = (rendered / "AGENTS.md").read_text()
     return _section(agents_md)
+
+
+def test_the_section_opens_with_counts_as_unfixed(section: str) -> None:
+    """A failure counts as unfixed; the old wording no longer stands."""
+    flat = _flat(section)
+
+    assert flat.startswith(NEW_OPENING), flat
+    assert "stays unfixed" not in flat
+
+
+def test_no_tracked_file_quotes_the_old_opening() -> None:
+    """The old opening is gone from every file the repository tracks."""
+    tracked = subprocess.run(
+        ["git", "ls-files", "-z"],
+        cwd=PROJECT_ROOT,
+        capture_output=True,
+        check=True,
+        text=True,
+    ).stdout.split("\0")
+
+    quoting = [
+        name
+        for name in tracked
+        if name
+        and (PROJECT_ROOT / name).is_file()
+        and OLD_OPENING in (PROJECT_ROOT / name).read_text(errors="replace")
+    ]
+
+    assert quoting == []
 
 
 def test_the_section_states_the_ruled_order(section: str) -> None:

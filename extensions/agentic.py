@@ -110,6 +110,50 @@ def disambiguate_lint_files(roots: str) -> str:
     return "^(" + "|".join(alternatives) + ")"
 
 
+# The word scripts/ci/disambiguate-version holds in place of a version
+# when the stamp runs the tool from its own checkout (#357). This is the
+# authoritative side; template/scripts/ci/drift_baseline.sh and
+# prune_glossary.sh mirror the word, so change all three together.
+DISAMBIGUATE_SOURCE_PIN = "source"
+
+
+def disambiguate_command(from_source: bool, version: str) -> str:
+    """The command that runs the glossary tool in a stamp.
+
+    One home for the hook entries and the AGENTS.md commands, so the
+    docs show what the hooks run (#357).
+
+    Args:
+        from_source: the agentic_disambiguate_from_source answer; true
+            only in the repository that builds disambiguate.
+        version: the agentic_disambiguate_version pin.
+
+    Returns:
+        `uv run disambiguate` when from_source is true, the checked-out
+        code; `uvx disambiguate==<version>` otherwise, the release.
+    """
+    if from_source:
+        return "uv run disambiguate"
+    return f"uvx disambiguate=={version}"
+
+
+def disambiguate_pin(from_source: bool, version: str) -> str:
+    """The content of scripts/ci/disambiguate-version, which the scripts read.
+
+    Args:
+        from_source: the agentic_disambiguate_from_source answer.
+        version: the agentic_disambiguate_version pin.
+
+    Returns:
+        DISAMBIGUATE_SOURCE_PIN when from_source is true, so the drift
+        seed and the prune run the checkout as the hooks do; the
+        version otherwise.
+    """
+    if from_source:
+        return DISAMBIGUATE_SOURCE_PIN
+    return version
+
+
 def _git_remote_url() -> str | None:
     try:
         result = subprocess.run(
@@ -172,3 +216,5 @@ class AgenticExtension(Extension):
         environment.globals["reference_keywords"] = reference_keywords
         environment.globals["shared_glossary_terms"] = shared_glossary_terms
         environment.globals["disambiguate_lint_files"] = disambiguate_lint_files
+        environment.globals["disambiguate_command"] = disambiguate_command
+        environment.globals["disambiguate_pin"] = disambiguate_pin

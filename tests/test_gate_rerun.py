@@ -2,6 +2,10 @@
 are the ones re-run in place (#190).
 """
 
+import json
+
+import pytest
+
 from tests.gate_support import (
     gate_rerun,
 )
@@ -114,10 +118,11 @@ def test_a_run_whose_pull_request_cannot_be_determined_is_not_left_out():
 class FakeForge:
     """The two API doors `run_rerun` uses, over fixed data."""
 
-    def __init__(self, runs, pulls_by_head, failing_heads=()):
+    def __init__(self, runs, pulls_by_head, failing_heads=(), failures=None):
         self.runs = runs
         self.pulls_by_head = pulls_by_head
         self.failing_heads = set(failing_heads)
+        self.failures = failures or {}
         self.pull_lookups = []
         self.reruns = []
 
@@ -133,6 +138,8 @@ class FakeForge:
         self.pull_lookups.append(head)
         if head in self.failing_heads:
             raise gate_rerun.urllib.error.HTTPError(path, 502, "Bad Gateway", {}, None)
+        if head in self.failures:
+            raise self.failures[head](path)
         return self.pulls_by_head.get(head, [])
 
     def post(self, path, token):
@@ -195,3 +202,70 @@ def test_the_job_reruns_a_run_whose_pull_request_cannot_be_determined(
         failing_heads={"acme:lookup-fails"},
     )
     assert run_job(monkeypatch, forge) == ["20", "21", "22"]
+
+
+# #397: every way the lookup of a head's pull requests can fail leads to
+# the one fallback, and the job's log says so.
+
+
+def http_error(status, reason):
+    def raise_for(path):
+        return gate_rerun.urllib.error.HTTPError(path, status, reason, {}, None)
+
+    return raise_for
+
+
+def no_json(path):
+    """What `json.load` raises on a body that is no JSON."""
+    return json.JSONDecodeError("Expecting value", "<html>", 0)
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        lambda path: gate_rerun.urllib.error.URLError(
+            ConnectionResetError(104, "Connection reset by peer")
+        ),
+        lambda path: gate_rerun.urllib.error.URLError(
+            OSError(-3, "Temporary failure in name resolution")
+        ),
+        lambda path: TimeoutError("The read operation timed out"),
+        no_json,
+    ],
+    ids=["connection-reset", "dns", "timeout", "no-json"],
+)
+def test_a_lookup_that_fails_off_http_reruns_the_run(monkeypatch, failure):
+    """A lookup that ends in no HTTP error ended the job in a traceback
+    before it posted one re-run. Each now re-runs the run as before #389."""
+    forge = FakeForge(
+        runs=[branch_run(30, "flaky"), branch_run(31, "parent")],
+        pulls_by_head={"acme:parent": [{"number": 346, "state": "open"}]},
+        failures={"acme:flaky": failure},
+    )
+    assert run_job(monkeypatch, forge) == ["30", "31"]
+
+
+@pytest.mark.parametrize(("status", "reason"), [(403, "Forbidden"), (404, "Not Found")])
+def test_a_refused_lookup_is_named_in_the_log_with_its_fallback(
+    monkeypatch, capsys, status, reason
+):
+    """A token without `pull-requests: read` is refused the lookup, and
+    the guard then does nothing. The log names the head, the failure and
+    that the run was re-run without the check."""
+    forge = FakeForge(
+        runs=[branch_run(40, "refused")],
+        pulls_by_head={},
+        failures={"acme:refused": http_error(status, reason)},
+    )
+    assert run_job(monkeypatch, forge) == ["40"]
+
+    warnings = [
+        line
+        for line in capsys.readouterr().out.splitlines()
+        if line.startswith("::warning::")
+    ]
+    assert len(warnings) == 1, warnings
+    warning = warnings[0]
+    assert "acme:refused" in warning
+    assert f"HTTP Error {status}: {reason}" in warning
+    assert "re-run without the closed pull request check" in warning

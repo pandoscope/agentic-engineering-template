@@ -11,7 +11,7 @@
 # It never fabricates green — a rerun re-executes the gate's own jobs,
 # which judge live data, so a still-unmet condition reruns red and
 # keeps blocking. It is deliberately NOT part of ci-ok.yml: a rerun
-# queued into the `ci-ok-<pr>` concurrency group would cancel the
+# queued into the PR's `ci-ok-N` concurrency group would cancel the
 # in-flight fresh run via cancel-in-progress, so this rides its own
 # group. No `synchronize` trigger, so the aggregate never awaits it.
 name: Gate rerun
@@ -36,19 +36,19 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: gate-rerun-${{ github.event.pull_request.number }}
+  group: gate-rerun-{% raw %}${{ github.event.pull_request.number }}{% endraw %}
   cancel-in-progress: true
 
 jobs:
   rerun:
     name: "rerun stale gate runs"
-    runs-on: ubuntu-latest
+    runs-on: {{ agentic_actions_runner }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
 
       - name: Stale non-green gate runs on this head are re-run in place
         env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: {% raw %}${{ github.token }}{% endraw %}
+          HEAD_SHA: {% raw %}${{ github.event.pull_request.head.sha }}{% endraw %}
           GATE_WORKFLOW: .github/workflows/ci-ok.yml
         run: python3 scripts/ci/check_gate.py rerun

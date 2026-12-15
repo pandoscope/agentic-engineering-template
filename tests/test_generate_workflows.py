@@ -493,3 +493,21 @@ def test_github_forge_ships_the_merge_bot(
         ],
         unexpect_strs=["{%", "{{ agentic"],
     )
+
+
+def test_the_gate_rerun_may_read_pull_requests(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    """#397: the re-run looks up the pull requests on a stale run's head
+    (#389), and a token without the scope is refused that read. Every
+    run then fell into the fallback, and the closed pull request's gate
+    runs were re-run as before. The rendered workflow and this repo's
+    stamp both grant the read."""
+    dst_path = render_answers(tmp_path, base_answers, "gate-rerun")
+    rendered = dst_path / ".github" / "workflows" / "gate-rerun.yml"
+    stamped = ROOT / ".github" / "workflows" / "gate-rerun.yml"
+
+    for path in (rendered, stamped):
+        workflow = yaml.safe_load(path.read_text())
+        assert workflow["permissions"].get("pull-requests") == "read", path

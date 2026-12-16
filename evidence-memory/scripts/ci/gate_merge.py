@@ -136,6 +136,16 @@ def refusal_line(ticket, pr_ref, status):
     )
 
 
+def same_repository(name, repo):
+    """Whether `name` and `repo`, each owner/repo, name one repository.
+
+    GitHub compares owner and repository names without regard to letter
+    case, so `Owner/Repo` and `owner/repo` name the same repository
+    (#416). Returns True when they do, False otherwise.
+    """
+    raise NotImplementedError
+
+
 def split_by_repository(tickets, repo):
     """Split `tickets`, each owner/repo#n, by whether `repo` holds them.
 

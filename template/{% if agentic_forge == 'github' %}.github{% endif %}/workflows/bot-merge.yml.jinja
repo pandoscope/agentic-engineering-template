@@ -14,6 +14,14 @@
 # gate rejects stays open. The job never merges a draft. On a public
 # repo, or with BOT_MERGE_ENABLED unset, the job says so in one line
 # and does nothing. session-memory does not render it.
+#
+# After the merge the job closes the tickets that the PR's body names
+# with CLOSES or FIXES (agentic-engineering-template#386). GitHub
+# should close them on the merge, but left them open on merges by the
+# bot, for a cause no run can read. The job therefore closes each
+# ticket still open itself, with one comment. A refused close names the
+# ticket and the issues: write it lacks, and fails the job; the merge
+# stands.
 name: Merge bot
 
 on:
@@ -55,4 +63,5 @@ jobs:
           HEAD_SHA: {% raw %}${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}{% endraw %}
           REPO_PRIVATE: {% raw %}${{ github.event.repository.private }}{% endraw %}
           BOT_MERGE_ENABLED: {% raw %}${{ vars.BOT_MERGE_ENABLED }}{% endraw %}
+          REFERENCE_KEYWORDS: .github/reference-keywords.json
         run: python3 scripts/ci/check_gate.py merge

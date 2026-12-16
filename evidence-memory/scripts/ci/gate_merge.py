@@ -9,8 +9,8 @@ holds write to main, and this job, acting as the bot, is the one path
 in. The job re-judges live data with the aggregate's own verdict. It
 never fabricates green: a PR that the gate rejects stays open.
 
-After a merge the job closes the tickets that the PR's body closes
-(#386): GitHub left them open on merges by the bot.
+After a merge the job closes the tickets of this repository that the
+PR's body closes (#386): GitHub left them open on merges by the bot.
 """
 
 import base64
@@ -143,7 +143,14 @@ def split_by_repository(tickets, repo):
     bot closes, and the tickets of every other repository, which it
     leaves open.
     """
-    raise NotImplementedError
+    own = []
+    foreign = []
+    for ticket in sorted(tickets):
+        if ticket.rpartition("#")[0] == repo:
+            own.append(ticket)
+        else:
+            foreign.append(ticket)
+    return own, foreign
 
 
 def foreign_line(ticket, pr_ref, repo):
@@ -153,7 +160,10 @@ def foreign_line(ticket, pr_ref, repo):
     Returns one `::warning::` line that names the ticket and says that
     the merge bot closes tickets of its own repository only.
     """
-    raise NotImplementedError
+    return (
+        f"::warning::{ticket} stays open after the merge of {pr_ref}: the "
+        f"merge bot closes tickets of its own repository {repo} only."
+    )
 
 
 def issue_path(ticket):
@@ -168,20 +178,26 @@ def close_tickets(repo, number, token, config):
     GitHub left such tickets open on merges by the bot, for a cause no
     session can read, so the bot does not rely on GitHub's own close.
     It reads the PR's body live and takes the tickets of its closing
-    keywords, as the ticket gate defines them in `config`. After a
-    grace wait it closes each one still open as completed, with one
-    comment. Returns 0 when every such ticket is closed or was already,
-    1 when a read or close was refused: each refused ticket then has
-    one `refusal_line` in the log, and the merge stands.
+    keywords, as the ticket gate defines them in `config`. A ticket of
+    another repository gets one `foreign_line` and stays open: the
+    bot's token is minted for `repo` only. After a grace wait the bot
+    closes each ticket of `repo` still open as completed, with one
+    comment. Returns 0 when every ticket of `repo` is closed or was
+    already, 1 when a read or close was refused: each refused ticket
+    then has one `refusal_line` in the log, and the merge stands.
 
     Raises `urllib.error.HTTPError` on any status other than 401, 403
     or 404, since no permission explains it.
     """
     pr = fetch(f"/repos/{repo}/pulls/{number}", token)
-    tickets = closing_refs(pr.get("body"), config, repo)
+    pr_ref = f"{repo}#{number}"
+    tickets, foreign = split_by_repository(
+        closing_refs(pr.get("body"), config, repo), repo
+    )
+    for ticket in foreign:
+        print(foreign_line(ticket, pr_ref, repo))
     if not tickets:
         return 0
-    pr_ref = f"{repo}#{number}"
     merge_ref = f"{repo}@{pr['merge_commit_sha']}"
     time.sleep(CLOSE_GRACE_SECONDS)
 
@@ -200,9 +216,9 @@ def close_tickets(repo, number, token, config):
 
     for ticket in open_tickets(issues):
         path = issue_path(ticket)
-        # DECISION:IRREV — the bot closes tickets, in other repositories
-        # too, as the release bot. The close comes before the comment, so
-        # a refused close never leaves a comment that claims a close.
+        # DECISION:IRREV — the bot closes tickets of its own repository
+        # as the release bot. The close comes before the comment, so a
+        # refused close never leaves a comment that claims a close.
         try:
             patch_json(path, {"state": "closed", "state_reason": "completed"}, token)
             post_json(

@@ -114,6 +114,16 @@ def put_json(path, body, token):
         return response.status
 
 
+def patch_json(path, body, token):
+    """PATCH one JSON body; returns the HTTP status."""
+    raise NotImplementedError
+
+
+def post_json(path, body, token):
+    """POST one JSON body; returns the HTTP status."""
+    raise NotImplementedError
+
+
 def paginate(path, token, key=None):
     """Every page of a list endpoint, 100 at a time."""
     sep = "&" if "?" in path else "?"

@@ -16,11 +16,19 @@ import time
 import urllib.error
 
 from gate_aggregate import aggregate_verdict, expects_pr_run
-from gate_api import fetch, paginate, put_json
+from gate_api import (  # noqa: F401 — the stub's flow calls them next
+    fetch,
+    paginate,
+    patch_json,
+    post_json,
+    put_json,
+)
+from gate_ticket import closing_refs  # noqa: F401 — as above
 
 SWITCH = "BOT_MERGE_ENABLED"
 WORKFLOWS = ".github/workflows"
 PERMISSIONS = "contents: write and pull_requests: write"
+CLOSE_GRACE_SECONDS = 5
 
 
 def eligibility(repo_private, switch):
@@ -78,6 +86,26 @@ def expected_workflows(repo, sha, token):
         if expects_pr_run(text):
             expected.append(entry["path"])
     return sorted(expected)
+
+
+def open_tickets(issues):
+    """The tickets among `issues` that are still open."""
+    raise NotImplementedError
+
+
+def closing_comment(pr_ref, merge_ref):
+    """The comment on a ticket that the bot closes."""
+    raise NotImplementedError
+
+
+def refusal_line(ticket, pr_ref, status):
+    """The log line for a ticket that the bot may not read or close."""
+    raise NotImplementedError
+
+
+def close_tickets(repo, number, token, config):
+    """Close the tickets that the merged PR `number` closes."""
+    raise NotImplementedError
 
 
 def run_merge():

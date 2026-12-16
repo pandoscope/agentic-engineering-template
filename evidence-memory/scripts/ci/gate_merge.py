@@ -143,24 +143,29 @@ def same_repository(name, repo):
     case, so `Owner/Repo` and `owner/repo` name the same repository
     (#416). Returns True when they do, False otherwise.
     """
-    raise NotImplementedError
+    # DECISION:SCOPE — GitHub folds letter case of ASCII names only, and
+    # owner and repository names are ASCII, so lower() matches it.
+    return name.lower() == repo.lower()
 
 
 def split_by_repository(tickets, repo):
     """Split `tickets`, each owner/repo#n, by whether `repo` holds them.
 
-    Returns a pair of sorted lists: the tickets of `repo`, which the
-    bot closes, and the tickets of every other repository, which it
-    leaves open.
+    A ticket belongs to `repo` when `same_repository` says so, in any
+    letter case (#416). Returns a pair of sorted lists without
+    duplicates: the tickets of `repo`, spelled as `repo` spells it, which
+    the bot closes, and the tickets of every other repository, spelled
+    as given, which it leaves open.
     """
-    own = []
-    foreign = []
-    for ticket in sorted(tickets):
-        if ticket.rpartition("#")[0] == repo:
-            own.append(ticket)
+    own = set()
+    foreign = set()
+    for ticket in tickets:
+        ticket_repo, _, number = ticket.rpartition("#")
+        if same_repository(ticket_repo, repo):
+            own.add(f"{repo}#{number}")
         else:
-            foreign.append(ticket)
-    return own, foreign
+            foreign.add(ticket)
+    return sorted(own), sorted(foreign)
 
 
 def foreign_line(ticket, pr_ref, repo):

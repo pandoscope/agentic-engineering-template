@@ -26,13 +26,17 @@ PROMOTION_SURFACES = [
     STORE / ".agents" / "skills" / "compact-preferences" / "SKILL.md",
     PROJECT_ROOT / "template" / "docs" / "glossary" / "preference-set.md",
 ]
-HUMAN_ONLY = re.compile(r"human[- ]only|human `?pref-promote|promoting human", re.I)
+HUMAN_ONLY = re.compile(
+    r"human[- ]only|human `?pref-promote|promoting human|human promotion", re.I
+)
 
 
 def _flat(path: Path) -> str:
     """The file's text with line breaks folded, so a phrase split by
-    semantic line breaks still matches."""
-    return " ".join(path.read_text(encoding="utf-8").split())
+    semantic line breaks, or across the comment lines of a directory
+    tree, still matches."""
+    text = re.sub(r"\n│\s+# ", "\n", path.read_text(encoding="utf-8"))
+    return " ".join(text.split())
 
 
 def test_the_conventions_make_the_approving_review_the_promotion() -> None:
@@ -72,6 +76,15 @@ def test_the_conventions_name_the_promote_verb() -> None:
 )
 def test_no_surface_calls_promotion_human_only(path: Path) -> None:
     assert not HUMAN_ONLY.search(_flat(path)), path
+
+
+def test_the_readme_says_who_promotes_a_proposal() -> None:
+    """The tree's line for `proposals/` names both halves of a promotion."""
+    text = _flat(STORE / "README.md")
+    assert (
+        "an agent writes the `pref-promote` commit, the principal's approving "
+        "review promotes it" in text
+    )
 
 
 def test_the_extraction_pass_runs_in_a_sub_agent() -> None:

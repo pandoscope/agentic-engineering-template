@@ -29,7 +29,10 @@ protecting the data's integrity.
 ├── store.config.json       # store-owned knobs: token budget, labels,
 │                           # replay window, small-n threshold
 ├── proposals/              # agent-proposed preference rules awaiting
-│                           # human promotion (merge != promotion)
+│                           # promotion: an agent writes the
+│                           # `pref-promote` commit, the principal's
+│                           # approving review promotes it (merging a
+│                           # proposal file != promotion)
 ├── decisions/              # full history, append-only, flat —
 │                           # one immutable JSON file per decision
 ├── .agents/skills/         # the two manual preference-set skills

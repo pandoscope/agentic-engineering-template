@@ -6,6 +6,7 @@ the bot share it.
 """
 
 import base64
+import json
 import urllib.error
 
 from tests.gate_support import ROOT, gate_merge
@@ -32,13 +33,28 @@ def contents(path):
     }
 
 
-def wire(monkeypatch, tmp_path, runs, jobs, merged, files=None, body="", issues=None):
+def wire(
+    monkeypatch,
+    tmp_path,
+    runs,
+    jobs,
+    merged,
+    files=None,
+    body="",
+    issues=None,
+    advisory=None,
+):
     """Wire up a private, switched-on repo. Its head carries `files`
-    (default: one PR workflow), and the API answers with `runs` and
+    (default: one PR workflow), its checkout carries the advisory list
+    `advisory` (default: empty), and the API answers with `runs` and
     `jobs`. The PR at the head carries `body`; `issues` maps an issue
     path to the issue the API serves there, or to the HTTP status it
     refuses the read with. The grace wait after a merge takes no time."""
     monkeypatch.chdir(tmp_path)
+    (tmp_path / ".github").mkdir(exist_ok=True)
+    (tmp_path / ".github" / "advisory-jobs.json").write_text(
+        json.dumps({"advisory_jobs": advisory or {}})
+    )
     for key, value in {
         "GH_TOKEN": "t",
         "GITHUB_REPOSITORY": "o/r",
@@ -47,6 +63,7 @@ def wire(monkeypatch, tmp_path, runs, jobs, merged, files=None, body="", issues=
         "BOT_MERGE_ENABLED": "true",
         "BOT_MERGE_TIMEOUT": "0",
         "REFERENCE_KEYWORDS": str(KEYWORDS_PATH),
+        "ADVISORY_JOBS": ".github/advisory-jobs.json",
     }.items():
         monkeypatch.setenv(key, value)
     monkeypatch.setattr(gate_merge, "CLOSE_GRACE_SECONDS", 0)

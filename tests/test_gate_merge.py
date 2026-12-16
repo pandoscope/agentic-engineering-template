@@ -150,3 +150,54 @@ def test_a_refused_run_listing_names_the_missing_permission(
     out = capsys.readouterr().out
     assert "actions: read" in out
     assert out.index("permission") < out.index("403")
+
+
+MAC = "Template: 3.13 - macOS-latest"
+MAC_LIST = {".github/workflows/ci.yml": [MAC]}
+
+
+def test_the_bot_merges_past_a_cancelled_advisory_job_and_names_it(
+    monkeypatch, tmp_path, capsys
+):
+    """#415: the macOS job no hosted runner acquired ends cancelled.
+    Every other job is green, so the bot merges, and says what it
+    skipped."""
+    runs = [{"id": 1, "path": ".github/workflows/ci.yml", "status": "completed"}]
+    jobs = [
+        {"name": "merge approval", "status": "completed", "conclusion": "success"},
+        {"name": MAC, "status": "completed", "conclusion": "cancelled"},
+    ]
+    merged = []
+    wire(monkeypatch, tmp_path, runs, jobs, merged, advisory=MAC_LIST)
+    assert gate_merge.run_merge() == 0
+    assert [p for p, _ in merged] == ["/repos/o/r/pulls/3/merge"]
+    assert f"advisory job '{MAC}' concluded cancelled" in capsys.readouterr().out
+
+
+def test_the_bot_does_not_merge_past_a_failed_job_the_list_does_not_name(
+    monkeypatch, tmp_path, capsys
+):
+    runs = [{"id": 1, "path": ".github/workflows/ci.yml", "status": "completed"}]
+    jobs = [
+        {"name": "lint", "status": "completed", "conclusion": "failure"},
+        {"name": MAC, "status": "completed", "conclusion": "failure"},
+    ]
+    merged = []
+    wire(monkeypatch, tmp_path, runs, jobs, merged, advisory=MAC_LIST)
+    assert gate_merge.run_merge() == 0
+    assert merged == []
+    out = capsys.readouterr().out
+    assert "Not merging: .github/workflows/ci.yml: job 'lint' concluded failure" in out
+    assert f"advisory job '{MAC}' concluded failure" in out
+
+
+def test_the_bot_does_not_wait_for_a_queued_advisory_job(monkeypatch, tmp_path):
+    runs = [{"id": 1, "path": ".github/workflows/ci.yml", "status": "in_progress"}]
+    jobs = [
+        {"name": "merge approval", "status": "completed", "conclusion": "success"},
+        {"name": MAC, "status": "queued", "conclusion": None},
+    ]
+    merged = []
+    wire(monkeypatch, tmp_path, runs, jobs, merged, advisory=MAC_LIST)
+    assert gate_merge.run_merge() == 0
+    assert [p for p, _ in merged] == ["/repos/o/r/pulls/3/merge"]

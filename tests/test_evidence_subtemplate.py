@@ -34,6 +34,7 @@ STORE_FILES = frozenset(
         ".github/workflows/guards.yml",
         ".github/workflows/ci-ok.yml",
         ".github/workflows/bot-merge.yml",
+        ".github/advisory-jobs.json",
         ".github/reference-keywords.json",
         # The approval gate reaches the stores (#252).
         ".github/merge-approvers.json",

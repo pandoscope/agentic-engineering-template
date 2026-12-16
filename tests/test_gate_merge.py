@@ -6,7 +6,16 @@ draft, or at a red head.
 import base64
 import urllib.error
 
-from tests.gate_support import gate_merge
+import pytest
+
+from tests.gate_support import KEYWORDS, ROOT, gate_merge
+
+KEYWORDS_PATH = (
+    ROOT
+    / "template"
+    / "{% if agentic_forge == 'github' %}.github{% endif %}"
+    / "reference-keywords.json"
+)
 
 
 def test_public_repo_and_unset_switch_are_named_not_silent():
@@ -42,10 +51,12 @@ def contents(path):
     }
 
 
-def wire(monkeypatch, tmp_path, runs, jobs, merged, files=None):
+def wire(monkeypatch, tmp_path, runs, jobs, merged, files=None, body="", issues=None):
     """Wire up a private, switched-on repo. Its head carries `files`
     (default: one PR workflow), and the API answers with `runs` and
-    `jobs`."""
+    `jobs`. The PR at the head carries `body`; `issues` maps an issue
+    path to the issue the API serves there, or to the HTTP status it
+    refuses the read with. The grace wait after a merge takes no time."""
     monkeypatch.chdir(tmp_path)
     for key, value in {
         "GH_TOKEN": "t",
@@ -54,13 +65,22 @@ def wire(monkeypatch, tmp_path, runs, jobs, merged, files=None):
         "REPO_PRIVATE": "true",
         "BOT_MERGE_ENABLED": "true",
         "BOT_MERGE_TIMEOUT": "0",
+        "REFERENCE_KEYWORDS": str(KEYWORDS_PATH),
     }.items():
         monkeypatch.setenv(key, value)
+    monkeypatch.setattr(gate_merge, "CLOSE_GRACE_SECONDS", 0)
     files = [contents(".github/workflows/ci.yml")] if files is None else files
+    issues = issues or {}
 
     def fetch(path, token):
         if "/commits/abc/pulls" in path:
             return [pr(3), pr(4, draft=True)]
+        if path == "/repos/o/r/pulls/3":
+            return {**pr(3, state="closed"), "body": body, "merge_commit_sha": "m3"}
+        if path in issues:
+            if isinstance(issues[path], int):
+                raise urllib.error.HTTPError(path, issues[path], "Refused", {}, None)
+            return issues[path]
         if path.endswith("/contents/.github/workflows?ref=abc"):
             return [{k: f[k] for k in ("name", "path")} for f in files]
         for f in files:
@@ -203,3 +223,230 @@ def test_a_refused_run_listing_names_the_missing_permission(
     out = capsys.readouterr().out
     assert "actions: read" in out
     assert out.index("permission") < out.index("403")
+
+
+# ------------------------------------------ closing the merged PR's tickets
+# #386: GitHub left the tickets of a bot-merged PR's CLOSES lines open,
+# so the bot closes them itself.
+
+
+def issue(state="open"):
+    return {"state": state}
+
+
+def wire_closing(monkeypatch, tmp_path, body, issues):
+    """A green head whose PR carries `body`. Returns the merges, and the
+    PATCHes and POSTs that the bot sends to tickets."""
+    runs = [{"id": 1, "path": ".github/workflows/ci.yml", "status": "completed"}]
+    jobs = [{"name": "test", "conclusion": "success"}]
+    merged, patched, posted = [], [], []
+    wire(monkeypatch, tmp_path, runs, jobs, merged, body=body, issues=issues)
+    monkeypatch.setattr(
+        gate_merge,
+        "patch_json",
+        lambda path, data, token: patched.append((path, data)) or 200,
+    )
+    monkeypatch.setattr(
+        gate_merge,
+        "post_json",
+        lambda path, data, token: posted.append((path, data)) or 201,
+    )
+    return merged, patched, posted
+
+
+def test_a_merge_closes_the_tickets_its_body_names(monkeypatch, tmp_path, capsys):
+    """CLOSES and FIXES close, in this repository and in another one.
+    ADVANCES closes nothing, so the bot never reads its ticket. Each
+    ticket gets one comment that names the PR and its merge commit."""
+    body = "CLOSES #5\nFIXES other/repo#6\nADVANCES #7"
+    issues = {
+        "/repos/o/r/issues/5": issue(),
+        "/repos/other/repo/issues/6": issue(),
+    }
+    merged, patched, posted = wire_closing(monkeypatch, tmp_path, body, issues)
+
+    assert gate_merge.run_merge() == 0
+    assert [path for path, _ in merged] == ["/repos/o/r/pulls/3/merge"]
+    closed = {"state": "closed", "state_reason": "completed"}
+    assert patched == [
+        ("/repos/o/r/issues/5", closed),
+        ("/repos/other/repo/issues/6", closed),
+    ]
+    assert [path for path, _ in posted] == [
+        "/repos/o/r/issues/5/comments",
+        "/repos/other/repo/issues/6/comments",
+    ]
+    for _, data in posted:
+        assert "o/r#3" in data["body"]
+        assert "o/r@m3" in data["body"]
+    out = capsys.readouterr().out
+    assert "o/r#5" in out
+    assert "other/repo#6" in out
+
+
+def test_the_tickets_come_from_the_central_closing_keywords():
+    """Point 1 of #386: the parser is the ticket gate's own, so the bot
+    closes exactly what the gate audited as closing."""
+    body = "CLOSES #5, FIXES other/repo#6, ADVANCES #7, closes #8"
+    assert gate_merge.closing_refs(body, KEYWORDS, "o/r") == [
+        "o/r#5",
+        "other/repo#6",
+    ]
+
+
+def test_a_ticket_already_closed_is_left_alone(monkeypatch, tmp_path, capsys):
+    """GitHub may yet close a ticket itself. A closed ticket gets
+    neither a second close nor a comment."""
+    body = "CLOSES #5\nCLOSES #6"
+    issues = {
+        "/repos/o/r/issues/5": issue(state="closed"),
+        "/repos/o/r/issues/6": issue(),
+    }
+    _, patched, posted = wire_closing(monkeypatch, tmp_path, body, issues)
+
+    assert gate_merge.run_merge() == 0
+    assert [path for path, _ in patched] == ["/repos/o/r/issues/6"]
+    assert [path for path, _ in posted] == ["/repos/o/r/issues/6/comments"]
+    assert "o/r#5" in capsys.readouterr().out
+
+
+def test_open_tickets_keeps_only_the_open_ones():
+    issues = {
+        "o/r#6": issue(),
+        "o/r#5": issue(state="closed"),
+        "a/b#1": issue(),
+    }
+    assert gate_merge.open_tickets(issues) == ["a/b#1", "o/r#6"]
+    assert gate_merge.open_tickets({}) == []
+
+
+def test_a_pull_request_named_as_a_ticket_stays_open():
+    """The issues API serves a PR under its number too, and a close
+    there would close the PR. GitHub's closing keywords close issues
+    only, so the bot does the same."""
+    issues = {"o/r#6": {**issue(), "pull_request": {"url": "u"}}, "o/r#5": issue()}
+    assert gate_merge.open_tickets(issues) == ["o/r#5"]
+
+
+def test_the_bot_waits_before_it_reads_the_tickets(monkeypatch, tmp_path):
+    """GitHub closes the tickets itself on some merges. The bot reads
+    each ticket only after a grace wait, so it leaves those alone."""
+    _, patched, _ = wire_closing(
+        monkeypatch, tmp_path, "CLOSES #5", {"/repos/o/r/issues/5": issue()}
+    )
+    monkeypatch.setattr(gate_merge, "CLOSE_GRACE_SECONDS", 7)
+    events = []
+    monkeypatch.setattr(gate_merge.time, "sleep", lambda s: events.append(("sleep", s)))
+    inner_fetch = gate_merge.fetch
+
+    def fetch(path, token):
+        if "/issues/" in path:
+            events.append(("read", path))
+        return inner_fetch(path, token)
+
+    monkeypatch.setattr(gate_merge, "fetch", fetch)
+    assert gate_merge.run_merge() == 0
+    assert events == [("sleep", 7), ("read", "/repos/o/r/issues/5")]
+    assert len(patched) == 1
+
+
+def test_a_body_without_closing_tickets_waits_for_nothing(monkeypatch, tmp_path):
+    wire_closing(monkeypatch, tmp_path, "ADVANCES #5", {})
+    monkeypatch.setattr(gate_merge, "CLOSE_GRACE_SECONDS", 7)
+    slept = []
+    monkeypatch.setattr(gate_merge.time, "sleep", slept.append)
+    assert gate_merge.run_merge() == 0
+    assert slept == []
+
+
+def test_the_refusal_line_names_ticket_pr_and_permission():
+    line = gate_merge.refusal_line("other/repo#6", "o/r#3", 403)
+    assert line.startswith("::error::")
+    assert "other/repo#6" in line
+    assert "o/r#3" in line
+    assert "issues: write on other/repo" in line
+    assert line.index("permission") < line.index("403")
+
+
+def test_the_closing_comment_names_the_pr_and_its_merge_commit():
+    text = gate_merge.closing_comment("o/r#3", "o/r@m3")
+    assert "o/r#3" in text
+    assert "o/r@m3" in text
+
+
+@pytest.mark.parametrize("status", [401, 403, 404])
+def test_a_refused_close_fails_the_job_and_the_merge_stands(
+    monkeypatch, tmp_path, capsys, status
+):
+    """Point 3 of #386: one line per refused ticket, naming the ticket,
+    the PR and the permission. The other tickets still close."""
+    body = "CLOSES #5\nCLOSES #6"
+    issues = {"/repos/o/r/issues/5": issue(), "/repos/o/r/issues/6": issue()}
+    merged, patched, posted = wire_closing(monkeypatch, tmp_path, body, issues)
+
+    def refused(path, data, token):
+        if path == "/repos/o/r/issues/5":
+            raise urllib.error.HTTPError(path, status, "Refused", {}, None)
+        patched.append((path, data))
+        return 200
+
+    monkeypatch.setattr(gate_merge, "patch_json", refused)
+    assert gate_merge.run_merge() == 1
+    assert len(merged) == 1
+    assert [path for path, _ in patched] == ["/repos/o/r/issues/6"]
+    assert [path for path, _ in posted] == ["/repos/o/r/issues/6/comments"]
+    errors = [
+        line for line in capsys.readouterr().out.splitlines() if "::error::" in line
+    ]
+    assert errors == [gate_merge.refusal_line("o/r#5", "o/r#3", status)]
+
+
+@pytest.mark.parametrize("status", [401, 403, 404])
+def test_a_refused_read_fails_the_job_and_names_the_ticket(
+    monkeypatch, tmp_path, capsys, status
+):
+    """A ticket in a repository that the bot cannot see answers its
+    read with 404; the line names it like a refused close."""
+    body = "CLOSES #5\nFIXES other/repo#6"
+    issues = {"/repos/o/r/issues/5": issue(), "/repos/other/repo/issues/6": status}
+    _, patched, _ = wire_closing(monkeypatch, tmp_path, body, issues)
+
+    assert gate_merge.run_merge() == 1
+    assert [path for path, _ in patched] == ["/repos/o/r/issues/5"]
+    errors = [
+        line for line in capsys.readouterr().out.splitlines() if "::error::" in line
+    ]
+    assert errors == [gate_merge.refusal_line("other/repo#6", "o/r#3", status)]
+
+
+def test_a_refused_comment_fails_the_job_like_a_refused_close(
+    monkeypatch, tmp_path, capsys
+):
+    _, patched, _ = wire_closing(
+        monkeypatch, tmp_path, "CLOSES #5", {"/repos/o/r/issues/5": issue()}
+    )
+
+    def refused(path, data, token):
+        raise urllib.error.HTTPError(path, 403, "Forbidden", {}, None)
+
+    monkeypatch.setattr(gate_merge, "post_json", refused)
+    assert gate_merge.run_merge() == 1
+    assert gate_merge.refusal_line("o/r#5", "o/r#3", 403) in capsys.readouterr().out
+
+
+def test_a_server_error_on_a_ticket_propagates(monkeypatch, tmp_path):
+    """Only 401, 403 and 404 name a permission. Any other failure is an
+    error the bot cannot explain, so its traceback reaches the log."""
+    wire_closing(monkeypatch, tmp_path, "CLOSES #5", {"/repos/o/r/issues/5": 500})
+    with pytest.raises(urllib.error.HTTPError):
+        gate_merge.run_merge()
+
+
+def test_a_missing_keyword_file_fails_before_any_merge(monkeypatch, tmp_path):
+    """The bot cannot tell which tickets a merge closes without the
+    central file, so it merges nothing rather than leave them open."""
+    merged, _, _ = wire_closing(monkeypatch, tmp_path, "CLOSES #5", {})
+    monkeypatch.delenv("REFERENCE_KEYWORDS")
+    with pytest.raises(KeyError):
+        gate_merge.run_merge()
+    assert merged == []

@@ -72,6 +72,19 @@ def test_merge_approvers_template_is_pinned_across_stores():
         assert copy.read_bytes() == source, f"{copy} drifted from the template copy"
 
 
+def test_store_merge_bots_are_byte_identical_to_the_template():
+    """#386: a fix to the merge bot reaches every store in the same PR.
+    Each store copy matches the template source byte for byte."""
+    github = "{% if agentic_forge == 'github' %}.github{% endif %}"
+    source = (
+        ROOT / "template" / github / "workflows" / "bot-merge.yml.jinja"
+    ).read_bytes()
+    for store in ("decision-memory", "evidence-memory"):
+        copy = ROOT / store / ".github" / "workflows" / "bot-merge.yml.jinja"
+        assert copy.exists(), f"{copy} is missing"
+        assert copy.read_bytes() == source, f"{copy} drifted from the template copy"
+
+
 def test_store_gate_workflows_carry_the_approval_job():
     """#252: a store's ci-ok once went green with no approval job under
     any condition, so its green meant less than a template repo's. Each

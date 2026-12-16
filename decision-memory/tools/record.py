@@ -35,6 +35,8 @@ Verbs:
            `pref-promote:` quoting the principal's verdict and naming
            the session link; the principal's approving review on the
            session's PR is the promotion
+           (refused, nothing written, when the rendered set would
+           exceed the store's token budget)
 
 Configuration: DECISION_MEMORY_URL (full git URL of the data repo;
 never commit it anywhere public).
@@ -91,6 +93,7 @@ from record_store import (  # noqa: E402
     list_closed_unmerged_prs,
     load_corpus,
     load_state,
+    load_store_config,
     load_validator,
     push_session,
     read_drafts,
@@ -482,6 +485,7 @@ def cmd_promote(args: argparse.Namespace) -> int:
         doc=args.doc,
         verdict=args.verdict,
         session_link=args.session_link,
+        budget_tokens=int(load_store_config(repo_dir)["budget_tokens"]),
     )
     return 0
 

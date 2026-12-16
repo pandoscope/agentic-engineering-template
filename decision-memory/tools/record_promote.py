@@ -30,6 +30,7 @@ def promote(
     doc: str | None,
     verdict: str,
     session_link: str,
+    budget_tokens: int,
 ) -> dict:
     """Write one rule into the active set, render it, commit and push.
 
@@ -45,14 +46,16 @@ def promote(
       verdict: the principal's verdict, quoted in the commit body.
       session_link: the link to the session that ruled, named in the
         commit body.
+      budget_tokens: the store's token budget (`store.config.json`),
+        the one the guards enforce on the rendered set.
 
     Returns the rule object as written to ``preferences.json``.
 
     Raises SystemExit, with nothing written, when ``preferences.json``
     is missing or invalid, the position is outside the set, or the set
     with the new rule fails the store's validation (a duplicate id or
-    text, a bad id, a dangling reference); and when the commit or the
-    push fails.
+    text, a bad id, a dangling reference) or its render exceeds the
+    token budget; and when the commit or the push fails.
     """
     source_path = repo_dir / validator.PREFERENCES_SOURCE
     if not source_path.exists():
@@ -93,9 +96,17 @@ def promote(
             "nothing written:\n" + "\n".join(errors)
         )
 
+    rendered = validator.render_preferences(data)
+    errors = validator.check_preferences_budget(rendered, budget_tokens)
+    if errors:
+        raise fail(
+            f"the active set cannot hold rule {rule_id!r} within the store's "
+            "token budget — nothing written:\n" + "\n".join(errors)
+        )
+
     source_path.write_text(validator.serialize_preferences(data), encoding="utf-8")
     rendered_path = repo_dir / validator.PREFERENCES_RENDERED
-    rendered_path.write_text(validator.render_preferences(data), encoding="utf-8")
+    rendered_path.write_text(rendered, encoding="utf-8")
     run_git(
         repo_dir, "add", validator.PREFERENCES_SOURCE, validator.PREFERENCES_RENDERED
     )

@@ -356,6 +356,8 @@ and a retired entry that is dropped or changed.
   Merging a proposal file is NOT promotion.
   An agent writes the `pref-promote` commit with `python tools/record.py promote`,
   and the principal's approving review on its pull request is the promotion.
+  The verb refuses a rule that would push the rendered set over the store's token budget,
+  and then writes, commits and pushes nothing.
   The `merge approval` check verifies that review.
   The commit lands on the session's pull request, beside the records the verdict came from.
 

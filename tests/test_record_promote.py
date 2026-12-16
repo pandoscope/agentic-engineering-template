@@ -235,3 +235,34 @@ def test_promote_refuses_outside_a_recording_session(
     with pytest.raises(SystemExit) as refusal:
         promote(recorder)
     assert "record.py open" in str(refusal.value)
+
+
+def test_promote_refuses_a_rule_that_overflows_the_token_budget(session) -> None:
+    """The budget is the store's (`store.config.json`), as the guards read it:
+    a promotion the guards would refuse is never written, committed or pushed.
+    """
+    recorder, store = session
+    rendered = (store / "preferences.txt").read_text(encoding="utf-8")
+    budget = VALIDATOR.estimate_tokens(rendered)
+    config_path = store / "store.config.json"
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    config["budget_tokens"] = budget
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    before = (store / "preferences.json").read_text(encoding="utf-8")
+    head = git(store, "rev-parse", "HEAD")
+    branch = git(store, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    remote_before = git(store, "ls-remote", "origin", branch)
+
+    with pytest.raises(SystemExit) as refusal:
+        promote(recorder)
+
+    data = active_set(store)
+    data["rules"].append(rule("reuse-mechanism", RULE))
+    size = VALIDATOR.estimate_tokens(VALIDATOR.render_preferences(data))
+    message = str(refusal.value)
+    assert f"{budget} budget" in message
+    assert f"~{size} tokens" in message
+    assert (store / "preferences.json").read_text(encoding="utf-8") == before
+    assert (store / "preferences.txt").read_text(encoding="utf-8") == rendered
+    assert git(store, "rev-parse", "HEAD") == head
+    assert git(store, "ls-remote", "origin", branch) == remote_before

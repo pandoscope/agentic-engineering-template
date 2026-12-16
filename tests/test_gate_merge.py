@@ -255,13 +255,13 @@ def wire_closing(monkeypatch, tmp_path, body, issues):
 
 
 def test_a_merge_closes_the_tickets_its_body_names(monkeypatch, tmp_path, capsys):
-    """CLOSES and FIXES close, in this repository and in another one.
+    """CLOSES and FIXES close, bare or as this repository's owner/repo#n.
     ADVANCES closes nothing, so the bot never reads its ticket. Each
     ticket gets one comment that names the PR and its merge commit."""
-    body = "CLOSES #5\nFIXES other/repo#6\nADVANCES #7"
+    body = "CLOSES #5\nFIXES o/r#6\nADVANCES #7"
     issues = {
         "/repos/o/r/issues/5": issue(),
-        "/repos/other/repo/issues/6": issue(),
+        "/repos/o/r/issues/6": issue(),
     }
     merged, patched, posted = wire_closing(monkeypatch, tmp_path, body, issues)
 
@@ -270,18 +270,72 @@ def test_a_merge_closes_the_tickets_its_body_names(monkeypatch, tmp_path, capsys
     closed = {"state": "closed", "state_reason": "completed"}
     assert patched == [
         ("/repos/o/r/issues/5", closed),
-        ("/repos/other/repo/issues/6", closed),
+        ("/repos/o/r/issues/6", closed),
     ]
     assert [path for path, _ in posted] == [
         "/repos/o/r/issues/5/comments",
-        "/repos/other/repo/issues/6/comments",
+        "/repos/o/r/issues/6/comments",
     ]
     for _, data in posted:
         assert "o/r#3" in data["body"]
         assert "o/r@m3" in data["body"]
     out = capsys.readouterr().out
     assert "o/r#5" in out
-    assert "other/repo#6" in out
+    assert "o/r#6" in out
+
+
+def test_a_ticket_of_another_repository_stays_open_and_the_job_green(
+    monkeypatch, tmp_path, capsys
+):
+    """Point 7 of #386: the token is minted for this repository only, so
+    the bot neither reads nor closes a ticket of another one. It writes
+    one line for it, and the job stays green. Its own tickets close."""
+    body = "CLOSES #5\nFIXES other/repo#6"
+    issues = {"/repos/o/r/issues/5": issue()}
+    merged, patched, posted = wire_closing(monkeypatch, tmp_path, body, issues)
+
+    assert gate_merge.run_merge() == 0
+    assert len(merged) == 1
+    assert [path for path, _ in patched] == ["/repos/o/r/issues/5"]
+    assert [path for path, _ in posted] == ["/repos/o/r/issues/5/comments"]
+    lines = capsys.readouterr().out.splitlines()
+    line = gate_merge.foreign_line("other/repo#6", "o/r#3", "o/r")
+    assert lines.count(line) == 1
+    assert not [text for text in lines if "::error::" in text]
+
+
+def test_a_body_closing_only_other_repositories_waits_for_nothing(
+    monkeypatch, tmp_path, capsys
+):
+    _, patched, _ = wire_closing(monkeypatch, tmp_path, "CLOSES other/repo#6", {})
+    monkeypatch.setattr(gate_merge, "CLOSE_GRACE_SECONDS", 7)
+    slept = []
+    monkeypatch.setattr(gate_merge.time, "sleep", slept.append)
+    assert gate_merge.run_merge() == 0
+    assert slept == []
+    assert patched == []
+    line = gate_merge.foreign_line("other/repo#6", "o/r#3", "o/r")
+    assert line in capsys.readouterr().out
+
+
+def test_the_foreign_line_names_the_ticket_and_the_bots_own_repository():
+    """The line warns, since a person has to close the ticket, and does
+    not fail the job: the bot was never meant to close it."""
+    line = gate_merge.foreign_line("other/repo#6", "o/r#3", "o/r")
+    assert line.startswith("::warning::")
+    assert "other/repo#6" in line
+    assert "o/r#3" in line
+    assert "closes tickets of its own repository o/r only" in line
+    assert "\n" not in line
+
+
+def test_split_by_repository_keeps_this_repositorys_tickets():
+    tickets = ["other/repo#6", "o/r#5", "o/rr#1", "o/r#2"]
+    assert gate_merge.split_by_repository(tickets, "o/r") == (
+        ["o/r#2", "o/r#5"],
+        ["o/rr#1", "other/repo#6"],
+    )
+    assert gate_merge.split_by_repository([], "o/r") == ([], [])
 
 
 def test_the_tickets_come_from_the_central_closing_keywords():
@@ -405,10 +459,10 @@ def test_a_refused_close_fails_the_job_and_the_merge_stands(
 def test_a_refused_read_fails_the_job_and_names_the_ticket(
     monkeypatch, tmp_path, capsys, status
 ):
-    """A ticket in a repository that the bot cannot see answers its
-    read with 404; the line names it like a refused close."""
-    body = "CLOSES #5\nFIXES other/repo#6"
-    issues = {"/repos/o/r/issues/5": issue(), "/repos/other/repo/issues/6": status}
+    """A token without issues access answers the read of a ticket with
+    401, 403 or 404; the line names it like a refused close."""
+    body = "CLOSES #5\nFIXES #6"
+    issues = {"/repos/o/r/issues/5": issue(), "/repos/o/r/issues/6": status}
     _, patched, _ = wire_closing(monkeypatch, tmp_path, body, issues)
 
     assert gate_merge.run_merge() == 1
@@ -416,7 +470,7 @@ def test_a_refused_read_fails_the_job_and_names_the_ticket(
     errors = [
         line for line in capsys.readouterr().out.splitlines() if "::error::" in line
     ]
-    assert errors == [gate_merge.refusal_line("other/repo#6", "o/r#3", status)]
+    assert errors == [gate_merge.refusal_line("o/r#6", "o/r#3", status)]
 
 
 def test_a_refused_comment_fails_the_job_like_a_refused_close(

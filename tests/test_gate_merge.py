@@ -338,6 +338,63 @@ def test_split_by_repository_keeps_this_repositorys_tickets():
     assert gate_merge.split_by_repository([], "o/r") == ([], [])
 
 
+def test_a_ticket_of_this_repository_in_another_letter_case_closes(
+    monkeypatch, tmp_path, capsys
+):
+    """#416: GitHub names repositories without regard to letter case, so
+    O/R#5 is this repository's ticket 5. The bot reads and closes it as
+    o/r, the spelling of GITHUB_REPOSITORY, comments once, and warns of
+    no foreign ticket. A ticket named twice in two spellings closes once."""
+    body = "CLOSES O/R#5\nFIXES o/R#6\nCLOSES #6"
+    issues = {
+        "/repos/o/r/issues/5": issue(),
+        "/repos/o/r/issues/6": issue(),
+    }
+    merged, patched, posted = wire_closing(monkeypatch, tmp_path, body, issues)
+
+    assert gate_merge.run_merge() == 0
+    assert len(merged) == 1
+    closed = {"state": "closed", "state_reason": "completed"}
+    assert patched == [
+        ("/repos/o/r/issues/5", closed),
+        ("/repos/o/r/issues/6", closed),
+    ]
+    assert [path for path, _ in posted] == [
+        "/repos/o/r/issues/5/comments",
+        "/repos/o/r/issues/6/comments",
+    ]
+    for _, data in posted:
+        assert "o/r#3" in data["body"]
+        assert "o/r@m3" in data["body"]
+    out = capsys.readouterr().out
+    assert "::warning::" not in out
+    assert "::error::" not in out
+    assert "Closed o/r#5" in out
+    assert "Closed o/r#6" in out
+
+
+def test_same_repository_ignores_letter_case_only():
+    assert gate_merge.same_repository("o/r", "o/r")
+    assert gate_merge.same_repository(
+        "Pandoscope/Agentic-Engineering-Template",
+        "pandoscope/agentic-engineering-template",
+    )
+    assert gate_merge.same_repository("o/R", "O/r")
+    assert not gate_merge.same_repository("o/rr", "o/r")
+    assert not gate_merge.same_repository("other/r", "o/r")
+    assert not gate_merge.same_repository("r/o", "o/r")
+
+
+def test_split_by_repository_spells_this_repositorys_tickets_as_repo():
+    """Own tickets come back as `repo` spells it, once each; foreign
+    tickets keep the body's spelling."""
+    tickets = ["O/R#5", "o/r#5", "o/R#2", "Other/Repo#6", "O/RR#1"]
+    assert gate_merge.split_by_repository(tickets, "o/r") == (
+        ["o/r#2", "o/r#5"],
+        ["O/RR#1", "Other/Repo#6"],
+    )
+
+
 def test_the_tickets_come_from_the_central_closing_keywords():
     """Point 1 of #386: the parser is the ticket gate's own, so the bot
     closes exactly what the gate audited as closing."""

@@ -136,6 +136,26 @@ def refusal_line(ticket, pr_ref, status):
     )
 
 
+def split_by_repository(tickets, repo):
+    """Split `tickets`, each owner/repo#n, by whether `repo` holds them.
+
+    Returns a pair of sorted lists: the tickets of `repo`, which the
+    bot closes, and the tickets of every other repository, which it
+    leaves open.
+    """
+    raise NotImplementedError
+
+
+def foreign_line(ticket, pr_ref, repo):
+    """The log line for a ticket of another repository.
+
+    `ticket` is owner/repo#n outside `repo`, `pr_ref` the merged PR.
+    Returns one `::warning::` line that names the ticket and says that
+    the merge bot closes tickets of its own repository only.
+    """
+    raise NotImplementedError
+
+
 def issue_path(ticket):
     """The API path of `ticket`, given as owner/repo#n."""
     ticket_repo, _, number = ticket.rpartition("#")

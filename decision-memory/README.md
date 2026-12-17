@@ -29,10 +29,8 @@ protecting the data's integrity.
 ├── store.config.json       # store-owned knobs: token budget, labels,
 │                           # replay window, small-n threshold
 ├── proposals/              # agent-proposed preference rules awaiting
-│                           # promotion: an agent writes the
-│                           # `pref-promote` commit, the principal's
-│                           # approving review promotes it (merging a
-│                           # proposal file != promotion)
+│                           # promotion (docs/conventions.md
+│                           # § Promotion; merge != promotion)
 ├── decisions/              # full history, append-only, flat —
 │                           # one immutable JSON file per decision
 ├── .agents/skills/         # the two manual preference-set skills
@@ -64,8 +62,8 @@ protecting the data's integrity.
   one sanctioned routine edit; everything else goes through the
   lifecycle below.
 - **Proposals:** agents write candidate rules to `proposals/` (one
-  rule per file); a `pref-promote` commit moves content
-  into the active set, and the principal's approving review on its pull request is the promotion.
+  rule per file); a rule enters the active set only by
+  [promotion](docs/conventions.md#promotion).
 - **Write flow:** one PR per session, one commit per record. Merging a
   PR accepts the records. Closing a PR without merging is itself
   signal: the next session records why (`closure_of`).

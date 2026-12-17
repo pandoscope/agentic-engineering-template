@@ -128,13 +128,19 @@ def test_the_guards_do_not_call_the_merge_the_human_gate() -> None:
     assert "human gate" not in _flat(GUARDS)
 
 
-def test_the_readme_says_who_promotes_a_proposal() -> None:
-    """The tree's line for `proposals/` names both halves of a promotion."""
+def test_the_readme_links_the_one_place_for_who_promotes() -> None:
+    """Review review_spec-fidelity_sonnet_aet388_3, finding 1: the
+    "Proposals:" line and the tree's line for `proposals/` say promotion
+    by pointing at the store's conventions, and say nothing more about
+    who promotes."""
     text = _flat(STORE / "README.md")
+    assert "](docs/conventions.md#promotion)" in text
     assert (
-        "an agent writes the `pref-promote` commit, the principal's approving "
-        "review promotes it" in text
+        "`proposals/` (one rule per file); a rule enters the active set only by [promotion]"
+        in text
     )
+    assert "awaiting promotion (docs/conventions.md § Promotion" in text
+    assert _who_promotes(text) == []
 
 
 def test_the_extraction_pass_runs_in_a_sub_agent() -> None:

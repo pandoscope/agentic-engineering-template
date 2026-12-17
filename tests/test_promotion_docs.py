@@ -4,10 +4,14 @@ and the extraction pass runs in a sub-agent of its own."""
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
 import pytest
+
+from tests.conftest import load_module
+from tests.recorder_support import make_store
 
 PROJECT_ROOT = Path(__file__).parent.parent
 STORE = PROJECT_ROOT / "decision-memory"
@@ -33,6 +37,21 @@ HUMAN_ONLY = re.compile(
     r"|a human decided",
     re.I,
 )
+
+
+# Both halves of a promotion, as every surface that names one says them.
+AGENT_WRITES = re.compile(r"an agent writes the `pref-promote:?` commit", re.I)
+REVIEW_PROMOTES = re.compile(r"the principal's approving review promotes it", re.I)
+BOTH_HALVES_SURFACES = [
+    STORE / "AGENTS.md",
+    EXTRACTION_SKILL,
+    STORE / ".agents" / "skills" / "compact-preferences" / "SKILL.md",
+]
+
+
+def _says_both_halves(text: str) -> None:
+    assert AGENT_WRITES.search(text), "names no agent writing the commit"
+    assert REVIEW_PROMOTES.search(text), "names no approving review promoting"
 
 
 def _flat(path: Path) -> str:
@@ -101,3 +120,32 @@ def test_the_extraction_pass_runs_in_a_sub_agent() -> None:
     text = _flat(EXTRACTION_SKILL)
     assert "runs in a sub-agent of its own" in text
     assert "sees the records, not the conversation" in text
+
+
+@pytest.mark.parametrize(
+    "path", BOTH_HALVES_SURFACES, ids=lambda p: str(p.relative_to(PROJECT_ROOT))
+)
+def test_the_surface_says_an_agent_writes_and_the_review_promotes(
+    path: Path,
+) -> None:
+    _says_both_halves(_flat(path))
+
+
+def test_the_preferences_comment_says_an_agent_writes_and_the_review_promotes() -> None:
+    comment = json.loads((STORE / "preferences.json").read_text(encoding="utf-8"))[
+        "_comment"
+    ]
+    _says_both_halves(comment)
+
+
+def test_a_proposal_says_an_agent_writes_and_the_review_promotes(
+    tmp_path: Path,
+) -> None:
+    """The file `record.py propose` writes names both halves."""
+    store = make_store(tmp_path, [])
+    recorder = load_module(
+        f"propose_recorder_{tmp_path.name}", store / "tools" / "record.py"
+    )
+    assert recorder.main(["propose", "--rule", "Prefers small diffs."]) == 0
+    (proposal,) = (store / "proposals").glob("*.md")
+    _says_both_halves(" ".join(proposal.read_text(encoding="utf-8").split()))

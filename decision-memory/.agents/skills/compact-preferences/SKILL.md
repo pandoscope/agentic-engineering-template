@@ -143,8 +143,9 @@ What not to do:
 
 - Do not generalise two narrow rules into one vague one. A rule that
   cannot be wrong is worth less than the tokens it costs.
-- Do not invent rules. Compaction has no promotion power; new rules go
-  through `proposals/` and a `pref-promote` the principal approves.
+- Do not invent rules. Compaction has no promotion power. New rules go
+  through `proposals/` and promotion: an agent writes the `pref-promote`
+  commit, and the principal's approving review promotes it.
 - Do not touch a counter except as part of a documented merge. Counter
   bumps are `pref-confirm`'s job.
 - Do not reorder surviving rules: order is priority (earlier wins),

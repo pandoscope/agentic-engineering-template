@@ -49,8 +49,10 @@ CI rejects the PR if any of these break.
 - **`decisions/` is read-only here.** Extraction never modifies,
   deletes or renames a record; there is no carve-out.
 - **Merging is not promotion.** Agents write candidates to
-  `proposals/`; a `pref-promote` commit that the principal approves moves text into
-  the active set. This skill touches the active set only for
+  `proposals/`. A rule enters the active set only by promotion:
+  an agent writes the `pref-promote` commit,
+  and the principal's approving review promotes it.
+  This skill touches the active set only for
   `pref-confirm` counter bumps.
 - **One outcome per pattern.** Confirm, flag drift, or propose — never
   two, never a silent overwrite of a rule the records contradict.

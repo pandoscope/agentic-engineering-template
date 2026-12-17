@@ -448,9 +448,10 @@ def cmd_propose(args: argparse.Namespace) -> int:
     path.write_text(
         f"# Preference proposal: {slug}\n\n"
         f"- {rule} [confirmed: 0, last: {today}]\n\n"
-        "Promotion is a `pref-promote` commit that moves the rule into "
-        "the active set (preferences.json + its render), approved by the "
-        "principal's review; merging this file is not promotion.\n",
+        "An agent writes the `pref-promote` commit that moves the rule "
+        "into the active set (preferences.json + its render), and the "
+        "principal's approving review promotes it; merging this file is "
+        "not promotion.\n",
         encoding="utf-8",
     )
     run_git(repo_dir, "add", str(path))

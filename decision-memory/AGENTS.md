@@ -32,7 +32,9 @@ authoritative contract.
   (`pref-compact`, carve-out label + replay report) — always by
   editing `preferences.json` and re-rendering `preferences.txt`
   (`python .github/store/render_preferences.py render`).
-  The principal's approving review is the promotion: `docs/conventions.md` § Counter updates.
+  An agent writes the `pref-promote` commit,
+  and the principal's approving review promotes it:
+  `docs/conventions.md` § Counter updates.
 - Growing and shrinking the preference set are two manual skills, run
   in that order — see [Preference-set lifecycle](#preference-set-lifecycle)
   below. Neither runs on a schedule or as a side effect of another

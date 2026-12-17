@@ -18,6 +18,8 @@ import subprocess
 from pathlib import Path
 
 import copier
+import pytest
+from copier.errors import TaskError
 
 PROJECT_ROOT = Path(__file__).parent.parent
 ANSWERS_FILE = ".copier-answers.agentic.yml"
@@ -164,3 +166,15 @@ def test_a_skill_pinned_behind_its_default_branch_survives_copy_and_update(
         "grilling was installed from a commit later than "
         f"{OLDER_GRILLING_REF}: session-branch-lib.sh came with #427"
     )
+
+
+@pytest.mark.xfail(strict=True, reason="red: #57 install with --frozen-lockfile")
+def test_a_hash_that_does_not_match_its_ref_fails_the_copy(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    """The copy installs with a frozen lockfile: a stale hash stops the render."""
+    _require_host_tools()
+    template = _template_with_grilling_at(tmp_path, OLDER_GRILLING_REF, "0" * 64)
+    with pytest.raises(TaskError):
+        _copy(template, tmp_path / "fixture", base_answers)

@@ -56,6 +56,9 @@ jobs:
       # closing keyword in any other casing fails the PR, and the only
       # escape is the `automated` label on a bot-authored PR. A close
       # whose ticket other open PRs still reference is a warning (#150).
+      # It reads the PR's commits too: a closing keyword in any commit
+      # message, in any case, fails the PR, since a merge commit keeps
+      # those commits on main where the forge acts on them (#366).
       - name: The PR names its tickets canonically
         env:
           GH_TOKEN: {% raw %}${{ github.token }}{% endraw %}

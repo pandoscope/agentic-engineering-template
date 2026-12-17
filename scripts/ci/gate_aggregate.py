@@ -51,16 +51,32 @@ def expects_pr_run(text):
 def aggregate_verdict(expected, runs, jobs_of):
     """(pending, failures) over the expected workflows' newest runs.
 
-    A workflow with no run yet is pending, not failed: its run's
-    completion judges again. A completed job with any conclusion but
-    success is a failure: a job that was cancelled or skipped did not
-    pass, and a gate that shrugged there would read absence as health.
+    A workflow with no run is pending while any expected run at the head
+    is unfinished: the first events at a head arrive before every run
+    exists, and that run's completion judges again. Once every expected
+    run is completed, no completion is left to judge again, so a
+    workflow still without a run is a failure: a paths or branches
+    filter that does not match is the likely reason. A later run at the
+    head judges again (#406).
+
+    A completed job with any conclusion but success is a failure: a job
+    that was cancelled or skipped did not pass, and a gate that shrugged
+    there would read absence as health.
     """
+    in_flight = any(
+        runs[path]["status"] != "completed" for path in expected if path in runs
+    )
     pending, failures = [], []
     for path in expected:
         run = runs.get(path)
-        if run is None:
+        if run is None and in_flight:
             pending.append(f"{path}: no run for this head SHA yet")
+            continue
+        if run is None:
+            failures.append(
+                f"{path}: no run for this head SHA, and no run left to start "
+                "one; a paths or branches filter likely skipped it"
+            )
             continue
         if run["status"] != "completed":
             pending.append(f"{path}: run {run['id']} is {run['status']}")
@@ -134,10 +150,10 @@ def shorten(text):
 def commit_status(pending, failures):
     """The `ci-ok` status that a verdict writes on the head.
 
-    Returns {"state", "description"}: "failure" when any job failed,
-    whatever is still pending, since a later run cannot undo a red job
-    of another workflow; "pending" when a run is still to come or in
-    flight; "success" otherwise. The description names the first item
+    Returns {"state", "description"}: "failure" when any job failed or
+    a workflow got no run, whatever is still pending, since a later run
+    cannot undo a red job of another workflow; "pending" when a run is
+    still to come or in flight; "success" otherwise. The description names the first item
     and how many more there are, cut to what GitHub accepts.
     """
     if failures:

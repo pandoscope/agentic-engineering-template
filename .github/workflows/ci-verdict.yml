@@ -10,10 +10,15 @@
 # while it waits for the others.
 #
 # The status is pending while a run is still to come or in flight, red
-# once any job failed, and green when every job succeeded. A run's
-# request writes pending again on a head that a review or label event
-# re-judges, so an earlier green never outlives the change that
-# re-judges it.
+# once any job failed, and green when every job succeeded. A PR
+# workflow with no run at the head is pending only while another run
+# there is unfinished, since the first events arrive before every run
+# exists. Once every run at the head has completed, no completion is
+# left to judge again: the verdict turns red at once and names the
+# workflow without a run, which a paths or branches filter likely
+# skipped. A later run at the head judges again. A run's request writes
+# pending again on a head that a review or label event re-judges, so an
+# earlier green never outlives the change that re-judges it.
 #
 # A workflow_run run executes this file from the default branch and
 # reports on the default branch's commit. The job therefore writes its

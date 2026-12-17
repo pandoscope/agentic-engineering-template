@@ -66,6 +66,8 @@ this file, tersely.
   check `git remote get-url origin` before trusting such a checkout.
 - Cloud sessions: a repository in the session's scope that is missing on disk
   can be cloned by hand into another directory.
+- Cloud sessions: the platform Stop hook's Unverified warning and its identity advice
+  miss commits signed with the environment's key; keep that identity, never reset the author.
 
 ## Pull Requests
 

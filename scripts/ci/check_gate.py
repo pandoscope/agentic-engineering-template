@@ -10,7 +10,9 @@ One subcommand per job in ci-ok.yml:
   approval   an allowlisted human's latest review APPROVES the current
              head commit — or the PR is authored by one (#187)
   aggregate  every job of every pull_request-triggered workflow on
-             this head SHA succeeded — the one required context
+             this head SHA succeeded, written on the head as the
+             status `ci-ok`, the one required context (#406) —
+             ci-verdict.yml's job, not ci-ok.yml's
   rerun      stale non-green gate runs on this head SHA are re-run in
              place, so a superseded red stops blocking merge (#190) —
              gate-rerun.yml's job, not ci-ok.yml's

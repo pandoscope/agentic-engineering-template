@@ -1,13 +1,23 @@
-"""The `aggregate` subcommand: every job of every pull_request-triggered
-workflow on this head SHA succeeded — the one required context.
+"""The `aggregate` subcommand (#137, #406): every job of every
+pull_request-triggered workflow on this head SHA succeeded — written on
+the head as the commit status `ci-ok`, the one required context.
+
+ci-verdict.yml runs it each time a workflow run at a PR head is
+requested or completes. It judges once and ends: the completion of the
+last run starts it again, so no runner waits for the others (#406).
 """
 
+import base64
 import os
-import time
 
 import yaml
 
-from gate_api import paginate
+from gate_api import SERVER, fetch, paginate, post_json
+
+CONTEXT = "ci-ok"
+WORKFLOWS = ".github/workflows"
+# GitHub refuses a status whose description runs past 140 characters.
+DESCRIPTION_LIMIT = 140
 
 
 def triggers_of(doc):
@@ -41,10 +51,10 @@ def expects_pr_run(text):
 def aggregate_verdict(expected, runs, jobs_of):
     """(pending, failures) over the expected workflows' newest runs.
 
-    A workflow with no run yet is pending, not failed — the poll loop
-    waits it out. A completed job with any conclusion but success is a
-    failure: a job that was cancelled or skipped did not pass, and a
-    gate that shrugged there would read absence as health.
+    A workflow with no run yet is pending, not failed: its run's
+    completion judges again. A completed job with any conclusion but
+    success is a failure: a job that was cancelled or skipped did not
+    pass, and a gate that shrugged there would read absence as health.
     """
     pending, failures = [], []
     for path in expected:
@@ -64,108 +74,114 @@ def aggregate_verdict(expected, runs, jobs_of):
 
 
 def newest_runs(listed):
-    """The newest run per workflow path among `listed`, keyed by path."""
-    raise NotImplementedError
+    """The newest run per workflow path among `listed`, keyed by path.
+
+    A head collects several runs of one workflow: a review re-runs the
+    CI gate under pull_request_review, and a concurrency group cancels
+    the run it replaces. The run with the highest id holds the live
+    verdict, whatever event produced it. Returns {} for no runs.
+    """
+    runs = {}
+    for run in sorted(listed, key=lambda r: r["id"]):
+        runs[run["path"]] = run
+    return runs
 
 
 def expected_workflows(repo, sha, token):
-    """The PR workflows of the head under judgement, read from the head."""
-    raise NotImplementedError
+    """The PR workflows of the head under judgement, read from the head.
+
+    A workflow_run fires on the default branch and checks that branch
+    out, so the files on disk are not the head's. From those files a
+    verdict would await forever a workflow that the head removed, and
+    never await one that the head added. The contents API at the head
+    SHA serves the head itself. Returns the paths, sorted.
+    """
+    expected = []
+    for entry in fetch(f"/repos/{repo}/contents/{WORKFLOWS}?ref={sha}", token):
+        if not entry["name"].endswith((".yml", ".yaml")):
+            continue
+        blob = fetch(f"/repos/{repo}/contents/{entry['path']}?ref={sha}", token)
+        text = base64.b64decode(blob["content"]).decode("utf-8")
+        if expects_pr_run(text):
+            expected.append(entry["path"])
+    return sorted(expected)
 
 
 def head_verdict(repo, sha, expected, token):
-    """(pending, failures) over the newest runs of `expected` at `sha`."""
-    raise NotImplementedError
+    """(pending, failures) over the newest runs of `expected` at `sha`.
+
+    Every run at the head counts, whatever event produced it: the
+    review's own run of the CI gate holds the live verdict once a review
+    lands. See `aggregate_verdict` for what each list holds.
+    """
+    listed = paginate(
+        f"/repos/{repo}/actions/runs?head_sha={sha}", token, "workflow_runs"
+    )
+
+    def jobs_of(run_id):
+        return paginate(f"/repos/{repo}/actions/runs/{run_id}/jobs", token, "jobs")
+
+    return aggregate_verdict(expected, newest_runs(listed), jobs_of)
+
+
+def shorten(text):
+    """`text` cut to the description GitHub accepts, marked with `…`."""
+    if len(text) <= DESCRIPTION_LIMIT:
+        return text
+    return text[: DESCRIPTION_LIMIT - 1] + "…"
 
 
 def commit_status(pending, failures):
-    """The `ci-ok` status that a verdict writes on the head."""
-    raise NotImplementedError
+    """The `ci-ok` status that a verdict writes on the head.
 
-
-def own_verdict(jobs):
-    """(pending, failures) over the gate's own run — judged job by job,
-    because this run cannot complete while the gate is still inside it.
-    The `ci-ok` job itself is the one exclusion, or it would wait for
-    itself forever; its incomplete siblings are pending, not failed,
-    since they are in flight exactly while this loop runs.
+    Returns {"state", "description"}: "failure" when any job failed,
+    whatever is still pending, since a later run cannot undo a red job
+    of another workflow; "pending" when a run is still to come or in
+    flight; "success" otherwise. The description names the first item
+    and how many more there are, cut to what GitHub accepts.
     """
-    pending, failures = [], []
-    for job in jobs:
-        if job["name"] == "ci-ok":
-            continue
-        if job["status"] != "completed":
-            pending.append(f"own run: job '{job['name']}' is {job['status']}")
-        elif job["conclusion"] != "success":
-            failures.append(
-                f"own run: job '{job['name']}' concluded {job['conclusion']}"
-            )
-    return pending, failures
-
-
-def own_workflow_path(workflow_ref, repo):
-    """The gate's own workflow file, from GITHUB_WORKFLOW_REF.
-
-    Static, never inferred from the run listing: the gate re-runs on
-    review events, and those runs are invisible to a listing filtered
-    to `event=pull_request` — the lookup then misses itself and judges
-    its own workflow by a sibling run the concurrency group already
-    cancelled, failing the head that is in fact green.
-    """
-    path = workflow_ref.split("@", 1)[0]
-    prefix = f"{repo}/"
-    return path[len(prefix) :] if path.startswith(prefix) else path
+    if failures:
+        state, items = "failure", failures
+    elif pending:
+        state, items = "pending", pending
+    else:
+        return {
+            "state": "success",
+            "description": "Every job of every PR workflow succeeded.",
+        }
+    description = items[0]
+    if len(items) > 1:
+        description += f" (+{len(items) - 1} more)"
+    return {"state": state, "description": shorten(description)}
 
 
 def run_aggregate():
+    """Judge the head once and write the verdict on it as `ci-ok`.
+
+    Returns 0 on every verdict: the status carries it, and this run
+    sits on the default branch's commit, where a red job would mark
+    that commit instead of the head. An API refusal propagates as
+    `urllib.error.HTTPError` and fails the job, since no verdict was
+    written then.
+    """
     token = os.environ["GH_TOKEN"]
     repo = os.environ["GITHUB_REPOSITORY"]
     sha = os.environ["HEAD_SHA"]
-    own_run = int(os.environ["GITHUB_RUN_ID"])
-    own_path = own_workflow_path(os.environ["GITHUB_WORKFLOW_REF"], repo)
-    deadline = time.monotonic() + int(os.environ.get("CI_OK_TIMEOUT", "1500"))
+    run_url = f"{SERVER}/{repo}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
 
-    workflows = {}
-    root = ".github/workflows"
-    for name in sorted(os.listdir(root)):
-        if name.endswith((".yml", ".yaml")):
-            with open(os.path.join(root, name), encoding="utf-8") as handle:
-                workflows[f"{root}/{name}"] = handle.read()
-    expected = [path for path, text in workflows.items() if expects_pr_run(text)]
+    expected = expected_workflows(repo, sha, token)
     print("Aggregating:", ", ".join(expected))
+    pending, failures = head_verdict(repo, sha, expected, token)
+    for failure in failures:
+        print(f"::error::{failure}")
+    for item in pending:
+        print(f"pending: {item}")
 
-    while True:
-        listed = paginate(
-            f"/repos/{repo}/actions/runs?head_sha={sha}&event=pull_request",
-            token,
-            "workflow_runs",
-        )
-        # Newest run per workflow path. The gate's own workflow is
-        # judged separately, job by job, since its run cannot complete
-        # while this loop is inside it.
-        runs = {}
-        for run in sorted(listed, key=lambda r: r["id"]):
-            runs[run["path"]] = run
-
-        def jobs_of(run_id):
-            return paginate(f"/repos/{repo}/actions/runs/{run_id}/jobs", token, "jobs")
-
-        pending, failures = aggregate_verdict(
-            [p for p in expected if p != own_path], runs, jobs_of
-        )
-        own_pending, own_failures = own_verdict(jobs_of(own_run))
-        pending.extend(own_pending)
-        failures.extend(own_failures)
-        if failures:
-            for failure in failures:
-                print(f"::error::{failure}")
-            return 1
-        if not pending:
-            print("Every job of every PR workflow succeeded.")
-            return 0
-        if time.monotonic() > deadline:
-            for item in pending:
-                print(f"::error::still pending at the gate's timeout — {item}")
-            return 1
-        print("waiting:", "; ".join(pending))
-        time.sleep(15)
+    status = commit_status(pending, failures)
+    post_json(
+        f"/repos/{repo}/statuses/{sha}",
+        {**status, "context": CONTEXT, "target_url": run_url},
+        token,
+    )
+    print(f"{CONTEXT} on {sha[:7]}: {status['state']} — {status['description']}")
+    return 0

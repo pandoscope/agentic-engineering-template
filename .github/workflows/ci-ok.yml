@@ -1,11 +1,14 @@
 # The uniform CI gate (agentic-engineering-template#137, #143).
 #
 # `ci-ok` is the ONE context branch protection requires, everywhere,
-# forever: it discovers every pull_request-triggered workflow on this
-# head SHA at runtime and fails unless every one of their jobs
-# succeeded — adding or renaming a job changes nothing here, which is
-# the point. The ticket and review-answers gates ride the same vehicle
-# so the required-context list never grows.
+# forever. ci-verdict.yml writes it on the head as a commit status: it
+# discovers every pull_request-triggered workflow on this head SHA at
+# runtime, this one included, and is red unless every one of their
+# jobs succeeded — adding or renaming a job changes nothing there,
+# which is the point. The ticket and review-answers gates ride this
+# workflow so the required-context list never grows. No job here waits
+# for the other runs (#406): the verdict wakes on each run's request
+# and completion instead.
 #
 # Label, body and review events re-run only THIS workflow — the gate
 # re-judges without re-running the test matrix.
@@ -127,15 +130,3 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           MERGE_APPROVERS: .github/merge-approvers.json
         run: python3 scripts/ci/check_gate.py approval
-
-  ci-ok:
-    name: "ci-ok"
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
-
-      - name: Every job of every PR workflow succeeded
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: python3 scripts/ci/check_gate.py aggregate

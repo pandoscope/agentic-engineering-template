@@ -1,0 +1,59 @@
+# The verdict behind the one required context, `ci-ok`
+# (agentic-engineering-template#137, #406).
+#
+# GitHub starts this workflow whenever a run of another workflow is
+# requested or completes. For a run at a pull request's head, the job
+# judges the head once with the aggregate: every job of every
+# pull_request-triggered workflow on it succeeded. It writes the verdict
+# on the head as the commit status `ci-ok`, then ends. The completion of
+# the last run at the head starts it again, so no job holds a runner
+# while it waits for the others.
+#
+# The status is pending while a run is still to come or in flight, red
+# once any job failed, and green when every job succeeded. A run's
+# request writes pending again on a head that a review or label event
+# re-judges, so an earlier green never outlives the change that
+# re-judges it.
+#
+# A workflow_run run executes this file from the default branch and
+# reports on the default branch's commit. The job therefore writes its
+# verdict on the head itself, and reads the head's workflows through the
+# API instead of from its checkout.
+#
+# DECISION:IFACE — `workflows` is a list of glob patterns: `**` takes a
+# run of any workflow, a repository's own workflows included, and the
+# `!` patterns leave out the three workflows that react to runs, which
+# never run at a PR head. The job's `if:` keeps to the runs that a pull
+# request event started whatever the filter lets through.
+name: CI verdict
+
+on:
+  workflow_run:
+    workflows: ["**", "!CI verdict", "!Merge bot", "!Gate rerun"]
+    types: [requested, completed]
+
+permissions:
+  contents: read
+  actions: read
+  statuses: write
+
+# One verdict runs at a time per head, and a newer one replaces one still
+# queued. Each judges live data, so the last one to run writes what
+# holds after the last event.
+concurrency:
+  group: ci-verdict-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  verdict:
+    name: "ci-ok verdict"
+    if: contains(fromJSON('["pull_request", "pull_request_review", "pull_request_review_comment"]'), github.event.workflow_run.event)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+
+      - name: ci-ok on the head says whether every job of every PR workflow succeeded
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: python3 scripts/ci/check_gate.py aggregate

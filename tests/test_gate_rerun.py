@@ -3,16 +3,29 @@ are the ones re-run in place (#190).
 """
 
 import json
+import time
 
 import pytest
 
 from tests.gate_support import (
+    GATE_COPIES,
+    gate_copy,
     gate_rerun,
 )
 
 
 def gate_run(run_id, path=".github/workflows/ci-ok.yml", **overrides):
-    run = {"id": run_id, "path": path, "status": "completed", "conclusion": "failure"}
+    """A gate run whose latest attempt started at minute `run_id` and
+    was last updated half a minute later."""
+    run = {
+        "id": run_id,
+        "path": path,
+        "status": "completed",
+        "conclusion": "failure",
+        "event": "pull_request",
+        "run_started_at": f"2026-01-01T00:{run_id:02d}:00Z",
+        "updated_at": f"2026-01-01T00:{run_id:02d}:30Z",
+    }
     run.update(overrides)
     return run
 
@@ -147,15 +160,17 @@ class FakeForge:
         return 201
 
 
-def run_job(monkeypatch, forge):
+def run_job(monkeypatch, forge, sleep=lambda seconds: None, module=gate_rerun):
+    """Run `module`'s `rerun` verb once against `forge`; returns the ids
+    of the runs it re-ran."""
     monkeypatch.setenv("GH_TOKEN", "t")
     monkeypatch.setenv("GITHUB_REPOSITORY", "acme/repo")
     monkeypatch.setenv("HEAD_SHA", SHA)
     monkeypatch.setenv("GATE_WORKFLOW", GATE)
-    monkeypatch.setattr(gate_rerun, "paginate", forge.paginate)
-    monkeypatch.setattr(gate_rerun, "post", forge.post)
-    monkeypatch.setattr(gate_rerun.time, "sleep", lambda seconds: None)
-    assert gate_rerun.run_rerun() == 0
+    monkeypatch.setattr(module, "paginate", forge.paginate)
+    monkeypatch.setattr(module, "post", forge.post)
+    monkeypatch.setattr(time, "sleep", sleep)
+    assert module.run_rerun() == 0
     return [path.split("/")[-2] for path in forge.reruns]
 
 
@@ -187,21 +202,20 @@ def test_the_job_looks_up_each_head_once(monkeypatch):
     assert forge.pull_lookups == ["acme:follow-up"]
 
 
-def test_the_job_reruns_a_run_whose_pull_request_cannot_be_determined(
-    monkeypatch,
-):
+@pytest.mark.parametrize(
+    "run",
+    [gate_run(20), branch_run(21, "no-pull"), branch_run(22, "lookup-fails")],
+    ids=["no-head", "no-pull-request", "lookup-fails"],
+)
+def test_the_job_reruns_a_run_whose_pull_request_cannot_be_determined(monkeypatch, run):
     """No head on the run, no pull request on its head, and a failed
     lookup each leave the run in: re-run as before #389."""
     forge = FakeForge(
-        runs=[
-            gate_run(20),
-            branch_run(21, "no-pull"),
-            branch_run(22, "lookup-fails"),
-        ],
+        runs=[run, gate_run(23, conclusion="success")],
         pulls_by_head={},
         failing_heads={"acme:lookup-fails"},
     )
-    assert run_job(monkeypatch, forge) == ["20", "21", "22"]
+    assert run_job(monkeypatch, forge) == [str(run["id"])]
 
 
 # #397: every way the lookup of a head's pull requests can fail leads to
@@ -242,7 +256,7 @@ def test_a_lookup_that_fails_off_http_reruns_the_run(monkeypatch, failure):
         pulls_by_head={"acme:parent": [{"number": 346, "state": "open"}]},
         failures={"acme:flaky": failure},
     )
-    assert run_job(monkeypatch, forge) == ["30", "31"]
+    assert run_job(monkeypatch, forge) == ["30"]
 
 
 @pytest.mark.parametrize(("status", "reason"), [(403, "Forbidden"), (404, "Not Found")])
@@ -253,7 +267,7 @@ def test_a_refused_lookup_is_named_in_the_log_with_its_fallback(
     the guard then does nothing. The log names the head, the failure and
     that the run was re-run without the check."""
     forge = FakeForge(
-        runs=[branch_run(40, "refused")],
+        runs=[branch_run(40, "refused"), gate_run(41, conclusion="success")],
         pulls_by_head={},
         failures={"acme:refused": http_error(status, reason)},
     )
@@ -269,3 +283,168 @@ def test_a_refused_lookup_is_named_in_the_log_with_its_fallback(
     assert "acme:refused" in warning
     assert f"HTTP Error {status}: {reason}" in warning
     assert "re-run without the closed pull request check" in warning
+
+
+# #434: the re-run reacts to a gate run's completion. It re-runs one
+# stale run per completion and never holds a runner while it waits.
+
+
+def test_the_newest_gate_run_holds_the_verdict_and_is_never_a_candidate(copy):
+    runs = [gate_run(1), gate_run(2, conclusion="cancelled"), gate_run(3)]
+    candidates = copy.rerun_candidates(runs, GATE)
+    assert [run["id"] for run in candidates] == [1, 2]
+
+
+def test_a_run_re_run_since_the_newest_run_finished_is_no_candidate(copy):
+    """Its re-run already judged the live data the newest run judged,
+    so a second re-run would only repeat it. This is what ends the
+    chain: each completion re-runs one run, and each run once."""
+    runs = [
+        gate_run(1, run_started_at="2026-01-01T00:05:00Z"),
+        gate_run(2),
+        gate_run(3, conclusion="success"),
+    ]
+    assert [run["id"] for run in copy.rerun_candidates(runs, GATE)] == [2]
+
+
+def test_no_gate_run_has_no_candidate():
+    runs = [gate_run(1, path=".github/workflows/ci.yml")]
+    assert gate_rerun.rerun_candidates(runs, GATE) == []
+
+
+def no_wait(seconds):
+    raise AssertionError(f"the re-run waited {seconds}s")
+
+
+def test_a_busy_gate_ends_the_job_at_once(monkeypatch, capsys, copy):
+    """The run in flight starts the job again when it completes."""
+    forge = FakeForge(
+        runs=[gate_run(1), gate_run(2, status="in_progress", conclusion=None)],
+        pulls_by_head={},
+    )
+    assert run_job(monkeypatch, forge, sleep=no_wait, module=copy) == []
+    assert "in flight" in capsys.readouterr().out
+
+
+def test_one_stale_run_is_re_run_per_completion(monkeypatch, copy):
+    """Two re-runs at once would meet in the gate's concurrency group,
+    and the second would cancel the first. The job re-runs the oldest
+    candidate; the completion of that re-run starts the job again."""
+    forge = FakeForge(
+        runs=[gate_run(1), gate_run(2), gate_run(3, conclusion="success")],
+        pulls_by_head={},
+    )
+    assert run_job(monkeypatch, forge, sleep=no_wait, module=copy) == ["1"]
+
+
+def test_a_refused_re_run_moves_on_to_the_next_candidate(monkeypatch, capsys):
+    forge = FakeForge(
+        runs=[gate_run(1), gate_run(2), gate_run(3, conclusion="success")],
+        pulls_by_head={},
+    )
+    refused = []
+
+    def post(path, token):
+        if not refused:
+            refused.append(path)
+            raise gate_rerun.urllib.error.HTTPError(path, 409, "Conflict", {}, None)
+        forge.reruns.append(path)
+        return 201
+
+    forge.post = post
+    assert run_job(monkeypatch, forge, sleep=no_wait) == ["2"]
+    assert "rerun of 1 refused" in capsys.readouterr().out
+
+
+@pytest.fixture(params=sorted(GATE_COPIES))
+def copy(request):
+    """The `gate_rerun` module of each copy the gate ships in."""
+    return gate_copy(request.param)["gate_rerun"]
+
+
+def test_a_gate_run_held_for_approval_is_not_stale(copy):
+    """A fork's held run has not run: re-running it would run a first
+    contributor's code without the approval the run waits for."""
+    runs = [gate_run(1, conclusion="action_required")]
+    assert copy.stale_gate_runs(runs, GATE) == []
+
+
+def test_a_held_gate_run_is_never_re_run(monkeypatch, copy):
+    forge = FakeForge(
+        runs=[
+            gate_run(1, conclusion="action_required"),
+            gate_run(2, conclusion="action_required"),
+        ],
+        pulls_by_head={},
+    )
+    assert run_job(monkeypatch, forge, sleep=no_wait, module=copy) == []
+
+
+def test_a_gate_run_of_another_event_neither_busies_nor_holds_the_job(
+    monkeypatch, copy
+):
+    """The verdict judges the runs that a pull request event started, and
+    so does the re-run: a push's run of the gate in flight, or red, is
+    neither a run to wait for nor one to re-run."""
+    forge = FakeForge(
+        runs=[
+            gate_run(1),
+            gate_run(2, conclusion="success"),
+            gate_run(3, event="push"),
+            gate_run(4, event="push", status="in_progress", conclusion=None),
+        ],
+        pulls_by_head={},
+    )
+    assert run_job(monkeypatch, forge, sleep=no_wait, module=copy) == ["1"]
+
+
+def test_a_run_re_run_before_the_newest_run_finished_is_still_a_candidate():
+    """A re-run that started while the newest run was in flight judged
+    older data than the newest run did."""
+    runs = [
+        gate_run(1, run_started_at="2026-01-01T00:02:10Z"),
+        gate_run(2, conclusion="success"),
+    ]
+    assert [run["id"] for run in gate_rerun.rerun_candidates(runs, GATE)] == [1]
+
+
+def test_a_held_run_is_never_a_candidate(copy):
+    runs = [gate_run(1, conclusion="action_required"), gate_run(2)]
+    assert copy.rerun_candidates(runs, GATE) == []
+
+
+def test_the_chain_of_re_runs_ends(monkeypatch, copy):
+    """Each completion starts the job once more. Replaying those
+    completions, every stale run is re-run once, the newest never, and
+    the job then finds nothing left to re-run."""
+    runs = [gate_run(1), gate_run(2), gate_run(3), gate_run(4)]
+    re_run = []
+    for minute in range(10, 20):
+        forge = FakeForge(runs=runs, pulls_by_head={})
+        done = run_job(monkeypatch, forge, sleep=no_wait, module=copy)
+        if not done:
+            break
+        [run_id] = done
+        re_run.append(run_id)
+        for run in runs:
+            if str(run["id"]) == run_id:
+                run["run_started_at"] = f"2026-01-01T00:{minute:02d}:00Z"
+    assert re_run == ["1", "2", "3"]
+
+
+def test_pr_runs_keeps_the_runs_of_pull_request_events(copy):
+    listed = [
+        gate_run(1, event="push"),
+        gate_run(2, event="pull_request_review"),
+        gate_run(3),
+        gate_run(4, event="pull_request_review_comment"),
+        gate_run(5, event="workflow_dispatch"),
+    ]
+    assert [run["id"] for run in copy.pr_runs(listed)] == [2, 3, 4]
+
+
+def test_no_copy_carries_a_rerun_timeout_or_a_poll_loop():
+    for directory in GATE_COPIES.values():
+        text = (directory / "gate_rerun.py").read_text()
+        assert "GATE_RERUN_TIMEOUT" not in text, directory
+        assert "while True" not in text, directory

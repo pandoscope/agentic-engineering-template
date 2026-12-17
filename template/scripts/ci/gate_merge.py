@@ -1,29 +1,37 @@
 """The `merge` subcommand (bot-merge.yml, agentic-engineering-template#260):
-the release bot merges a private repo's PR once every job of every PR
-workflow on its head succeeded. Not one of ci-ok.yml's jobs.
+the release bot merges a private repo's PR once the `ci-ok` job of its
+CI gate run succeeded. Not one of ci-ok.yml's jobs.
+
+bot-merge.yml runs it each time a run of the CI gate completes. It
+judges that run once and ends: the gate's `ci-ok` job already waited
+for every other PR workflow, so no runner of the bot waits too (#434).
 
 Ruled on pandoscope/meta#132. GitHub Free enforces no rulesets on a
 private repo. There ci-ok is advisory and the merge button works on
 red. Repository permissions still hold, so the plan uses them: no human
 holds write to main, and this job, acting as the bot, is the one path
-in. The job re-judges live data with the aggregate's own verdict. It
-never fabricates green: a PR that the gate rejects stays open.
+in. The job takes the verdict of the gate run's `ci-ok` job, which
+judges live data with the aggregate. It never fabricates green: a PR
+that the gate rejects stays open.
 
 After a merge the job closes the tickets of this repository that the
 PR's body closes (#386): GitHub left them open on merges by the bot.
 """
 
-import base64
 import os
 import time
 import urllib.error
+import urllib.parse
 
-from gate_aggregate import aggregate_verdict, expects_pr_run
 from gate_api import fetch, paginate, patch_json, post_json, put_json
+from gate_rerun import HELD, PR_EVENTS, run_head
 from gate_ticket import closing_refs, reference_config
 
 SWITCH = "BOT_MERGE_ENABLED"
-WORKFLOWS = ".github/workflows"
+# Mirrored pair, ci-ok.yml the authoritative side: the name that the CI
+# gate gives its aggregate job. test_gate_workflows.py pins the two
+# equal.
+GATE_JOB = "ci-ok"
 PERMISSIONS = "contents: write and pull_requests: write"
 # DECISION:SCOPE — #386 asks for the tickets "still open a few seconds
 # after the merge"; five seconds is the reading taken. A ticket that
@@ -51,43 +59,73 @@ def eligibility(repo_private, switch):
     return None
 
 
-def merge_candidates(pulls, head_sha):
-    """The open, non-draft PRs whose head is `head_sha`, oldest first.
+def gate_verdict(run, jobs_of):
+    """Why the CI gate run `run` lets no pull request merge, or None.
 
-    A draft means the author said "not yet", and no green overrides
-    that. A PR whose head moved on waits for its next event; this one
-    does not judge it.
+    `jobs_of` maps a run id to the jobs of that run's latest attempt.
+    Returns None when a pull request event started `run`, the run has
+    completed and its `ci-ok` job succeeded. Otherwise returns why not:
+    a run of another event, a run still in flight (its completion starts
+    the bot again), a run held for approval, which has no jobs, or a
+    `ci-ok` job that is missing or did not succeed. Reads no job of a
+    run that the first three hold back.
     """
-    return sorted(
-        (
-            pr
-            for pr in pulls
-            if pr.get("state") == "open"
-            and not pr.get("draft")
-            and (pr.get("head") or {}).get("sha") == head_sha
-        ),
-        key=lambda pr: pr["number"],
-    )
+    if run["event"] not in PR_EVENTS:
+        return (
+            f"gate run {run['id']} was started by {run['event']}, not by a pull "
+            "request event"
+        )
+    if run["status"] != "completed":
+        return (
+            f"gate run {run['id']} is {run['status']}; its completion starts "
+            "the bot again"
+        )
+    if run["conclusion"] == HELD:
+        return f"gate run {run['id']} is held: the runs at this head wait for approval"
+    verdicts = [
+        job["conclusion"] for job in jobs_of(run["id"]) if job["name"] == GATE_JOB
+    ]
+    if not verdicts:
+        return f"gate run {run['id']} has no {GATE_JOB} job"
+    if any(conclusion != "success" for conclusion in verdicts):
+        return f"{GATE_JOB} of gate run {run['id']} concluded {', '.join(map(str, verdicts))}"
+    return None
 
 
-def expected_workflows(repo, sha, token):
-    """The PR workflows of the head under judgement, read from the head.
+def pull_request_of(pulls, run):
+    """(pull request, None) for the one pull request that `run` judged,
+    or (None, why not).
 
-    A workflow_run fires on the default branch and checks that branch
-    out, so the files on disk are not the head's. From those files the
-    bot would await forever a workflow that the head removed, and never
-    await one that the head added. The contents API at the head SHA
-    serves the head itself.
+    `pulls` are the pull requests on the run's head branch, as the API
+    lists them. The run's pull request is the one open pull request
+    there; another pull request on the same commit sits on another
+    branch and is not `run`'s (#434). Returns why not when no pull
+    request there is open, when several are, since the run does not say
+    which of them it judged, when it is a draft, since the author said
+    "not yet", or when its head moved on from the commit `run` judged:
+    the gate run of the new head judges that one.
     """
-    expected = []
-    for entry in fetch(f"/repos/{repo}/contents/{WORKFLOWS}?ref={sha}", token):
-        if not entry["name"].endswith((".yml", ".yaml")):
-            continue
-        blob = fetch(f"/repos/{repo}/contents/{entry['path']}?ref={sha}", token)
-        text = base64.b64decode(blob["content"]).decode("utf-8")
-        if expects_pr_run(text):
-            expected.append(entry["path"])
-    return sorted(expected)
+    head = run_head(run)
+    open_pulls = [pr for pr in pulls if pr["state"] == "open"]
+    if not open_pulls:
+        return None, f"no open pull request has the head {head}"
+    if len(open_pulls) > 1:
+        numbers = ", ".join(f"#{pr['number']}" for pr in open_pulls)
+        return None, (
+            f"{numbers} are open on the head {head}, and the gate run does not "
+            "say which one it judged"
+        )
+    [pr] = open_pulls
+    if pr["draft"]:
+        return None, f"#{pr['number']} is a draft"
+    judged = run["head_sha"]
+    current = pr["head"]["sha"]
+    if current != judged:
+        return None, (
+            f"#{pr['number']} moved on to {current[:7]}; gate run {run['id']} "
+            f"judged {judged[:7]}"
+        )
+    return pr, None
 
 
 def open_tickets(issues):
@@ -252,12 +290,18 @@ def close_tickets(repo, number, token, config):
 
 
 def run_merge():
-    """Merge each candidate PR once its head is green. Exit 0 on every
-    orderly path: a red head is the gate's verdict, not this job's
-    failure, and a still-pending head waits for the next event."""
+    """Merge the pull request of the CI gate run GATE_RUN_ID once that
+    run's `ci-ok` job succeeded at the pull request's head.
+
+    Judges the run once. Returns 0 on every orderly path: a red `ci-ok`
+    is the gate's verdict, not this job's failure, and a run still in
+    flight is judged again when it completes. Returns 1 when a read, the
+    merge or a ticket's close was refused for a missing permission; the
+    log names the permission.
+    """
     token = os.environ["GH_TOKEN"]
     repo = os.environ["GITHUB_REPOSITORY"]
-    sha = os.environ["HEAD_SHA"]
+    run_id = os.environ["GATE_RUN_ID"]
     reason = eligibility(os.environ.get("REPO_PRIVATE", ""), os.environ.get(SWITCH, ""))
     if reason:
         print(f"Not merging: {reason}.")
@@ -266,75 +310,59 @@ def run_merge():
     # It is read before any merge: without the keyword file the bot
     # cannot tell which tickets a merge closes (#386).
     config = reference_config()
-    deadline = time.monotonic() + int(os.environ.get("BOT_MERGE_TIMEOUT", "1500"))
 
-    pulls = fetch(f"/repos/{repo}/commits/{sha}/pulls", token)
-    candidates = merge_candidates(pulls, sha)
-    if not candidates:
-        print(f"Not merging: no open non-draft PR has head {sha[:7]}.")
+    def jobs_of(gate_run_id):
+        return paginate(f"/repos/{repo}/actions/runs/{gate_run_id}/jobs", token, "jobs")
+
+    # The run is read live, not from the event: a re-run since the
+    # completion that started the bot has put it back in flight.
+    try:
+        run = fetch(f"/repos/{repo}/actions/runs/{run_id}", token)
+        reason = gate_verdict(run, jobs_of)
+    except urllib.error.HTTPError as error:
+        # Reading runs and jobs needs actions: read on the app token.
+        # Without it GitHub answers 403; name the permission (#280).
+        if error.code != 403:
+            raise
+        print(
+            "::error::Reading the gate run was refused — a missing "
+            "permission: the release bot needs actions: read on this "
+            f"repository (HTTP {error.code})."
+        )
+        return 1
+    if reason:
+        print(f"Not merging: {reason}.")
         return 0
 
-    expected = expected_workflows(repo, sha, token)
+    head = run_head(run)
+    if head is None:
+        print(f"Not merging: gate run {run_id} names no head branch to find its PR by.")
+        return 0
+    query = urllib.parse.urlencode({"head": head, "state": "open"})
+    pr, reason = pull_request_of(paginate(f"/repos/{repo}/pulls?{query}", token), run)
+    if reason:
+        print(f"Not merging: {reason}.")
+        return 0
 
-    def jobs_of(run_id):
-        return paginate(f"/repos/{repo}/actions/runs/{run_id}/jobs", token, "jobs")
-
-    while True:
-        # List every run at this head, whatever event produced it. The
-        # push's run keeps `merge approval` red for good; the approval's
-        # own pull_request_review run holds the live verdict. Per
-        # workflow, the newest run wins.
-        try:
-            listed = paginate(
-                f"/repos/{repo}/actions/runs?head_sha={sha}", token, "workflow_runs"
-            )
-            runs = {}
-            for run in sorted(listed, key=lambda r: r["id"]):
-                runs[run["path"]] = run
-            pending, failures = aggregate_verdict(expected, runs, jobs_of)
-        except urllib.error.HTTPError as error:
-            # Reading runs and jobs needs actions: read on the app token.
-            # Without it GitHub answers 403; name the permission (#280).
-            if error.code != 403:
-                raise
-            print(
-                "::error::Listing the runs at this head was refused — a missing "
-                "permission: the release bot needs actions: read on this "
-                f"repository (HTTP {error.code})."
-            )
-            return 1
-        if failures:
-            for failure in failures:
-                print(f"Not merging: {failure}")
-            return 0
-        if not pending:
-            break
-        if time.monotonic() > deadline:
-            print("::warning::PR workflows still pending at the bot-merge timeout.")
-            return 0
-        print("waiting:", "; ".join(pending))
-        time.sleep(15)
-
-    outcome = 0
-    for pr in candidates:
-        number = pr["number"]
-        try:
-            status = put_json(
-                f"/repos/{repo}/pulls/{number}/merge",
-                {"merge_method": "merge", "sha": sha},
-                token,
-            )
-        except urllib.error.HTTPError as error:
-            # A refused merge is the bot's own failure, not the gate's
-            # verdict: the token lacks a permission, or the PR changed
-            # under us. The message names the permission first (#260).
-            print(
-                f"::error::Merge of #{number} refused — a missing permission: the "
-                f"release bot needs {PERMISSIONS} on this repository "
-                f"(HTTP {error.code})."
-            )
-            return 1
-        print(f"Merged #{number} at {sha[:7]} (HTTP {status}).")
-        if close_tickets(repo, number, token, config):
-            outcome = 1
-    return outcome
+    number = pr["number"]
+    sha = run["head_sha"]
+    try:
+        # The sha makes GitHub refuse the merge if the head moved on
+        # after the bot read it.
+        status = put_json(
+            f"/repos/{repo}/pulls/{number}/merge",
+            {"merge_method": "merge", "sha": sha},
+            token,
+        )
+    except urllib.error.HTTPError as error:
+        # A refused merge is the bot's own failure, not the gate's
+        # verdict: the token lacks a permission, or the PR changed
+        # under us. The message names the permission first (#260).
+        print(
+            f"::error::Merge of #{number} refused — a missing permission: the "
+            f"release bot needs {PERMISSIONS} on this repository "
+            f"(HTTP {error.code})."
+        )
+        return 1
+    print(f"Merged #{number} at {sha[:7]} (HTTP {status}).")
+    return close_tickets(repo, number, token, config)

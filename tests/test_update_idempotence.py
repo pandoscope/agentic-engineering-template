@@ -2,11 +2,11 @@
 
 The CI job "Conflict detection (copier update)" stamps a fixture and then
 updates it against the same ref; any path the update leaves dirty fails it.
-The skills lock pins a content hash per skill and no ref, so the copy's
-`npx skills … --no-frozen-lockfile` task installs each source's default
-branch and records that content's hash. When the template's lock carries a
-stale hash, the copy records the new one and the update renders the old one:
-measured on #421, where pandoscope/skills#408 had rewritten `grilling`.
+The skills lock pins each skill to a commit and the hash that commit gives,
+and the copy's install task restores it frozen (#439), so the copy keeps the
+lock the update renders. A lock entry without a commit installs its source's
+default branch of the hour, and the update then leaves the lock dirty
+whenever upstream has moved: measured on #421 and on #436.
 
 This test runs that path in the suite, tasks included. Needs the network.
 """

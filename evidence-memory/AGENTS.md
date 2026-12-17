@@ -81,7 +81,10 @@ The writer mints the ID, orders the fields, validates against this
 store's own vendored validator, and refuses to overwrite. Hand-written
 records are allowed; they get no help and face the same guard.
 
-Evidence PRs auto-merge on green, so the guard is the review. That is
+A PR that only adds tier-1 records takes the record lane
+and merges on green without a human, so for it the guard is the review;
+every other PR takes the human lane and waits for an allowlisted human
+([docs/conventions.md § Merge lanes](docs/conventions.md#merge-lanes)). That is
 the reason the guard checks what a machine can check and claims nothing
 more — it never asserts that a record is *useful*, only that it is
 well-formed.

@@ -18,6 +18,7 @@ from pathlib import Path
 
 import copier
 import pytest
+import yaml
 
 from tests.conftest import load_module
 
@@ -412,3 +413,49 @@ def test_store_ci_ok_requires_a_current_human_approval(tmp_path: Path) -> None:
     assert '"actions-user"' in approvers
     answers = (dst_path / ".copier-answers.agentic.yml").read_text()
     assert "agentic_merge_approvers: actions-user" in answers
+
+
+def test_store_approval_step_opens_the_record_lane(tmp_path: Path) -> None:
+    """#410: the evidence store's `merge approval` step names the
+    records directory and the jobs the record lane requires green, and
+    every named job exists in the store's PR workflows."""
+    dst_path = _render_store(tmp_path)
+    workflows = dst_path / ".github" / "workflows"
+    ci_ok = yaml.safe_load((workflows / "ci-ok.yml").read_text())
+    step = ci_ok["jobs"]["approval"]["steps"][-1]
+    assert step["run"] == "python3 scripts/ci/check_gate.py approval"
+    assert step["env"]["RECORD_LANE"] == "records/"
+    required = step["env"]["RECORD_LANE_JOBS"].split()
+    assert required == ["guards", "leaks"]
+    names = set()
+    for path in workflows.glob("*.yml"):
+        for job_id, spec in (yaml.safe_load(path.read_text())["jobs"]).items():
+            names.add(spec.get("name", job_id))
+    assert set(required) <= names
+
+
+def _flat(text: str) -> str:
+    return " ".join(text.split())
+
+
+@pytest.mark.parametrize("doc", ["README.md", "docs/conventions.md", "AGENTS.md"])
+def test_store_docs_describe_both_merge_lanes(doc: str) -> None:
+    """#410: the vendored docs once promised that every evidence PR
+    auto-merges on green, while the approval gate held every one. They
+    now name both lanes: tier-1 records merge on green, everything
+    else waits for an allowlisted human."""
+    text = _flat((SUBTEMPLATE / doc).read_text())
+    assert "evidence PRs auto-merge on green" not in text
+    assert "Evidence PRs auto-merge on green" not in text
+    assert "record lane" in text
+    assert "human lane" in text
+    assert "allowlisted human" in text
+
+
+def test_default_render_has_no_record_lane(render_project) -> None:
+    """#410: a project's pull requests all wait for a human; only the
+    evidence store opens the record lane."""
+    dst_path = render_project()
+    workflow = (dst_path / ".github" / "workflows" / "ci-ok.yml").read_text()
+    assert "check_gate.py approval" in workflow
+    assert "RECORD_LANE" not in workflow

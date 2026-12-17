@@ -10,8 +10,9 @@ disappears.
 
 Deliberately smaller than the decision store's guard. That one also
 polices its active preference set and per-commit edit rules, because a
-decision session is a human-reviewed batch. Evidence records
-auto-merge on green, so the guard IS the review: it checks what a
+decision session is a human-reviewed batch. Tier-1 evidence records
+merge on green without a human (agentic-engineering-template#410),
+so for them the guard IS the review: it checks what a
 machine can check and claims nothing more.
 
 Usage:

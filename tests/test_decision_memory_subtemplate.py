@@ -271,3 +271,12 @@ def test_store_ci_ok_requires_a_current_human_approval(tmp_path: Path) -> None:
     assert '"actions-user"' in approvers
     answers = (dst_path / ".copier-answers.agentic.yml").read_text()
     assert "agentic_merge_approvers: actions-user" in answers
+
+
+def test_store_approval_step_has_no_record_lane(tmp_path: Path) -> None:
+    """#410: the record lane is the evidence store's alone. A decision
+    session is a human-reviewed batch, so its store keeps one lane."""
+    dst_path = _render_store(tmp_path)
+    workflow = (dst_path / ".github" / "workflows" / "ci-ok.yml").read_text()
+    assert "check_gate.py approval" in workflow
+    assert "RECORD_LANE" not in workflow

@@ -51,6 +51,17 @@ def eligibility(repo_private, switch):
     return None
 
 
+def gate_verdict(run, jobs_of):
+    """Why the gate run `run` lets no pull request merge, or None."""
+    raise NotImplementedError("gate_verdict: #434")
+
+
+def pull_request_of(pulls, run):
+    """(pull request, None) for the one pull request that `run` judged,
+    or (None, why not)."""
+    raise NotImplementedError("pull_request_of: #434")
+
+
 def merge_candidates(pulls, head_sha):
     """The open, non-draft PRs whose head is `head_sha`, oldest first.
 

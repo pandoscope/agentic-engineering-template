@@ -17,6 +17,25 @@ from gate_api import paginate, post
 # connection; ValueError holds a JSONDecodeError; HTTPException holds a
 # body cut short. A defect in this file still ends the job loudly.
 LOOKUP_FAILURES = (OSError, ValueError, http.client.HTTPException)
+# The conclusion of a run that GitHub holds until a maintainer approves
+# it, as it does a first-time contributor's fork: the run has no jobs.
+HELD = "action_required"
+# The events whose runs count at a pull request's head (#434). Mirrored
+# pair, this list the authoritative side: the job `if:` of
+# bot-merge.yml and gate-rerun.yml names the same events, and
+# test_generate_workflows.py pins the two equal.
+PR_EVENTS = ("pull_request", "pull_request_review", "pull_request_review_comment")
+
+
+def pr_runs(listed):
+    """The runs among `listed` that a pull request event started, in
+    the order of `listed`."""
+    raise NotImplementedError("pr_runs: #434")
+
+
+def rerun_candidates(runs, gate_path):
+    """The stale gate runs that a completion may re-run, oldest first."""
+    raise NotImplementedError("rerun_candidates: #434")
 
 
 def stale_gate_runs(runs, gate_path):

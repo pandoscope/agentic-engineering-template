@@ -13,6 +13,7 @@ import http.client
 import urllib.error
 import urllib.parse
 
+from gate_aggregate import HELD
 from gate_api import paginate, post
 
 # DECISION: the lookup's failures by class, not a bare `Exception`. The
@@ -31,14 +32,17 @@ def stale_gate_runs(runs, gate_path):
     evaluation counts that stale red over the newer green (#190 —
     observed blocking #188's merge). Only re-running the old run in
     place supersedes its verdict. `skipped` already passes evaluation,
-    so it is not stale; anything else non-success is.
+    so it is not stale. A run held for approval has not run, and a
+    re-run would run a first-time contributor's code without the
+    approval it waits for, so it is not stale either. Anything else
+    non-success is.
     """
     return [
         run
         for run in sorted(runs, key=lambda run: run["id"])
         if run["path"] == gate_path
         and run["status"] == "completed"
-        and run["conclusion"] not in ("success", "skipped")
+        and run["conclusion"] not in ("success", "skipped", HELD)
     ]
 
 

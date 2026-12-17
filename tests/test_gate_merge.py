@@ -588,7 +588,7 @@ def test_a_pending_head_is_left_to_the_next_completion_without_a_wait(
     """#406: the bot judges once. A run still in flight holds the merge,
     and the job ends at once: the completion of the last run at the head
     starts the bot again, so no runner waits for it."""
-    runs = [{"id": 1, "path": ".github/workflows/ci.yml", "status": "in_progress"}]
+    runs = [green_run(status="in_progress", conclusion=None)]
     merged = []
     wire(monkeypatch, tmp_path, runs, [], merged)
 

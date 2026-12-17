@@ -13,7 +13,7 @@ import http.client
 import urllib.error
 import urllib.parse
 
-from gate_aggregate import HELD
+from gate_aggregate import HELD, pr_runs
 from gate_api import paginate, post
 
 # DECISION: the lookup's failures by class, not a bare `Exception`. The
@@ -165,8 +165,10 @@ def run_rerun():
     sha = os.environ["HEAD_SHA"]
     gate_path = os.environ["GATE_WORKFLOW"]
 
-    runs = paginate(
-        f"/repos/{repo}/actions/runs?head_sha={sha}", token, "workflow_runs"
+    # The runs that the verdict judges: a run of another event starts no
+    # verdict, so it is neither a run to wait for nor one to re-run.
+    runs = pr_runs(
+        paginate(f"/repos/{repo}/actions/runs?head_sha={sha}", token, "workflow_runs")
     )
     if gate_busy(runs, gate_path):
         print(

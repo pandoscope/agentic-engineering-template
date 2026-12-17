@@ -10,6 +10,7 @@ from pathlib import Path
 import yaml
 
 from tests.conftest import PROJECT_ROOT as ROOT
+from tests.gate_support import gate_aggregate
 from tests.render_support import check_file_contents, render_answers
 
 
@@ -533,8 +534,6 @@ def test_the_gate_rerun_may_read_pull_requests(
 # the completion of a workflow run at a PR head, which GitHub announces
 # as a `workflow_run` event, and judges once.
 
-PR_EVENTS = ("pull_request", "pull_request_review", "pull_request_review_comment")
-
 
 def _triggers(workflow: dict) -> dict:
     """The `on:` mapping; YAML 1.1 reads a bare `on` key as True."""
@@ -552,9 +551,10 @@ def assert_reacts_to_pr_runs(workflow: dict, workflows: list[str], types: list[s
     assert "github.event.workflow_run.head_sha" in workflow["concurrency"]["group"]
     assert workflow["concurrency"]["cancel-in-progress"] is False
     [job] = workflow["jobs"].values()
-    for event in PR_EVENTS:
-        assert event in job["if"]
-    assert "github.event.workflow_run.event" in job["if"]
+    events = json.dumps(list(gate_aggregate.PR_EVENTS), separators=(", ", ": "))
+    assert job["if"] == (
+        f"contains(fromJSON('{events}'), github.event.workflow_run.event)"
+    ), "the job runs for the events whose runs the aggregate judges, no other"
     env = next(step["env"] for step in job["steps"] if "run" in step)
     assert env["HEAD_SHA"] == "${{ github.event.workflow_run.head_sha }}"
 

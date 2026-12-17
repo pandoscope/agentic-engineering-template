@@ -57,3 +57,17 @@ def test_a_run_that_did_not_succeed_holds_the_merge_whatever_its_jobs(
     assert merge.run_merge() == 0
     assert merged == []
     assert f"concluded {conclusion}" in capsys.readouterr().out
+
+
+def test_a_push_run_in_flight_does_not_hold_a_green_pr_head(
+    monkeypatch, tmp_path, copy
+):
+    """A workflow on `[push, pull_request]` at a same-repository head:
+    the bot judges the pull_request run, as the verdict does."""
+    green = {**HELD, "conclusion": "success"}
+    push = {**green, "id": 2, "event": "push", "status": "in_progress"}
+    merged = []
+    jobs = [{"name": "test", "conclusion": "success"}]
+    merge = wire(monkeypatch, tmp_path, [green, push], jobs, merged, copy=copy)
+    assert merge.run_merge() == 0
+    assert [path for path, _ in merged] == ["/repos/o/r/pulls/3/merge"]

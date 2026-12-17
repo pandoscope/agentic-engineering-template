@@ -22,6 +22,7 @@ def gate_run(run_id, path=".github/workflows/ci-ok.yml", **overrides):
         "path": path,
         "status": "completed",
         "conclusion": "failure",
+        "event": "pull_request",
         "run_started_at": f"2026-01-01T00:{run_id:02d}:00Z",
         "updated_at": f"2026-01-01T00:{run_id:02d}:30Z",
     }
@@ -377,3 +378,21 @@ def test_a_held_gate_run_is_never_re_run(monkeypatch, copy):
         pulls_by_head={},
     )
     assert run_job(monkeypatch, forge, sleep=no_wait, module=copy) == []
+
+
+def test_a_gate_run_of_another_event_neither_busies_nor_holds_the_job(
+    monkeypatch, copy
+):
+    """The verdict judges the runs that a pull request event started, and
+    so does the re-run: a push's run of the gate in flight, or red, is
+    neither a run to wait for nor one to re-run."""
+    forge = FakeForge(
+        runs=[
+            gate_run(1),
+            gate_run(2, conclusion="success"),
+            gate_run(3, event="push"),
+            gate_run(4, event="push", status="in_progress", conclusion=None),
+        ],
+        pulls_by_head={},
+    )
+    assert run_job(monkeypatch, forge, sleep=no_wait, module=copy) == ["1"]

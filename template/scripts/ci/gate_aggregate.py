@@ -21,6 +21,11 @@ DESCRIPTION_LIMIT = 140
 # The conclusion of a run that GitHub holds until a maintainer approves
 # it, as it does a first-time contributor's fork: the run has no jobs.
 HELD = "action_required"
+# The events whose runs the gate judges at a pull request's head. The
+# reacting workflows' `if:` names the same list: a run of another event,
+# such as a push to the same branch, starts no verdict, so judging it
+# would leave ci-ok pending once it finished last.
+PR_EVENTS = ("pull_request", "pull_request_review", "pull_request_review_comment")
 
 
 def triggers_of(doc):
@@ -128,16 +133,30 @@ def run_failures(path, run, conclusion, jobs):
     return []
 
 
+def pr_runs(listed):
+    """The runs among `listed` that a pull request event started.
+
+    A workflow on `[push, pull_request]` gets a push run beside its
+    pull_request run at a same-repository head. The push run's
+    completion starts no verdict, and a fork's head has no push run at
+    all, so the gate judges the pull_request run alone. Returns them in
+    the order of `listed`.
+    """
+    return [run for run in listed if run["event"] in PR_EVENTS]
+
+
 def newest_runs(listed):
-    """The newest run per workflow path among `listed`, keyed by path.
+    """The newest run per workflow path among the `pr_runs` of `listed`,
+    keyed by path.
 
     A head collects several runs of one workflow: a review re-runs the
     CI gate under pull_request_review, and a concurrency group cancels
     the run it replaces. The run with the highest id holds the live
-    verdict, whatever event produced it. Returns {} for no runs.
+    verdict, whichever pull request event produced it. Returns {} when
+    no pull request event ran at the head.
     """
     runs = {}
-    for run in sorted(listed, key=lambda r: r["id"]):
+    for run in sorted(pr_runs(listed), key=lambda r: r["id"]):
         runs[run["path"]] = run
     return runs
 
@@ -163,20 +182,25 @@ def expected_workflows(repo, sha, token):
 
 
 def head_verdict(repo, sha, expected, token):
-    """(pending, failures) over the newest runs of `expected` at `sha`.
+    """(pending, failures) over the newest runs of `expected` at `sha`,
+    or None when no pull request event ran at `sha`.
 
-    Every run at the head counts, whatever event produced it: the
-    review's own run of the CI gate holds the live verdict once a review
-    lands. See `aggregate_verdict` for what each list holds.
+    Every run of a pull request event counts: the review's own run of
+    the CI gate holds the live verdict once a review lands. A head
+    without such a run is no pull request's head, such as a branch that
+    was only pushed. See `aggregate_verdict` for what each list holds.
     """
     listed = paginate(
         f"/repos/{repo}/actions/runs?head_sha={sha}", token, "workflow_runs"
     )
+    runs = newest_runs(listed)
+    if not runs:
+        return None
 
     def jobs_of(run_id):
         return paginate(f"/repos/{repo}/actions/runs/{run_id}/jobs", token, "jobs")
 
-    return aggregate_verdict(expected, newest_runs(listed), jobs_of)
+    return aggregate_verdict(expected, runs, jobs_of)
 
 
 def shorten(text):
@@ -215,7 +239,8 @@ def run_aggregate():
 
     Returns 0 on every verdict: the status carries it, and this run
     sits on the default branch's commit, where a red job would mark
-    that commit instead of the head. An API refusal propagates as
+    that commit instead of the head. A head where no pull request event
+    ran gets no status, and the log says so. An API refusal propagates as
     `urllib.error.HTTPError` and fails the job, since no verdict was
     written then.
     """
@@ -226,7 +251,14 @@ def run_aggregate():
 
     expected = expected_workflows(repo, sha, token)
     print("Aggregating:", ", ".join(expected))
-    pending, failures = head_verdict(repo, sha, expected, token)
+    verdict = head_verdict(repo, sha, expected, token)
+    if verdict is None:
+        print(
+            f"Not judged: no run of a pull request event at {sha[:7]}, so it is "
+            f"no pull request's head and {CONTEXT} is not written."
+        )
+        return 0
+    pending, failures = verdict
     for failure in failures:
         print(f"::error::{failure}")
     for item in pending:

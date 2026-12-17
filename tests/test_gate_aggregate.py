@@ -169,6 +169,16 @@ def test_a_long_description_is_cut_to_what_github_accepts():
 
 WORKFLOW = "on:\n  pull_request:\njobs: {}\n"
 
+# A completed, green run of the head's one PR workflow, which a
+# pull_request event started.
+PR_RUN = {
+    "id": 1,
+    "path": ".github/workflows/ci.yml",
+    "status": "completed",
+    "conclusion": "success",
+    "event": "pull_request",
+}
+
 
 class FakeForge:
     """The API doors the verdict uses, over one head `abc` of repo o/r."""
@@ -224,7 +234,7 @@ def test_a_run_in_flight_writes_pending_and_the_verdict_returns_at_once(
     monkeypatch,
 ):
     forge = FakeForge(
-        runs=[{"id": 1, "path": ".github/workflows/ci.yml", "status": "in_progress"}],
+        runs=[{**PR_RUN, "status": "in_progress", "conclusion": None}],
         jobs={},
     )
     assert run_verdict(monkeypatch, forge) == 0
@@ -241,6 +251,7 @@ def test_the_last_run_to_finish_green_writes_success(monkeypatch):
             {
                 "id": 1,
                 "path": ".github/workflows/ci.yml",
+                "event": "pull_request",
                 "status": "completed",
                 "conclusion": "success",
             }
@@ -257,6 +268,7 @@ def test_a_red_job_writes_failure_and_names_it_in_the_log(monkeypatch, capsys):
             {
                 "id": 1,
                 "path": ".github/workflows/ci.yml",
+                "event": "pull_request",
                 "status": "completed",
                 "conclusion": "failure",
             }
@@ -281,6 +293,7 @@ def test_the_awaited_workflows_are_the_heads_not_the_checkouts(monkeypatch, tmp_
             {
                 "id": 1,
                 "path": ".github/workflows/ci.yml",
+                "event": "pull_request",
                 "status": "completed",
                 "conclusion": "success",
             }
@@ -313,6 +326,7 @@ def test_a_filtered_workflow_without_a_run_writes_failure_at_once(
             {
                 "id": 1,
                 "path": ".github/workflows/ci.yml",
+                "event": "pull_request",
                 "status": "completed",
                 "conclusion": "success",
             }
@@ -332,7 +346,7 @@ def test_a_filtered_workflow_without_a_run_writes_failure_at_once(
 
 def test_a_filtered_workflow_stays_pending_while_a_run_is_in_flight(monkeypatch, copy):
     forge = FakeForge(
-        runs=[{"id": 1, "path": ".github/workflows/ci.yml", "status": "queued"}],
+        runs=[{**PR_RUN, "status": "queued", "conclusion": None}],
         jobs={},
         files={
             ".github/workflows/ci.yml": WORKFLOW,
@@ -373,13 +387,7 @@ def test_the_verdict_header_says_when_a_workflow_without_a_run_turns_red(path):
 # `action_required` and no jobs. Only a run's own conclusion of success
 # makes it green, never the absence of a failed job.
 
-HELD = {
-    "id": 1,
-    "path": ".github/workflows/ci.yml",
-    "status": "completed",
-    "conclusion": "action_required",
-    "event": "pull_request",
-}
+HELD = {**PR_RUN, "conclusion": "action_required"}
 
 
 def test_a_fork_head_held_for_approval_writes_pending_not_success(
@@ -465,3 +473,55 @@ def test_a_completed_run_without_jobs_is_never_green(monkeypatch, copy):
     [(_, body)] = forge.statuses
     assert body["state"] == "failure"
     assert "no jobs" in body["description"]
+
+
+# A workflow on `[push, pull_request]` gets two runs at a same-repository
+# pull request's head. Only runs that a pull request event started are
+# judged: the verdict wakes on those alone, and the push run's
+# completion starts none, so judging it would leave ci-ok pending.
+
+PUSH_RUN = {**PR_RUN, "id": 2, "event": "push"}
+
+
+def test_runs_of_other_events_hold_no_verdict():
+    listed = [PR_RUN, {**PUSH_RUN, "status": "in_progress"}]
+    assert gate_aggregate.newest_runs(listed) == {PR_RUN["path"]: PR_RUN}
+
+
+def test_a_push_run_that_finishes_last_leaves_the_verdict_to_the_pr_run(
+    monkeypatch, copy
+):
+    """The pull_request run completed green; the push run of the same
+    workflow, newer, is still in flight and its completion will start no
+    verdict. ci-ok turns green now."""
+    forge = FakeForge(
+        runs=[PR_RUN, {**PUSH_RUN, "status": "in_progress", "conclusion": None}],
+        jobs={1: [{"name": "test", "conclusion": "success"}]},
+    )
+    assert run_verdict(monkeypatch, forge, copy) == 0
+    assert [body["state"] for _, body in forge.statuses] == ["success"]
+
+
+def test_a_red_push_run_does_not_turn_a_green_pr_head_red(monkeypatch, copy):
+    forge = FakeForge(
+        runs=[PR_RUN, {**PUSH_RUN, "conclusion": "failure"}],
+        jobs={
+            1: [{"name": "test", "conclusion": "success"}],
+            2: [{"name": "test", "conclusion": "failure"}],
+        },
+    )
+    assert run_verdict(monkeypatch, forge, copy) == 0
+    assert [body["state"] for _, body in forge.statuses] == ["success"]
+
+
+def test_a_push_to_a_branch_without_a_pull_request_writes_no_ci_ok(
+    monkeypatch, capsys, copy
+):
+    """No pull request event ran at the head, so it is no pull request's
+    head: the verdict writes nothing and says so."""
+    forge = FakeForge(
+        runs=[{**PUSH_RUN, "status": "in_progress", "conclusion": None}], jobs={}
+    )
+    assert run_verdict(monkeypatch, forge, copy) == 0
+    assert forge.statuses == []
+    assert "no run of a pull request event" in capsys.readouterr().out

@@ -78,6 +78,40 @@ def approval_violations(reviews, approvers, author, labels, head_sha):
     return problems, False
 
 
+def record_lane_refusals(files, tiers, lane_dir):
+    """Why this PR is not one for the record lane (#410).
+
+    Params:
+    - files: the PR's changed files as the API lists them, each a
+      dict with `filename` and `status` (`added`, `modified`,
+      `removed`, `renamed`, ...).
+    - tiers: the `tier` of each added file under `lane_dir` at the
+      head, by filename; None when the file could not be read as a
+      record.
+    - lane_dir: the records directory, with its trailing slash.
+
+    Returns [] when every changed path is an added file under
+    `lane_dir` and every one of them is a tier-1 record; otherwise one
+    line per reason the PR waits for a human.
+    """
+    raise NotImplementedError
+
+
+def lane_job_verdict(required, jobs):
+    """(pending, failures) of the jobs the record lane requires green.
+
+    Params:
+    - required: the job names that must have succeeded on the head.
+    - jobs: every job of the newest run of each PR workflow on the
+      head, the gate's own run included.
+
+    Returns two lists of lines: the required jobs not yet concluded or
+    not yet started, and the required jobs that concluded with
+    anything but success.
+    """
+    raise NotImplementedError
+
+
 def approvers_config():
     """The central approvers file — required, never defaulted (#144).
 

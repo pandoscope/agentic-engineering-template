@@ -129,6 +129,29 @@ agentic_actions_runner:
     without that runner provider's app installed.
   default: "ubuntu-latest"
 
+# The org's grant to its release bot (pandoscope/pandoscope#181): the
+# permissions the GitHub App holds, keyed as org.yml spells them under
+# org_settings.release_bot.permissions. pandoscope fills it from org.yml
+# when it stamps or updates a repository. The default mirrors
+# DEFAULT_PERMISSIONS in pandoscope's src/pandoscope/org/orgsection.py,
+# the list a new org.yml starts with; that list is the authoritative
+# side. tests/test_release_bot_permissions.py fails when a workflow that
+# mints the bot's token asks beyond the answer.
+agentic_release_bot_permissions:
+  type: yaml
+  help: >-
+    The release bot's GitHub App permissions, as a map from permission
+    name (org.yml's spelling, e.g. pull_requests) to `read` or `write`.
+    Every workflow that mints the bot's token asks within it.
+  default:
+    actions: read
+    contents: write
+    issues: write
+    metadata: read
+    organization_projects: write
+    pull_requests: write
+    workflows: write
+
 agentic_merge_approval_gate:
   type: bool
   help: >-

@@ -72,6 +72,59 @@ def test_merge_approvers_template_is_pinned_across_stores():
         assert copy.read_bytes() == source, f"{copy} drifted from the template copy"
 
 
+def test_store_merge_bots_are_byte_identical_to_the_template():
+    """#386: a fix to the merge bot reaches every store in the same PR.
+    Each store copy matches the template source byte for byte."""
+    github = "{% if agentic_forge == 'github' %}.github{% endif %}"
+    source = (
+        ROOT / "template" / github / "workflows" / "bot-merge.yml.jinja"
+    ).read_bytes()
+    for store in ("decision-memory", "evidence-memory"):
+        copy = ROOT / store / ".github" / "workflows" / "bot-merge.yml.jinja"
+        assert copy.exists(), f"{copy} is missing"
+        assert copy.read_bytes() == source, f"{copy} drifted from the template copy"
+
+
+MERGE_BOT_PERMISSIONS = [
+    "permission-actions: read",
+    "permission-contents: write",
+    "permission-issues: write",
+    "permission-pull-requests: write",
+]
+
+
+def mint_step(text):
+    """The lines of the step that mints the release-bot token in `text`,
+    from its `- name:` up to the next step."""
+    lines = text.splitlines()
+    start = lines.index("      - name: Mint release-bot installation token")
+    end = start + 1
+    while end < len(lines) and not lines[end].startswith("      - "):
+        end += 1
+    return [line.strip() for line in lines[start:end]]
+
+
+def test_every_merge_bot_mints_its_token_with_exactly_its_permissions():
+    """Points 6 and 7 of #386: the release-bot token asks for exactly
+    the permissions the merge job needs, so a missing one fails the
+    minting and GitHub names it. It is minted for the current repository
+    only: no `owner` and no `repositories` input widens it."""
+    github = "{% if agentic_forge == 'github' %}.github{% endif %}"
+    files = [
+        ROOT / ".github" / "workflows" / "bot-merge.yml",
+        ROOT / "template" / github / "workflows" / "bot-merge.yml.jinja",
+        ROOT / "decision-memory" / ".github" / "workflows" / "bot-merge.yml.jinja",
+        ROOT / "evidence-memory" / ".github" / "workflows" / "bot-merge.yml.jinja",
+    ]
+    for path in files:
+        step = mint_step(path.read_text())
+        permissions = sorted(line for line in step if line.startswith("permission-"))
+        assert permissions == MERGE_BOT_PERMISSIONS, path
+        inputs = [line.split(":")[0] for line in step]
+        assert "owner" not in inputs, path
+        assert "repositories" not in inputs, path
+
+
 def test_store_gate_workflows_carry_the_approval_job():
     """#252: a store's ci-ok once went green with no approval job under
     any condition, so its green meant less than a template repo's. Each

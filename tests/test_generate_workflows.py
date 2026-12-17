@@ -495,6 +495,24 @@ def test_github_forge_ships_the_merge_bot(
     )
 
 
+def test_the_merge_bot_reads_the_central_keywords_to_close_tickets(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    """#386: GitHub left open the tickets of a PR that the bot merged.
+    The job closes them itself, from the CLOSES and FIXES lines that the
+    central keyword file defines, and its comment says why."""
+    dst_path = render_answers(tmp_path, base_answers, "merge-bot-tickets")
+    check_file_contents(
+        dst_path / ".github" / "workflows" / "bot-merge.yml",
+        [
+            "REFERENCE_KEYWORDS: .github/reference-keywords.json",
+            "agentic-engineering-template#386",
+        ],
+        unexpect_strs=["{%", "{{ agentic"],
+    )
+
+
 def test_the_gate_rerun_may_read_pull_requests(
     tmp_path: Path,
     base_answers: dict[str, str],

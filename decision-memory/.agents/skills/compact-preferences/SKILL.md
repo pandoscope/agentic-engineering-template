@@ -217,8 +217,8 @@ pref-compact: compact active set — 7 rules -> 4 (~1.8k -> ~1.1k tokens)
 ```
 
 `pref-compact` exists so the log can tell compaction from promotion —
-both rewrite the active set, but promotion adopts a rule a human
-decided on.
+both rewrite the active set, but promotion adds a rule
+the principal ruled on, and compaction adds none.
 
 ### 8. Open the PR
 

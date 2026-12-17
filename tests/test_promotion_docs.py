@@ -27,7 +27,9 @@ PROMOTION_SURFACES = [
     PROJECT_ROOT / "template" / "docs" / "glossary" / "preference-set.md",
 ]
 HUMAN_ONLY = re.compile(
-    r"human[- ]only|human `?pref-promote|promoting human|human promotion", re.I
+    r"human[- ]only|human `?pref-promote|promoting human|human promotion"
+    r"|a human decided",
+    re.I,
 )
 
 

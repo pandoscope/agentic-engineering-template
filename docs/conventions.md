@@ -58,3 +58,38 @@ Step 3 is not optional. The shared glossary terms live under
 `template/docs/glossary/`, which is never a glossary root, so they become real
 terms only once stamped into this repo's own `docs/glossary/`. A stale stamp
 means the glossary being linted is not the glossary being shipped.
+
+## Skills Lock Pins
+
+The skills lock pins:
+every entry of `template/skills-lock.json.jinja`,
+and of the root `skills-lock.json` it stamps,
+names a full commit SHA of its source as its `ref`
+and the `computedHash` the installer computes at that commit.
+The install task in `copier.yml` restores the lock with `--frozen-lockfile`,
+so a render installs exactly the pinned commits,
+and a hash that does not match its commit fails the render
+with the installer's message
+("… has changed since skills-lock.json was written").
+An upstream commit to a locked skill reaches no render until the pins move.
+
+A red frozen install means: refresh the pins deliberately.
+It never means: pass `--no-frozen-lockfile`,
+which would rewrite the lock from whatever the source serves that hour.
+
+To move the pins, run from the repository root:
+
+```bash
+uv run scripts/dev/refresh_skill_pins.py                       # every source, to its default-branch head
+uv run scripts/dev/refresh_skill_pins.py --source pandoscope/skills
+uv run scripts/dev/refresh_skill_pins.py --source pandoscope/skills --ref <full-sha>
+```
+
+The script installs each skill of the chosen sources at the commit
+into a scratch directory, with the installer version `copier.yml` pins,
+and writes `ref` and `computedHash` together into both locks;
+it refuses a ref that is not a full commit SHA and writes nothing when an install fails.
+Commit the template's lock first and the root's lock as `chore: reapply template to self`,
+per [Template-First Changes](#template-first-changes-self-application).
+Read the upstream diff between the old and the new commit before the pull request:
+the pin is the point where a skill's content enters this template.

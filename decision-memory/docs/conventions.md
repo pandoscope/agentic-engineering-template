@@ -351,15 +351,21 @@ and a retired entry that is dropped or changed.
   correcting a count, backfilling a field — rewrites an existing rule,
   so it needs the carve-out label and a replay report like any other
   edit to the active set.
-- Promotion is separate from counter updates.
-  Agents write candidate rules to `proposals/<YYYY-MM-DD>-<slug>.md`, one rule per file.
+- Promotion is separate from counter updates: § Promotion below.
+
+### Promotion
+
+This section is the one place that says who promotes a rule.
+Every other file of the store links here and says nothing more about it.
+
+- Agents write candidate rules to `proposals/<YYYY-MM-DD>-<slug>.md`, one rule per file.
   Merging a proposal file is NOT promotion.
-  An agent writes the `pref-promote` commit with `python tools/record.py promote`,
+- An agent writes the `pref-promote` commit with `python tools/record.py promote`,
   and the principal's approving review on its pull request is the promotion.
-  The verb refuses a rule that would push the rendered set over the store's token budget,
+- The verb refuses a rule that would push the rendered set over the store's token budget,
   and then writes, commits and pushes nothing.
-  The `merge approval` check verifies that review.
-  The commit lands on the session's pull request, beside the records the verdict came from.
+- The `merge approval` check verifies that review.
+- The commit lands on the session's pull request, beside the records the verdict came from.
 
 ## Ingestion gate
 

@@ -18,6 +18,21 @@ STORE = PROJECT_ROOT / "decision-memory"
 CONVENTIONS = STORE / "docs" / "conventions.md"
 EXTRACTION_SKILL = STORE / ".agents" / "skills" / "extract-preferences" / "SKILL.md"
 GUARDS = STORE / ".github" / "guards" / "guards.py"
+GLOSSARY_SOURCE = PROJECT_ROOT / "template" / "docs" / "glossary" / "preference-set.md"
+
+# The one place that says who promotes a rule, as a repository that has
+# no store of its own reaches it.
+ONE_PLACE_URL = (
+    "https://github.com/pandoscope/agentic-engineering-template/blob/main/"
+    "decision-memory/docs/conventions.md#promotion"
+)
+
+# A sentence that speaks of promotion and names who does it.
+PROMOTION = re.compile(r"promot", re.I)
+ACTOR = re.compile(
+    r"principal|human|by hand|decider|approv|\bagents? writes?\b|written by an agent",
+    re.I,
+)
 
 
 # Every surface that states who promotes a rule.
@@ -52,6 +67,12 @@ BOTH_HALVES_SURFACES = [
 def _says_both_halves(text: str) -> None:
     assert AGENT_WRITES.search(text), "names no agent writing the commit"
     assert REVIEW_PROMOTES.search(text), "names no approving review promoting"
+
+
+def _who_promotes(text: str) -> list[str]:
+    """The sentences of `text` that say who promotes a rule."""
+    sentences = re.split(r"(?:(?<=[.!?;:])|(?<=[.!?;:]\*\*))\s+", text)
+    return [s for s in sentences if PROMOTION.search(s) and ACTOR.search(s)]
 
 
 def _flat(path: Path) -> str:
@@ -149,3 +170,12 @@ def test_a_proposal_says_an_agent_writes_and_the_review_promotes(
     assert recorder.main(["propose", "--rule", "Prefers small diffs."]) == 0
     (proposal,) = (store / "proposals").glob("*.md")
     _says_both_halves(" ".join(proposal.read_text(encoding="utf-8").split()))
+
+
+def test_the_glossary_entry_links_the_one_place_for_who_promotes() -> None:
+    """Review review_spec-fidelity_sonnet_aet388_3, finding 0: the entry
+    says promotion in one line that links to the store's conventions,
+    and says nothing more about who promotes."""
+    text = _flat(GLOSSARY_SOURCE)
+    assert f"]({ONE_PLACE_URL})" in text
+    assert _who_promotes(text) == []

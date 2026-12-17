@@ -10,4 +10,4 @@ The active preference rules of the decision store: `preferences.json` is the
 machine-owned source of truth, `preferences.txt` its render and the only file
 injected into [LLM agent](llm-agent.md) sessions, kept under a hard token budget. Confirmation
 counters are the one sanctioned edit;
-a new rule enters by a `pref-promote` commit that an approving review adopts.
+a new rule enters by [promotion](https://github.com/pandoscope/agentic-engineering-template/blob/main/decision-memory/docs/conventions.md#promotion).

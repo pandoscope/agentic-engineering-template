@@ -144,8 +144,7 @@ What not to do:
 - Do not generalise two narrow rules into one vague one. A rule that
   cannot be wrong is worth less than the tokens it costs.
 - Do not invent rules. Compaction has no promotion power. New rules go
-  through `proposals/` and promotion: an agent writes the `pref-promote`
-  commit, and the principal's approving review promotes it.
+  through `proposals/` and promotion (`docs/conventions.md` § Promotion).
 - Do not touch a counter except as part of a documented merge. Counter
   bumps are `pref-confirm`'s job.
 - Do not reorder surviving rules: order is priority (earlier wins),
@@ -219,7 +218,7 @@ pref-compact: compact active set — 7 rules -> 4 (~1.8k -> ~1.1k tokens)
 
 `pref-compact` exists so the log can tell compaction from promotion —
 both rewrite the active set, but promotion adds a rule
-the principal ruled on, and compaction adds none.
+(`docs/conventions.md` § Promotion), and compaction adds none.
 
 ### 8. Open the PR
 

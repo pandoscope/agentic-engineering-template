@@ -119,7 +119,7 @@ def confirmations_for(
     `rules_disconfirmed` was set aside by the decider: neither win nor
     loss. A record with `correction: true` had its reason replaced, so
     the rules it cites did not drive the ruling and none auto-bumps;
-    the decider promotes by hand if one did.
+    a rule that did drive it is credited by hand.
     """
     if record.get("outcome") == "hit":
         candidates = [(rule, False) for rule in prediction_rules(record)]

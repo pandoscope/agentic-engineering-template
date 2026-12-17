@@ -32,9 +32,8 @@ Verbs:
   propose  write a preference-rule proposal file with its commit
   promote  write one rule into the active set at a given position,
            with its id, render preferences.txt, and commit it as
-           `pref-promote:` quoting the principal's verdict and naming
-           the session link; the principal's approving review on the
-           session's PR is the promotion
+           `pref-promote:` quoting the verdict and naming the session
+           link (docs/conventions.md § Promotion)
            (refused, nothing written, when the rendered set would
            exceed the store's token budget)
 
@@ -448,10 +447,9 @@ def cmd_propose(args: argparse.Namespace) -> int:
     path.write_text(
         f"# Preference proposal: {slug}\n\n"
         f"- {rule} [confirmed: 0, last: {today}]\n\n"
-        "An agent writes the `pref-promote` commit that moves the rule "
-        "into the active set (preferences.json + its render), and the "
-        "principal's approving review promotes it; merging this file is "
-        "not promotion.\n",
+        "Promotion moves the rule into the active set "
+        "(preferences.json + its render): docs/conventions.md "
+        "§ Promotion. Merging this file is not promotion.\n",
         encoding="utf-8",
     )
     run_git(repo_dir, "add", str(path))

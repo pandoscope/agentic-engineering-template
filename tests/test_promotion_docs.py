@@ -1,11 +1,14 @@
 """The prose half of promotion from the chat (#359): an agent writes the
 `pref-promote:` commit, the principal's approving review is the promotion,
-and the extraction pass runs in a sub-agent of its own."""
+and the extraction pass runs in a sub-agent of its own.
+
+The store's conventions are the one place that says who promotes; every
+other file links there and says nothing more about it."""
 
 from __future__ import annotations
 
-import json
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -28,51 +31,62 @@ ONE_PLACE_URL = (
 )
 
 # A sentence that speaks of promotion and names who does it.
-PROMOTION = re.compile(r"promot", re.I)
+PROMOTION = re.compile(r"promot", re.IGNORECASE)
 ACTOR = re.compile(
-    r"principal|human|by hand|decider|approv|\bagents? writes?\b|written by an agent",
-    re.I,
+    r"approving review|approved by|\bapproves\b|principal'?s? review"
+    r"|\bagents? writes?\b|written by an agent|by hand"
+    r"|\b(?:principal|human|decider)s? (?:ruled|rules|decided|decides"
+    r"|adopts?|adopting|promotes?)\b",
+    re.IGNORECASE,
+)
+HUMAN_ONLY = re.compile(
+    r"human[- ]only|human `?pref-promote|promoting human|human promotion"
+    r"|a human decided|promot\w* by hand",
+    re.IGNORECASE,
 )
 
+# Every file of the store and of the template's subtemplate.
+SWEPT_FILES = [
+    PROJECT_ROOT / name
+    for name in subprocess.run(
+        ["git", "ls-files", "-z", "decision-memory", "template"],
+        cwd=PROJECT_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split("\0")
+    if name and not (PROJECT_ROOT / name).is_symlink()
+]
+assert CONVENTIONS in SWEPT_FILES, "git ls-files lists no store files"
 
-# Every surface that states who promotes a rule.
-PROMOTION_SURFACES = [
-    CONVENTIONS,
+# Each surface that speaks of promotion, and how it links the one place.
+LINK = re.compile(r"conventions\.md(?:#promotion\)|`? § Promotion)")
+LINKING_SURFACES = [
     STORE / "AGENTS.md",
     STORE / "README.md",
     STORE / "preferences.json",
     STORE / "tools" / "record.py",
+    STORE / "tools" / "record_promote.py",
     EXTRACTION_SKILL,
     STORE / ".agents" / "skills" / "compact-preferences" / "SKILL.md",
-    PROJECT_ROOT / "template" / "docs" / "glossary" / "preference-set.md",
     GUARDS,
+    GLOSSARY_SOURCE,
 ]
-HUMAN_ONLY = re.compile(
-    r"human[- ]only|human `?pref-promote|promoting human|human promotion"
-    r"|a human decided",
-    re.I,
-)
-
-
-# Both halves of a promotion, as every surface that names one says them.
-AGENT_WRITES = re.compile(r"an agent writes the `pref-promote:?` commit", re.I)
-REVIEW_PROMOTES = re.compile(r"the principal's approving review promotes it", re.I)
-BOTH_HALVES_SURFACES = [
-    STORE / "AGENTS.md",
-    EXTRACTION_SKILL,
-    STORE / ".agents" / "skills" / "compact-preferences" / "SKILL.md",
-]
-
-
-def _says_both_halves(text: str) -> None:
-    assert AGENT_WRITES.search(text), "names no agent writing the commit"
-    assert REVIEW_PROMOTES.search(text), "names no approving review promoting"
 
 
 def _who_promotes(text: str) -> list[str]:
     """The sentences of `text` that say who promotes a rule."""
     sentences = re.split(r"(?:(?<=[.!?;:])|(?<=[.!?;:]\*\*))\s+", text)
     return [s for s in sentences if PROMOTION.search(s) and ACTOR.search(s)]
+
+
+def _flat_comments(path: Path) -> str:
+    """The file's text with line breaks and comment markers folded, so
+    a phrase split across the lines of a code comment, a quote or a
+    directory tree still matches."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    text = re.sub(r"\n[ \t]*(?:│\s+)?(?:#|//|>)[ \t]?", "\n", text)
+    return " ".join(text.split())
 
 
 def _flat(path: Path) -> str:
@@ -116,10 +130,37 @@ def test_the_conventions_name_the_promote_verb() -> None:
 
 
 @pytest.mark.parametrize(
-    "path", PROMOTION_SURFACES, ids=lambda p: str(p.relative_to(PROJECT_ROOT))
+    "path", SWEPT_FILES, ids=lambda p: str(p.relative_to(PROJECT_ROOT))
 )
-def test_no_surface_calls_promotion_human_only(path: Path) -> None:
-    assert not HUMAN_ONLY.search(_flat(path)), path
+def test_no_file_calls_promotion_human(path: Path) -> None:
+    assert not HUMAN_ONLY.search(_flat_comments(path)), path
+
+
+@pytest.mark.parametrize(
+    "path",
+    [p for p in SWEPT_FILES if p != CONVENTIONS],
+    ids=lambda p: str(p.relative_to(PROJECT_ROOT)),
+)
+def test_no_file_but_the_one_place_says_who_promotes(path: Path) -> None:
+    assert _who_promotes(_flat_comments(path)) == []
+
+
+@pytest.mark.parametrize(
+    "path", LINKING_SURFACES, ids=lambda p: str(p.relative_to(PROJECT_ROOT))
+)
+def test_the_surface_links_the_one_place(path: Path) -> None:
+    assert LINK.search(_flat_comments(path)) or ONE_PLACE_URL in path.read_text(
+        encoding="utf-8"
+    )
+
+
+def test_the_glossary_copy_names_its_source() -> None:
+    """The template's own glossary entry is a declared copy: it says it
+    is vendored from the template, and holds its source's text."""
+    copy = PROJECT_ROOT / "docs" / "glossary" / "preference-set.md"
+    text = copy.read_text(encoding="utf-8")
+    assert "Copier-vendored from the agentic-engineering-template" in text
+    assert text == GLOSSARY_SOURCE.read_text(encoding="utf-8")
 
 
 def test_the_guards_do_not_call_the_merge_the_human_gate() -> None:
@@ -149,33 +190,18 @@ def test_the_extraction_pass_runs_in_a_sub_agent() -> None:
     assert "sees the records, not the conversation" in text
 
 
-@pytest.mark.parametrize(
-    "path", BOTH_HALVES_SURFACES, ids=lambda p: str(p.relative_to(PROJECT_ROOT))
-)
-def test_the_surface_says_an_agent_writes_and_the_review_promotes(
-    path: Path,
-) -> None:
-    _says_both_halves(_flat(path))
-
-
-def test_the_preferences_comment_says_an_agent_writes_and_the_review_promotes() -> None:
-    comment = json.loads((STORE / "preferences.json").read_text(encoding="utf-8"))[
-        "_comment"
-    ]
-    _says_both_halves(comment)
-
-
-def test_a_proposal_says_an_agent_writes_and_the_review_promotes(
-    tmp_path: Path,
-) -> None:
-    """The file `record.py propose` writes names both halves."""
+def test_a_proposal_links_the_one_place(tmp_path: Path) -> None:
+    """The file `record.py propose` writes says promotion by pointing at
+    the conventions, and names no one who promotes."""
     store = make_store(tmp_path, [])
     recorder = load_module(
         f"propose_recorder_{tmp_path.name}", store / "tools" / "record.py"
     )
     assert recorder.main(["propose", "--rule", "Prefers small diffs."]) == 0
     (proposal,) = (store / "proposals").glob("*.md")
-    _says_both_halves(" ".join(proposal.read_text(encoding="utf-8").split()))
+    text = " ".join(proposal.read_text(encoding="utf-8").split())
+    assert LINK.search(text)
+    assert _who_promotes(text) == []
 
 
 def test_the_glossary_entry_links_the_one_place_for_who_promotes() -> None:

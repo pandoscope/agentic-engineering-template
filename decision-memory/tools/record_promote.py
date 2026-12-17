@@ -3,9 +3,8 @@
 Copier-vendored from the agentic-engineering-template guard
 subtemplate — change it there, pull via `copier update`.
 
-An agent writes the `pref-promote:` commit on the session's PR; the
-principal's approving review on that PR is the promotion. Contract:
-the store's docs/conventions.md (§ Counter updates, § Commit types).
+Promotion: the store's docs/conventions.md § Promotion. Contract:
+the same file's § Counter updates and § Commit types.
 """
 
 from __future__ import annotations
@@ -119,7 +118,7 @@ def promote(
     )
     run_git(repo_dir, "commit", "--quiet", "-m", message)
     # DECISION: pushed as it lands, like every record: the promotion
-    # belongs on the session's PR, where the principal's review reads it.
+    # belongs on the session's PR (docs/conventions.md § Promotion).
     push_session(repo_dir)
     print(f"pref-promote: {rule_id} at position {position} of {len(rules)}")
     return new_rule

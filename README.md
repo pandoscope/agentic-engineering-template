@@ -125,7 +125,7 @@ What it does:
 
 The workflow authenticates with a GitHub App installation token (same pattern as a semantic-release bot) instead of the default `GITHUB_TOKEN` — PRs opened with `GITHUB_TOKEN` trigger no CI, which would defeat the conflict-surfacing strategy. Each consuming repo needs:
 
-1. A GitHub App (e.g. your release bot) installed on the repository with **contents: read/write** and **pull requests: read/write** permissions, plus **actions: read** where the merge bot runs (private repos with `BOT_MERGE_ENABLED`): it lists the workflow runs and jobs at a PR head.
+1. A GitHub App (e.g. your release bot) installed on the repository with **contents: read/write**, **pull requests: read/write** and **workflows: read/write** permissions (the update commit changes files under `.github/workflows`), plus **actions: read** where the merge bot runs (private repos with `BOT_MERGE_ENABLED`): it lists the workflow runs and jobs at a PR head.
 2. A repository (or org) **variable** `RELEASE_BOT_CLIENT_ID` set to the app's client ID.
 3. A repository (or org) **secret** `RELEASE_BOT_PRIVATE_KEY` containing an app private key.
 
@@ -149,6 +149,7 @@ Questions asked at generation time (all prefixed `agentic_`):
 | `agentic_forge` | `github`, `forgejo`. Auto-defaults to `github` when the git remote contains `github.com`. |
 | `agentic_forgejo_host` | Forgejo hostname; asked only when `agentic_forge` is `forgejo`. |
 | `agentic_repo_owner` | Repository owner / org. Defaults from `gh api user` or `git config github.user`; fails if neither resolves. |
+| `agentic_release_bot_permissions` | The release bot's GitHub App permissions, as a map from permission name to `read` or `write`, spelled as `org.yml` spells them. pandoscope fills it from `org.yml`; the default is the list a new `org.yml` starts with. Every workflow that mints the bot's token names its permissions, and `tests/test_release_bot_permissions.py` fails when one asks beyond this answer. |
 | `agentic_repo_host` | Derived — not asked. `github.com`, the Forgejo host, or unset. |
 
 ## Tooling

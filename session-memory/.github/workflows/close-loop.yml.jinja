@@ -70,10 +70,13 @@ jobs:
         # lands in the run summary as unchecked.
         continue-on-error: true
         uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        # The token asks for one permission (#420):
+        #   issues: read  the state of each live thread's ticket
         with:
           app-id: {% raw %}${{ vars.RELEASE_BOT_CLIENT_ID }}{% endraw %}
           private-key: {% raw %}${{ secrets.RELEASE_BOT_PRIVATE_KEY }}{% endraw %}
           owner: {% raw %}${{ github.repository_owner }}{% endraw %}
+          permission-issues: read
 
       - name: Ask each live thread's ticket whether it is closed
         env:

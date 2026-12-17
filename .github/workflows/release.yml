@@ -58,7 +58,9 @@ jobs:
       # The release above is published with GITHUB_TOKEN, and GitHub does
       # not let a GITHUB_TOKEN-created event trigger further workflows. So
       # an `on: release` workflow would never fire, and the fan-out has to
-      # happen here, with an app token.
+      # happen here, with an app token. It asks for one permission (#420):
+      #   contents: write  read each repo's answers file, and a
+      #                    repository_dispatch event on each consumer
       - name: Mint release-bot token for the fan-out
         if: steps.released.outputs.released == 'true'
         id: app-token
@@ -67,6 +69,7 @@ jobs:
           app-id: ${{ vars.RELEASE_BOT_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
+          permission-contents: write
 
       - name: Tell every stamped repo a release is out
         if: steps.released.outputs.released == 'true'

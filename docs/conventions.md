@@ -58,3 +58,41 @@ Step 3 is not optional. The shared glossary terms live under
 `template/docs/glossary/`, which is never a glossary root, so they become real
 terms only once stamped into this repo's own `docs/glossary/`. A stale stamp
 means the glossary being linted is not the glossary being shipped.
+
+## Pinned Skills
+
+`skills-lock.json` pins each skill at a commit of its source.
+Every entry carries `ref`, the full 40-character commit SHA,
+and `computedHash`, the hash of the skill's folder at that commit.
+The copy task installs with `--frozen-lockfile`:
+the CLI fetches each skill at its `ref`,
+and a hash that does not match fails the render.
+A change on a source's default branch reaches no stamped repository on its own.
+The decision and the ruling it replaces: [ADR 0003](adr/0003-the-skills-lock-pins-by-commit.md).
+
+A skill changes in a stamped repository only through a pull request
+that moves its `ref` and `computedHash` together.
+In this repository, bump a skill this way:
+
+1. Pick the new commit of the skill's source.
+2. Compute the skill's hash at that commit with the pinned CLI,
+   in a scratch directory that holds only the entry:
+
+   ```bash
+   tmp=$(mktemp -d)
+   jq --arg skill grilling --arg ref <new-sha> \
+     '.skills |= with_entries(select(.key == $skill)) | .skills[].ref = $ref' \
+     skills-lock.json > "$tmp/skills-lock.json"
+   (cd "$tmp" && npx skills@1.7.6 experimental_install --no-frozen-lockfile)
+   jq -r '.skills[].computedHash' "$tmp/skills-lock.json"
+   ```
+
+   The CLI installs the skill at `ref` and writes its hash into the scratch lock.
+   The hash is a sha256 over every file in the skill's folder,
+   sorted by relative path, each file's path followed by its content.
+3. Write the new `ref` and `computedHash` into `template/skills-lock.json.jinja`,
+   then self-apply it to the root `skills-lock.json` by the [template-first route](#template-first-changes-self-application).
+4. Run `uv run pytest tests/test_update_idempotence.py`:
+   the copy installs every skill frozen, so a wrong hash fails it.
+
+The template's release delivers the moved entry to every stamped repository.

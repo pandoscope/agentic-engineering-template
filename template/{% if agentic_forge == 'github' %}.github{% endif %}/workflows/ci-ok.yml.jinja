@@ -128,7 +128,13 @@ jobs:
         env:
           GH_TOKEN: {% raw %}${{ github.token }}{% endraw %}
           MERGE_APPROVERS: .github/merge-approvers.json
-        run: python3 scripts/ci/check_gate.py approval
+{% if agentic_subtemplate == 'evidence-memory' %}          # The record lane (agentic-engineering-template#410): a PR
+          # that only adds tier-1 records under RECORD_LANE passes
+          # without a review once the jobs RECORD_LANE_JOBS names are
+          # green on its head. Every other PR takes the human lane.
+          RECORD_LANE: records/
+          RECORD_LANE_JOBS: guards leaks
+{% endif %}        run: python3 scripts/ci/check_gate.py approval
 
 {% endif %}  ci-ok:
     name: "ci-ok"

@@ -37,8 +37,13 @@ python tools/capture.py --draft draft.json
 
 The contract every record satisfies is
 [docs/conventions.md](docs/conventions.md). The guard in
-`.github/guards/` enforces it in CI, and evidence PRs auto-merge on
-green — so the guard *is* the review.
+`.github/guards/` enforces it in CI.
+
+A pull request that only adds tier-1 records takes the record lane:
+it merges on green without a human, so for it the guard *is* the review.
+Every other pull request takes the human lane
+and waits until an allowlisted human approves it.
+[docs/conventions.md § Merge lanes](docs/conventions.md#merge-lanes) holds the rule.
 
 ## Privacy
 

@@ -561,3 +561,25 @@ def test_a_missing_keyword_file_fails_before_any_merge(monkeypatch, tmp_path):
     with pytest.raises(KeyError):
         gate_merge.run_merge()
     assert merged == []
+
+
+def test_a_pending_head_is_left_to_the_next_completion_without_a_wait(
+    monkeypatch, tmp_path, capsys
+):
+    """#406: the bot judges once. A run still in flight holds the merge,
+    and the job ends at once: the completion of the last run at the head
+    starts the bot again, so no runner waits for it."""
+    runs = [{"id": 1, "path": ".github/workflows/ci.yml", "status": "in_progress"}]
+    merged = []
+    wire(monkeypatch, tmp_path, runs, [], merged)
+    monkeypatch.delenv("BOT_MERGE_TIMEOUT")
+
+    def no_wait(seconds):
+        raise AssertionError(f"the bot waited {seconds}s")
+
+    monkeypatch.setattr(gate_merge.time, "sleep", no_wait)
+    assert gate_merge.run_merge() == 0
+    assert merged == []
+    out = capsys.readouterr().out
+    assert "run 1 is in_progress" in out
+    assert "next" in out

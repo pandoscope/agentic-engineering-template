@@ -85,6 +85,20 @@ def test_store_merge_bots_are_byte_identical_to_the_template():
         assert copy.read_bytes() == source, f"{copy} drifted from the template copy"
 
 
+def test_store_verdicts_are_byte_identical_to_the_template():
+    """#406: `ci-ok` is the verdict's status on the head, in every store
+    as in the template. Each store copy matches the template source byte
+    for byte, so one PR changes the verdict everywhere."""
+    github = "{% if agentic_forge == 'github' %}.github{% endif %}"
+    source = (
+        ROOT / "template" / github / "workflows" / "ci-verdict.yml.jinja"
+    ).read_bytes()
+    for store in ("decision-memory", "evidence-memory"):
+        copy = ROOT / store / ".github" / "workflows" / "ci-verdict.yml.jinja"
+        assert copy.exists(), f"{copy} is missing"
+        assert copy.read_bytes() == source, f"{copy} drifted from the template copy"
+
+
 MERGE_BOT_PERMISSIONS = [
     "permission-actions: read",
     "permission-contents: write",

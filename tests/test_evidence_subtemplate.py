@@ -34,6 +34,8 @@ STORE_FILES = frozenset(
         ".github/workflows/guards.yml",
         ".github/workflows/ci-ok.yml",
         ".github/workflows/bot-merge.yml",
+        # ci-ok is the verdict's status on the head (#406).
+        ".github/workflows/ci-verdict.yml",
         ".github/reference-keywords.json",
         # The approval gate reaches the stores (#252).
         ".github/merge-approvers.json",

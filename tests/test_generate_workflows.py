@@ -473,17 +473,15 @@ def test_github_forge_ships_the_merge_bot(
     tmp_path: Path,
     base_answers: dict[str, str],
 ) -> None:
-    """#260: the bot fires when the gate completes or a review lands,
-    judges with the aggregate, and merges as the release bot. The
-    repo-private and switch conditions travel as env, so a run that
-    does nothing says why."""
+    """#260: the bot judges with the aggregate and merges as the
+    release bot. The repo-private and switch conditions travel as env,
+    so a run that does nothing says why. #406: it fires on the
+    completion of a run at a PR head, which `on_pr_completion` pins."""
     dst_path = render_answers(tmp_path, base_answers, "merge-bot")
     check_file_contents(
         dst_path / ".github" / "workflows" / "bot-merge.yml",
         [
             "workflow_run",
-            'workflows: ["CI gate"]',
-            "pull_request_review",
             "actions/create-github-app-token",
             "RELEASE_BOT_CLIENT_ID",
             "RELEASE_BOT_PRIVATE_KEY",
@@ -529,3 +527,101 @@ def test_the_gate_rerun_may_read_pull_requests(
     for path in (rendered, stamped):
         workflow = yaml.safe_load(path.read_text())
         assert workflow["permissions"].get("pull-requests") == "read", path
+
+
+# #406: no gate job waits for other runs. Each reacts to the request or
+# the completion of a workflow run at a PR head, which GitHub announces
+# as a `workflow_run` event, and judges once.
+
+PR_EVENTS = ("pull_request", "pull_request_review", "pull_request_review_comment")
+
+
+def _triggers(workflow: dict) -> dict:
+    """The `on:` mapping; YAML 1.1 reads a bare `on` key as True."""
+    return workflow.get("on", workflow.get(True))
+
+
+def assert_reacts_to_pr_runs(workflow: dict, workflows: list[str], types: list[str]):
+    """The workflow fires on `workflow_run` alone, for `workflows` and
+    `types`, keys its concurrency group by the run's head and runs its
+    one job only for a run that a pull request event started."""
+    triggers = _triggers(workflow)
+    assert list(triggers) == ["workflow_run"]
+    assert triggers["workflow_run"]["workflows"] == workflows
+    assert triggers["workflow_run"]["types"] == types
+    assert "github.event.workflow_run.head_sha" in workflow["concurrency"]["group"]
+    assert workflow["concurrency"]["cancel-in-progress"] is False
+    [job] = workflow["jobs"].values()
+    for event in PR_EVENTS:
+        assert event in job["if"]
+    assert "github.event.workflow_run.event" in job["if"]
+    env = next(step["env"] for step in job["steps"] if "run" in step)
+    assert env["HEAD_SHA"] == "${{ github.event.workflow_run.head_sha }}"
+
+
+def _render_workflows(tmp_path: Path, base_answers: dict[str, str]) -> Path:
+    return render_answers(tmp_path, base_answers, "react") / ".github" / "workflows"
+
+
+def test_ci_ok_is_written_by_a_verdict_on_every_pr_run(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    """The verdict wakes on any workflow run at a PR head, requested or
+    completed, judges once with the aggregate and writes `ci-ok` on the
+    head: it needs `statuses: write`. Its own runs and the other
+    reacting workflows' runs do not wake it."""
+    workflow = yaml.safe_load(
+        (_render_workflows(tmp_path, base_answers) / "ci-verdict.yml").read_text()
+    )
+    assert workflow["name"] == "CI verdict"
+    assert_reacts_to_pr_runs(
+        workflow,
+        ["**", "!CI verdict", "!Merge bot", "!Gate rerun"],
+        ["requested", "completed"],
+    )
+    assert workflow["permissions"] == {
+        "contents": "read",
+        "actions": "read",
+        "statuses": "write",
+    }
+    [job] = workflow["jobs"].values()
+    assert job["steps"][-1]["run"] == "python3 scripts/ci/check_gate.py aggregate"
+
+
+def test_the_ci_gate_carries_no_job_that_waits(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    """`ci-ok` is a status now. A job of that name in the gate would
+    report a second `ci-ok` and wait for the other runs."""
+    workflow = yaml.safe_load(
+        (_render_workflows(tmp_path, base_answers) / "ci-ok.yml").read_text()
+    )
+    for name, job in workflow["jobs"].items():
+        assert name != "ci-ok" and job.get("name") != "ci-ok"
+        assert all("aggregate" not in str(step.get("run", "")) for step in job["steps"])
+
+
+def test_the_merge_bot_fires_on_the_completion_of_a_pr_run(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    workflow = yaml.safe_load(
+        (_render_workflows(tmp_path, base_answers) / "bot-merge.yml").read_text()
+    )
+    assert_reacts_to_pr_runs(
+        workflow,
+        ["**", "!CI verdict", "!Merge bot", "!Gate rerun"],
+        ["completed"],
+    )
+
+
+def test_the_gate_rerun_fires_on_the_completion_of_a_gate_run(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    workflow = yaml.safe_load(
+        (_render_workflows(tmp_path, base_answers) / "gate-rerun.yml").read_text()
+    )
+    assert_reacts_to_pr_runs(workflow, ["CI gate"], ["completed"])

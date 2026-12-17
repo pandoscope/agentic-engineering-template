@@ -118,6 +118,7 @@ GITHUB_ONLY_FILES = frozenset(
         # The uniform CI gate (#137): the one required context and the
         # keyword file its checks read.
         ".github/workflows/ci-ok.yml",
+        ".github/workflows/ci-verdict.yml",
         # The daily per-repo self-audit (#189, layer 3).
         ".github/workflows/trufflehog-audit.yml",
         # The daily forge-native secret-scanning check (#189, layer 4).

@@ -289,13 +289,13 @@ def test_a_refused_lookup_is_named_in_the_log_with_its_fallback(
 # stale run per completion and never holds a runner while it waits.
 
 
-def test_the_newest_gate_run_holds_the_verdict_and_is_never_a_candidate():
+def test_the_newest_gate_run_holds_the_verdict_and_is_never_a_candidate(copy):
     runs = [gate_run(1), gate_run(2, conclusion="cancelled"), gate_run(3)]
-    candidates = gate_rerun.rerun_candidates(runs, GATE)
+    candidates = copy.rerun_candidates(runs, GATE)
     assert [run["id"] for run in candidates] == [1, 2]
 
 
-def test_a_run_re_run_since_the_newest_run_finished_is_no_candidate():
+def test_a_run_re_run_since_the_newest_run_finished_is_no_candidate(copy):
     """Its re-run already judged the live data the newest run judged,
     so a second re-run would only repeat it. This is what ends the
     chain: each completion re-runs one run, and each run once."""
@@ -304,7 +304,7 @@ def test_a_run_re_run_since_the_newest_run_finished_is_no_candidate():
         gate_run(2),
         gate_run(3, conclusion="success"),
     ]
-    assert [run["id"] for run in gate_rerun.rerun_candidates(runs, GATE)] == [2]
+    assert [run["id"] for run in copy.rerun_candidates(runs, GATE)] == [2]
 
 
 def test_no_gate_run_has_no_candidate():
@@ -316,17 +316,17 @@ def no_wait(seconds):
     raise AssertionError(f"the re-run waited {seconds}s")
 
 
-def test_a_busy_gate_ends_the_job_at_once(monkeypatch, capsys):
+def test_a_busy_gate_ends_the_job_at_once(monkeypatch, capsys, copy):
     """The run in flight starts the job again when it completes."""
     forge = FakeForge(
         runs=[gate_run(1), gate_run(2, status="in_progress", conclusion=None)],
         pulls_by_head={},
     )
-    assert run_job(monkeypatch, forge, sleep=no_wait) == []
+    assert run_job(monkeypatch, forge, sleep=no_wait, module=copy) == []
     assert "in flight" in capsys.readouterr().out
 
 
-def test_one_stale_run_is_re_run_per_completion(monkeypatch):
+def test_one_stale_run_is_re_run_per_completion(monkeypatch, copy):
     """Two re-runs at once would meet in the gate's concurrency group,
     and the second would cancel the first. The job re-runs the oldest
     candidate; the completion of that re-run starts the job again."""
@@ -334,7 +334,7 @@ def test_one_stale_run_is_re_run_per_completion(monkeypatch):
         runs=[gate_run(1), gate_run(2), gate_run(3, conclusion="success")],
         pulls_by_head={},
     )
-    assert run_job(monkeypatch, forge, sleep=no_wait) == ["1"]
+    assert run_job(monkeypatch, forge, sleep=no_wait, module=copy) == ["1"]
 
 
 def test_a_refused_re_run_moves_on_to_the_next_candidate(monkeypatch, capsys):

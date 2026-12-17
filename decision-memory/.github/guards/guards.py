@@ -67,11 +67,12 @@ PREFERENCES_RENDERED = decision_validator.PREFERENCES_RENDERED
 
 # The types permitted to REWRITE existing rules in the active set.
 # Promotion and compaction are different acts on the same file:
-# promotion adds a rule a human decided to adopt (and may demote another
+# promotion adds a rule the principal ruled on (and may demote another
 # to make room); compaction rewrites the set without adding anything
 # that was not already promoted. Typing them apart is what lets a reader
-# tell one from the other in the log — the human gate on both is the
-# merge, not the commit subject.
+# tell one from the other in the log. An agent writes either commit; the
+# gate on both is the principal's approving review of its pull request,
+# not the commit subject.
 PREF_EDIT_TYPES = ("pref-confirm:", "pref-promote:", "pref-compact:")
 
 

@@ -13,6 +13,7 @@ PROJECT_ROOT = Path(__file__).parent.parent
 STORE = PROJECT_ROOT / "decision-memory"
 CONVENTIONS = STORE / "docs" / "conventions.md"
 EXTRACTION_SKILL = STORE / ".agents" / "skills" / "extract-preferences" / "SKILL.md"
+GUARDS = STORE / ".github" / "guards" / "guards.py"
 
 
 # Every surface that states who promotes a rule.
@@ -25,6 +26,7 @@ PROMOTION_SURFACES = [
     EXTRACTION_SKILL,
     STORE / ".agents" / "skills" / "compact-preferences" / "SKILL.md",
     PROJECT_ROOT / "template" / "docs" / "glossary" / "preference-set.md",
+    GUARDS,
 ]
 HUMAN_ONLY = re.compile(
     r"human[- ]only|human `?pref-promote|promoting human|human promotion"
@@ -78,6 +80,12 @@ def test_the_conventions_name_the_promote_verb() -> None:
 )
 def test_no_surface_calls_promotion_human_only(path: Path) -> None:
     assert not HUMAN_ONLY.search(_flat(path)), path
+
+
+def test_the_guards_do_not_call_the_merge_the_human_gate() -> None:
+    """The comment above `PREF_EDIT_TYPES` names the principal's approving
+    review as the gate, not a human's merge."""
+    assert "human gate" not in _flat(GUARDS)
 
 
 def test_the_readme_says_who_promotes_a_proposal() -> None:

@@ -149,9 +149,9 @@ def test_store_gate_workflows_carry_the_approval_job():
         ROOT / "template" / github / "workflows" / "ci-ok.yml.jinja"
     ).read_text()
     block = template[
-        template.index("{% if agentic_merge_approval_gate %}  approval:") :
+        template.index("{% if agentic_merge_approval_gate %}\n  approval:") :
     ]
-    block = block[: block.index("{% endif %}  ci-ok:") + len("{% endif %}  ci-ok:")]
+    block = block[: block.index("{% endif -%}") + len("{% endif -%}")]
     for store in ("decision-memory", "evidence-memory"):
         text = (ROOT / store / ".github" / "workflows" / "ci-ok.yml.jinja").read_text()
         assert block in text, f"{store}: approval job block differs from the template's"

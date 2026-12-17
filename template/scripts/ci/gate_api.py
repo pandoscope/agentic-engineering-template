@@ -135,10 +135,11 @@ def patch_json(path, body, token):
 
 
 def post_json(path, body, token):
-    """POST one JSON body — the comment on a ticket the bot closed (#386).
+    """POST one JSON body — two writes go through this door.
 
-    Only `POST /issues/{n}/comments` goes through this door. Returns the
-    HTTP status.
+    `POST /issues/{n}/comments`, the comment on a ticket that the merge
+    bot closed (#386), and `POST /statuses/{sha}`, the verdict's `ci-ok`
+    on a head (#406). Returns the HTTP status.
     """
     return send_json("POST", path, body, token)
 

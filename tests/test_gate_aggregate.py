@@ -1,5 +1,6 @@
 """The `aggregate` subcommand: every job of every pull_request-triggered
-workflow on this head SHA succeeded (#137).
+workflow on this head SHA succeeded (#137), written on the head as the
+commit status `ci-ok` (#406).
 """
 
 import base64
@@ -56,29 +57,6 @@ def test_all_green_run_passes():
         [],
         [],
     )
-
-
-def test_own_run_judged_by_siblings_and_never_waits_for_itself():
-    jobs = [
-        {"name": "ci-ok", "status": "in_progress", "conclusion": None},
-        {"name": "ticket", "status": "completed", "conclusion": "success"},
-        {"name": "review answers", "status": "in_progress", "conclusion": None},
-    ]
-    pending, failures = gate_aggregate.own_verdict(jobs)
-    assert len(pending) == 1 and failures == []
-    jobs[2] = {"name": "review answers", "status": "completed", "conclusion": "failure"}
-    pending, failures = gate_aggregate.own_verdict(jobs)
-    assert pending == [] and len(failures) == 1
-
-
-def test_own_workflow_path_is_static_never_listed():
-    """A review-event re-run is invisible to an event=pull_request run
-    listing, so the gate's own path must come from GITHUB_WORKFLOW_REF —
-    a lookup through the listing misses itself and judges its own
-    workflow by a sibling run the concurrency group already cancelled.
-    """
-    ref = "o/r/.github/workflows/ci-ok.yml@refs/pull/146/merge"
-    assert gate_aggregate.own_workflow_path(ref, "o/r") == ".github/workflows/ci-ok.yml"
 
 
 # #406: the aggregate judges once and writes `ci-ok` as a commit status

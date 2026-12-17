@@ -3,6 +3,7 @@ are the ones re-run in place (#190).
 """
 
 import json
+import time
 
 import pytest
 
@@ -163,7 +164,7 @@ def run_job(monkeypatch, forge, sleep=lambda seconds: None):
     monkeypatch.setenv("GATE_WORKFLOW", GATE)
     monkeypatch.setattr(gate_rerun, "paginate", forge.paginate)
     monkeypatch.setattr(gate_rerun, "post", forge.post)
-    monkeypatch.setattr(gate_rerun.time, "sleep", sleep)
+    monkeypatch.setattr(time, "sleep", sleep)
     assert gate_rerun.run_rerun() == 0
     return [path.split("/")[-2] for path in forge.reruns]
 

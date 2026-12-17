@@ -3,11 +3,14 @@
 # The uniform CI gate (agentic-engineering-template#137, #143).
 #
 # `ci-ok` is the ONE context branch protection requires, everywhere,
-# forever: it discovers every pull_request-triggered workflow on this
-# head SHA at runtime and fails unless every one of their jobs
-# succeeded — adding or renaming a job changes nothing here, which is
-# the point. The ticket and review-answers gates ride the same vehicle
-# so the required-context list never grows.
+# forever. ci-verdict.yml writes it on the head as a commit status: it
+# discovers every pull_request-triggered workflow on this head SHA at
+# runtime, this one included, and is red unless every one of their
+# jobs succeeded — adding or renaming a job changes nothing there,
+# which is the point. The ticket and review-answers gates ride this
+# workflow so the required-context list never grows. No job here waits
+# for the other runs (#406): the verdict wakes on each run's request
+# and completion instead.
 #
 # Label, body and review events re-run only THIS workflow — the gate
 # re-judges without re-running the test matrix.
@@ -111,8 +114,8 @@ jobs:
           GH_TOKEN: {% raw %}${{ github.token }}{% endraw %}
           PUSH_BLOCKLIST: {% raw %}${{ secrets.PUSH_BLOCKLIST }}{% endraw %}
         run: python3 scripts/ci/check_gate.py leaks
-
-{% if agentic_merge_approval_gate %}  approval:
+{% if agentic_merge_approval_gate %}
+  approval:
     name: "merge approval"
     runs-on: {{ agentic_actions_runner }}
     steps:
@@ -129,15 +132,4 @@ jobs:
           GH_TOKEN: {% raw %}${{ github.token }}{% endraw %}
           MERGE_APPROVERS: .github/merge-approvers.json
         run: python3 scripts/ci/check_gate.py approval
-
-{% endif %}  ci-ok:
-    name: "ci-ok"
-    runs-on: {{ agentic_actions_runner }}
-    steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
-
-      - name: Every job of every PR workflow succeeded
-        env:
-          GH_TOKEN: {% raw %}${{ github.token }}{% endraw %}
-          HEAD_SHA: {% raw %}${{ github.event.pull_request.head.sha }}{% endraw %}
-        run: python3 scripts/ci/check_gate.py aggregate
+{% endif -%}

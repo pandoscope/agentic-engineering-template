@@ -7,10 +7,13 @@
 # branch protection, no human holds write to main. THIS job, acting as
 # the release bot, is the one path in.
 #
-# The job fires when the CI gate completes or a review lands. It
-# re-judges the head with the aggregate's own verdict: every job of
-# every PR workflow succeeded, `merge approval` included. It then
-# merges with a merge commit. It never fabricates green. A PR that the
+# The job fires when a run at a PR head completes, a review's run of
+# the CI gate included. It judges the head once with the aggregate's
+# own verdict: every job of every PR workflow succeeded, `merge
+# approval` included. While a run is still to come or in flight it ends
+# at once, and the next run to complete starts it again: no job holds
+# a runner while it waits (#406). On a green head it merges with a
+# merge commit. It never fabricates green. A PR that the
 # gate rejects stays open. The job never merges a draft. On a public
 # repo, or with BOT_MERGE_ENABLED unset, the job says so in one line
 # and does nothing. session-memory does not render it.
@@ -25,12 +28,14 @@
 # another repository stays open, with one warning line in the log.
 name: Merge bot
 
+# The `workflows` patterns are ci-verdict.yml's (#406): `**` takes a
+# run of any workflow, and the `!` patterns leave out the three
+# workflows that react to runs. The job's `if:` keeps to the runs that
+# a pull request event started.
 on:
   workflow_run:
-    workflows: ["CI gate"]
+    workflows: ["**", "!CI verdict", "!Merge bot", "!Gate rerun"]
     types: [completed]
-  pull_request_review:
-    types: [submitted]
 
 # The job merges with the release-bot token minted below. GitHub then
 # attributes the merge to the bot, and CI runs on main. The default
@@ -41,12 +46,13 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: bot-merge-{% raw %}${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}{% endraw %}
+  group: bot-merge-{% raw %}${{ github.event.workflow_run.head_sha }}{% endraw %}
   cancel-in-progress: false
 
 jobs:
   merge:
     name: "merge when green"
+    if: {% raw %}contains(fromJSON('["pull_request", "pull_request_review", "pull_request_review_comment"]'), github.event.workflow_run.event){% endraw %}
     runs-on: {{ agentic_actions_runner }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
@@ -75,7 +81,7 @@ jobs:
       - name: Merge the PR at this head once every PR workflow is green
         env:
           GH_TOKEN: {% raw %}${{ steps.app-token.outputs.token }}{% endraw %}
-          HEAD_SHA: {% raw %}${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}{% endraw %}
+          HEAD_SHA: {% raw %}${{ github.event.workflow_run.head_sha }}{% endraw %}
           REPO_PRIVATE: {% raw %}${{ github.event.repository.private }}{% endraw %}
           BOT_MERGE_ENABLED: {% raw %}${{ vars.BOT_MERGE_ENABLED }}{% endraw %}
           REFERENCE_KEYWORDS: .github/reference-keywords.json

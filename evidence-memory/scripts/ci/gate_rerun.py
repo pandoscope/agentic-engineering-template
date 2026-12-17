@@ -1,10 +1,14 @@
 """The `rerun` subcommand (gate-rerun.yml, #190): stale non-green gate
 runs on this head SHA are re-run in place, so a superseded red stops
 blocking merge. Not one of ci-ok.yml's jobs.
+
+gate-rerun.yml runs it each time a gate run at a PR head completes. It
+re-runs one stale run and ends: that re-run's completion starts it again
+for the next, so no runner waits for a run in flight (#406).
 """
 
+import datetime
 import os
-import time
 import http.client
 import urllib.error
 import urllib.parse
@@ -52,9 +56,32 @@ def gate_busy(runs, gate_path):
     )
 
 
+def moment(stamp):
+    """The time of an API timestamp such as `2026-01-01T00:00:00Z`."""
+    return datetime.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+
+
 def rerun_candidates(runs, gate_path):
-    """The stale gate runs that the newest gate run supersedes."""
-    raise NotImplementedError
+    """The stale gate runs to re-run, oldest first.
+
+    The newest gate run holds the live verdict and is never one: it has
+    just judged live data. Every other stale run is, unless its latest
+    attempt started after the newest run was last updated: that attempt
+    was re-run since and judged what the newest run judged. Each run is
+    therefore re-run once per newest run, which ends the chain of
+    re-runs that each completion starts. Returns [] when no gate run is
+    listed.
+    """
+    gate_runs = [run for run in runs if run["path"] == gate_path]
+    if not gate_runs:
+        return []
+    newest = max(gate_runs, key=lambda run: run["id"])
+    settled = moment(newest["updated_at"])
+    return [
+        run
+        for run in stale_gate_runs(runs, gate_path)
+        if run["id"] != newest["id"] and moment(run["run_started_at"]) < settled
+    ]
 
 
 def run_head(run):
@@ -114,57 +141,52 @@ def pulls_on_head(repo, head, token):
 
 
 def run_rerun():
-    """Re-run each stale red gate run once, serially, then stop.
+    """Re-run the oldest stale red gate run once, then stop.
 
     This job SYNCS old runs with the gate's current verdict; it never
     judges. A rerun re-executes the gate's own jobs, which read live
     data (#159), so a red flips green only when the condition genuinely
     holds now — a still-unmet condition reruns red and keeps blocking,
     which is correct and not this job's failure. Hence exit 0 on every
-    orderly path; each run is attempted at most once so a legitimately
-    red gate cannot loop.
+    orderly path.
+
+    One re-run per job: two at once would meet in the gate's `ci-ok-<pr>`
+    concurrency group, and the second would cancel the first. While a
+    gate run is in flight the job ends at once, since that run's
+    completion starts it again. A refused re-run is named and the next
+    candidate tried in its place.
     """
     token = os.environ["GH_TOKEN"]
     repo = os.environ["GITHUB_REPOSITORY"]
     sha = os.environ["HEAD_SHA"]
     gate_path = os.environ["GATE_WORKFLOW"]
-    deadline = time.monotonic() + int(os.environ.get("GATE_RERUN_TIMEOUT", "1500"))
 
-    attempted = set()
-    left_out = set()
-    pulls_by_head = {}
-    while True:
-        runs = paginate(
-            f"/repos/{repo}/actions/runs?head_sha={sha}", token, "workflow_runs"
+    runs = paginate(
+        f"/repos/{repo}/actions/runs?head_sha={sha}", token, "workflow_runs"
+    )
+    if gate_busy(runs, gate_path):
+        print(
+            f"A gate run on {sha} is in flight; its completion starts this job again."
         )
-        if not gate_busy(runs, gate_path):
-            stale = [
-                run
-                for run in stale_gate_runs(runs, gate_path)
-                if run["id"] not in attempted | left_out
-            ]
-            for head in {run_head(run) for run in stale} - {None}:
-                if head not in pulls_by_head:
-                    pulls_by_head[head] = pulls_on_head(repo, head, token)
-            for run in stale:
-                if of_closed_pull_request(run, pulls_by_head):
-                    left_out.add(run["id"])
-                    print(f"leaving out run {run['id']}: its pull request is closed")
-            stale = [run for run in stale if run["id"] not in left_out]
-            if not stale:
-                done = f"re-ran {sorted(attempted)}" if attempted else "none found"
-                print(f"No stale non-green gate runs left on {sha} ({done}).")
-                return 0
-            run = stale[0]
-            attempted.add(run["id"])
-            print(f"re-running failed jobs of run {run['id']} ({run['conclusion']})")
-            try:
-                post(f"/repos/{repo}/actions/runs/{run['id']}/rerun-failed-jobs", token)
-            except urllib.error.HTTPError as err:
-                # E.g. a cancelled run with nothing rerunnable (409) —
-                # note it and move on; syncing must not go red itself.
-                print(f"::warning::rerun of {run['id']} refused: {err}")
-        if time.monotonic() > deadline:
-            print("::warning::gate runs still in flight at the rerun timeout.")
-            return 0
-        time.sleep(15)
+        return 0
+
+    candidates = rerun_candidates(runs, gate_path)
+    pulls_by_head = {}
+    for head in {run_head(run) for run in candidates} - {None}:
+        pulls_by_head[head] = pulls_on_head(repo, head, token)
+    for run in candidates:
+        if of_closed_pull_request(run, pulls_by_head):
+            print(f"leaving out run {run['id']}: its pull request is closed")
+            continue
+        print(f"re-running failed jobs of run {run['id']} ({run['conclusion']})")
+        try:
+            post(f"/repos/{repo}/actions/runs/{run['id']}/rerun-failed-jobs", token)
+        except urllib.error.HTTPError as err:
+            # E.g. a cancelled run with nothing rerunnable (409) —
+            # note it and move on; syncing must not go red itself.
+            print(f"::warning::rerun of {run['id']} refused: {err}")
+            continue
+        print("Its completion starts this job again for the next stale run.")
+        return 0
+    print(f"No stale non-green gate run left to re-run on {sha}.")
+    return 0

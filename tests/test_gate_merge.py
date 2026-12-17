@@ -8,7 +8,7 @@ import urllib.error
 
 import pytest
 
-from tests.gate_support import KEYWORDS, ROOT, gate_merge
+from tests.gate_support import KEYWORDS, ROOT, gate_aggregate, gate_merge
 
 KEYWORDS_PATH = (
     ROOT
@@ -64,7 +64,6 @@ def wire(monkeypatch, tmp_path, runs, jobs, merged, files=None, body="", issues=
         "HEAD_SHA": "abc",
         "REPO_PRIVATE": "true",
         "BOT_MERGE_ENABLED": "true",
-        "BOT_MERGE_TIMEOUT": "0",
         "REFERENCE_KEYWORDS": str(KEYWORDS_PATH),
     }.items():
         monkeypatch.setenv(key, value)
@@ -88,6 +87,8 @@ def wire(monkeypatch, tmp_path, runs, jobs, merged, files=None, body="", issues=
                 return f
         raise AssertionError(f"unexpected fetch {path}")
 
+    # The head's workflows are read by the aggregate's own helper.
+    monkeypatch.setattr(gate_aggregate, "fetch", fetch)
     monkeypatch.setattr(gate_merge, "fetch", fetch)
     monkeypatch.setattr(
         gate_merge,
@@ -572,7 +573,6 @@ def test_a_pending_head_is_left_to_the_next_completion_without_a_wait(
     runs = [{"id": 1, "path": ".github/workflows/ci.yml", "status": "in_progress"}]
     merged = []
     wire(monkeypatch, tmp_path, runs, [], merged)
-    monkeypatch.delenv("BOT_MERGE_TIMEOUT")
 
     def no_wait(seconds):
         raise AssertionError(f"the bot waited {seconds}s")

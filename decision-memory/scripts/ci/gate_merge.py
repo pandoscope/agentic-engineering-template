@@ -2,6 +2,10 @@
 the release bot merges a private repo's PR once every job of every PR
 workflow on its head succeeded. Not one of ci-ok.yml's jobs.
 
+bot-merge.yml runs it each time a workflow run at a PR head completes.
+It judges once and ends: the completion of the last run starts it
+again, so no runner waits for the others (#406).
+
 Ruled on pandoscope/meta#132. GitHub Free enforces no rulesets on a
 private repo. There ci-ok is advisory and the merge button works on
 red. Repository permissions still hold, so the plan uses them: no human
@@ -13,17 +17,15 @@ After a merge the job closes the tickets of this repository that the
 PR's body closes (#386): GitHub left them open on merges by the bot.
 """
 
-import base64
 import os
 import time
 import urllib.error
 
-from gate_aggregate import aggregate_verdict, expects_pr_run
+from gate_aggregate import aggregate_verdict, expected_workflows, newest_runs
 from gate_api import fetch, paginate, patch_json, post_json, put_json
 from gate_ticket import closing_refs, reference_config
 
 SWITCH = "BOT_MERGE_ENABLED"
-WORKFLOWS = ".github/workflows"
 PERMISSIONS = "contents: write and pull_requests: write"
 # DECISION:SCOPE — #386 asks for the tickets "still open a few seconds
 # after the merge"; five seconds is the reading taken. A ticket that
@@ -68,26 +70,6 @@ def merge_candidates(pulls, head_sha):
         ),
         key=lambda pr: pr["number"],
     )
-
-
-def expected_workflows(repo, sha, token):
-    """The PR workflows of the head under judgement, read from the head.
-
-    A workflow_run fires on the default branch and checks that branch
-    out, so the files on disk are not the head's. From those files the
-    bot would await forever a workflow that the head removed, and never
-    await one that the head added. The contents API at the head SHA
-    serves the head itself.
-    """
-    expected = []
-    for entry in fetch(f"/repos/{repo}/contents/{WORKFLOWS}?ref={sha}", token):
-        if not entry["name"].endswith((".yml", ".yaml")):
-            continue
-        blob = fetch(f"/repos/{repo}/contents/{entry['path']}?ref={sha}", token)
-        text = base64.b64decode(blob["content"]).decode("utf-8")
-        if expects_pr_run(text):
-            expected.append(entry["path"])
-    return sorted(expected)
 
 
 def open_tickets(issues):
@@ -252,9 +234,14 @@ def close_tickets(repo, number, token, config):
 
 
 def run_merge():
-    """Merge each candidate PR once its head is green. Exit 0 on every
-    orderly path: a red head is the gate's verdict, not this job's
-    failure, and a still-pending head waits for the next event."""
+    """Merge each candidate PR once its head is green.
+
+    Judges the head once. Returns 0 on every orderly path: a red head is
+    the gate's verdict, not this job's failure, and a pending head is
+    judged again when its next run completes. Returns 1 when a listing,
+    a merge or a ticket's close was refused for a missing permission;
+    the log names the permission.
+    """
     token = os.environ["GH_TOKEN"]
     repo = os.environ["GITHUB_REPOSITORY"]
     sha = os.environ["HEAD_SHA"]
@@ -266,7 +253,6 @@ def run_merge():
     # It is read before any merge: without the keyword file the bot
     # cannot tell which tickets a merge closes (#386).
     config = reference_config()
-    deadline = time.monotonic() + int(os.environ.get("BOT_MERGE_TIMEOUT", "1500"))
 
     pulls = fetch(f"/repos/{repo}/commits/{sha}/pulls", token)
     candidates = merge_candidates(pulls, sha)
@@ -279,41 +265,35 @@ def run_merge():
     def jobs_of(run_id):
         return paginate(f"/repos/{repo}/actions/runs/{run_id}/jobs", token, "jobs")
 
-    while True:
-        # List every run at this head, whatever event produced it. The
-        # push's run keeps `merge approval` red for good; the approval's
-        # own pull_request_review run holds the live verdict. Per
-        # workflow, the newest run wins.
-        try:
-            listed = paginate(
-                f"/repos/{repo}/actions/runs?head_sha={sha}", token, "workflow_runs"
-            )
-            runs = {}
-            for run in sorted(listed, key=lambda r: r["id"]):
-                runs[run["path"]] = run
-            pending, failures = aggregate_verdict(expected, runs, jobs_of)
-        except urllib.error.HTTPError as error:
-            # Reading runs and jobs needs actions: read on the app token.
-            # Without it GitHub answers 403; name the permission (#280).
-            if error.code != 403:
-                raise
-            print(
-                "::error::Listing the runs at this head was refused — a missing "
-                "permission: the release bot needs actions: read on this "
-                f"repository (HTTP {error.code})."
-            )
-            return 1
-        if failures:
-            for failure in failures:
-                print(f"Not merging: {failure}")
-            return 0
-        if not pending:
-            break
-        if time.monotonic() > deadline:
-            print("::warning::PR workflows still pending at the bot-merge timeout.")
-            return 0
-        print("waiting:", "; ".join(pending))
-        time.sleep(15)
+    # List every run at this head, whatever event produced it. The
+    # push's run keeps `merge approval` red for good; the approval's
+    # own pull_request_review run holds the live verdict. Per workflow,
+    # the newest run wins.
+    try:
+        listed = paginate(
+            f"/repos/{repo}/actions/runs?head_sha={sha}", token, "workflow_runs"
+        )
+        pending, failures = aggregate_verdict(expected, newest_runs(listed), jobs_of)
+    except urllib.error.HTTPError as error:
+        # Reading runs and jobs needs actions: read on the app token.
+        # Without it GitHub answers 403; name the permission (#280).
+        if error.code != 403:
+            raise
+        print(
+            "::error::Listing the runs at this head was refused — a missing "
+            "permission: the release bot needs actions: read on this "
+            f"repository (HTTP {error.code})."
+        )
+        return 1
+    if failures:
+        for failure in failures:
+            print(f"Not merging: {failure}")
+        return 0
+    if pending:
+        for item in pending:
+            print(f"Not merging yet: {item}")
+        print("The next run to complete at this head starts the bot again.")
+        return 0
 
     outcome = 0
     for pr in candidates:

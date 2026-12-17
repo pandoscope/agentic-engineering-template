@@ -50,7 +50,12 @@ jobs:
     name: "merge when green"
     runs-on: {{ agentic_actions_runner }}
     steps:
+      # The default branch on every trigger. Left unset, checkout takes
+      # the pull request's merge ref on `pull_request_review`, and the
+      # pull request's own advisory list and gate script would judge it.
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          ref: {% raw %}${{ github.event.repository.default_branch }}{% endraw %}
 
       # The token asks for exactly what the job needs, so an
       # installation that lacks one fails the minting, and GitHub names

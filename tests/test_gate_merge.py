@@ -5,7 +5,11 @@ draft, or at a red head.
 
 import urllib.error
 
-from tests.gate_support import gate_merge
+import jinja2
+import pytest
+import yaml
+
+from tests.gate_support import ROOT, gate_merge
 from tests.merge_support import pr, wire
 
 
@@ -201,3 +205,53 @@ def test_the_bot_does_not_wait_for_a_queued_advisory_job(monkeypatch, tmp_path):
     wire(monkeypatch, tmp_path, runs, jobs, merged, advisory=MAC_LIST)
     assert gate_merge.run_merge() == 0
     assert [p for p, _ in merged] == ["/repos/o/r/pulls/3/merge"]
+
+
+BOT_MERGE = [
+    ROOT / ".github" / "workflows" / "bot-merge.yml",
+    ROOT
+    / "template"
+    / "{% if agentic_forge == 'github' %}.github{% endif %}"
+    / "workflows"
+    / "bot-merge.yml.jinja",
+    ROOT / "decision-memory" / ".github" / "workflows" / "bot-merge.yml.jinja",
+    ROOT / "evidence-memory" / ".github" / "workflows" / "bot-merge.yml.jinja",
+]
+DEFAULT_BRANCH = "${{ github.event.repository.default_branch }}"
+
+
+def bot_merge_workflow(path):
+    text = path.read_text()
+    if path.suffix == ".jinja":
+        text = jinja2.Template(text).render(agentic_actions_runner="ubuntu-latest")
+    return yaml.safe_load(text)
+
+
+@pytest.mark.parametrize("path", BOT_MERGE, ids=lambda p: str(p.relative_to(ROOT)))
+def test_a_pull_request_cannot_list_its_own_red_job(monkeypatch, tmp_path, path):
+    """Review of #419, finding 0: the bot reads the advisory list from
+    its checkout. On `pull_request_review`, `actions/checkout` with no
+    `ref` takes the pull request's merge ref, a tree whose list the pull
+    request wrote. So the workflow checks out the default branch on
+    every trigger, and a job the pull request lists still counts."""
+    workflow = bot_merge_workflow(path)
+    assert "pull_request_review" in workflow[True]  # YAML reads `on` as True
+    (checkout,) = [
+        step
+        for step in workflow["jobs"]["merge"]["steps"]
+        if "actions/checkout" in str(step.get("uses", ""))
+    ]
+    ref = (checkout.get("with") or {}).get("ref")
+    default_branch_list = {}
+    pull_request_list = {".github/workflows/ci.yml": ["lint"]}
+    checked_out = default_branch_list if ref == DEFAULT_BRANCH else pull_request_list
+
+    runs = [{"id": 1, "path": ".github/workflows/ci.yml", "status": "completed"}]
+    jobs = [
+        {"name": "merge approval", "status": "completed", "conclusion": "success"},
+        {"name": "lint", "status": "completed", "conclusion": "failure"},
+    ]
+    merged = []
+    wire(monkeypatch, tmp_path, runs, jobs, merged, advisory=checked_out)
+    assert gate_merge.run_merge() == 0
+    assert merged == []

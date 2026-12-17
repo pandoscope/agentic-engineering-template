@@ -4,11 +4,42 @@ commit status `ci-ok` (#406).
 """
 
 import base64
+import importlib.util
 import time
 
+import pytest
+
 from tests.gate_support import (
+    ROOT,
     gate_aggregate,
 )
+
+# The four copies the gate ships in: the template's, this repository's
+# own and the two stores'. A test that takes `copy` runs against each.
+GATE_COPIES = {
+    "template": ROOT / "template" / "scripts" / "ci",
+    "root": ROOT / "scripts" / "ci",
+    "decision-memory": ROOT / "decision-memory" / "scripts" / "ci",
+    "evidence-memory": ROOT / "evidence-memory" / "scripts" / "ci",
+}
+
+
+def load_copy(name):
+    """The `gate_aggregate` module of the copy `name`, loaded on its own."""
+    if name == "template":
+        return gate_aggregate
+    spec = importlib.util.spec_from_file_location(
+        f"gate_aggregate_{name.replace('-', '_')}",
+        GATE_COPIES[name] / "gate_aggregate.py",
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture(params=sorted(GATE_COPIES))
+def copy(request):
+    return load_copy(request.param)
 
 
 def test_pr_workflows_discovered_including_bare_on_and_yaml_1_1_on():
@@ -48,6 +79,53 @@ def test_missing_or_running_workflows_are_pending_not_failed():
         ["wf/a.yml", "wf/b.yml"], runs, lambda i: []
     )
     assert len(pending) == 2 and failures == []
+
+
+def test_a_workflow_without_a_run_fails_once_every_run_at_the_head_completed(copy):
+    """A paths or branches filter that does not match leaves a PR
+    workflow without a run at the head. Once every other awaited run has
+    completed, no later completion comes to judge again, so the verdict
+    ends red at once and names the workflow without a run."""
+    runs = {"wf/a.yml": {"id": 1, "status": "completed"}}
+    jobs = {1: [{"name": "test", "conclusion": "success"}]}
+    pending, failures = copy.aggregate_verdict(
+        ["wf/a.yml", "wf/b.yml", "wf/c.yml"], runs, lambda i: jobs[i]
+    )
+    assert pending == []
+    assert len(failures) == 2
+    assert failures[0].startswith("wf/b.yml: ")
+    assert failures[1].startswith("wf/c.yml: ")
+    assert all("paths or branches filter" in failure for failure in failures)
+
+
+@pytest.mark.parametrize("status", ["queued", "in_progress", "requested", "waiting"])
+def test_a_workflow_without_a_run_stays_pending_while_a_run_is_in_flight(copy, status):
+    """The first events at a head arrive before every run exists, so a
+    workflow without a run waits while any awaited run is unfinished."""
+    runs = {
+        "wf/a.yml": {"id": 1, "status": "completed"},
+        "wf/b.yml": {"id": 2, "status": status},
+    }
+    jobs = {1: [{"name": "test", "conclusion": "success"}]}
+    pending, failures = copy.aggregate_verdict(
+        ["wf/a.yml", "wf/b.yml", "wf/c.yml"], runs, lambda i: jobs[i]
+    )
+    assert failures == []
+    assert [item.split(":")[0] for item in pending] == ["wf/b.yml", "wf/c.yml"]
+
+
+def test_a_later_run_of_the_workflow_without_one_turns_the_head_green(copy):
+    """The red verdict for a missing run is not sticky: once that
+    workflow runs at the head and succeeds, the next judgement is green."""
+    jobs = {
+        1: [{"name": "test", "conclusion": "success"}],
+        2: [{"name": "docs", "conclusion": "success"}],
+    }
+    expected = ["wf/a.yml", "wf/b.yml"]
+    before = {"wf/a.yml": {"id": 1, "status": "completed"}}
+    after = {**before, "wf/b.yml": {"id": 2, "status": "completed"}}
+    assert copy.aggregate_verdict(expected, before, lambda i: jobs[i])[1]
+    assert copy.aggregate_verdict(expected, after, lambda i: jobs[i]) == ([], [])
 
 
 def test_all_green_run_passes():
@@ -140,8 +218,8 @@ class FakeForge:
         return 201
 
 
-def run_verdict(monkeypatch, forge):
-    """Run the `aggregate` verb once against `forge`; any wait fails."""
+def run_verdict(monkeypatch, forge, module=gate_aggregate):
+    """Run `module`'s `aggregate` verb once against `forge`; any wait fails."""
     for key, value in {
         "GH_TOKEN": "t",
         "GITHUB_REPOSITORY": "o/r",
@@ -150,13 +228,13 @@ def run_verdict(monkeypatch, forge):
     }.items():
         monkeypatch.setenv(key, value)
     for door in ("fetch", "paginate", "post_json"):
-        monkeypatch.setattr(gate_aggregate, door, getattr(forge, door))
+        monkeypatch.setattr(module, door, getattr(forge, door))
 
     def no_wait(seconds):
         raise AssertionError(f"the verdict waited {seconds}s")
 
     monkeypatch.setattr(time, "sleep", no_wait)
-    return gate_aggregate.run_aggregate()
+    return module.run_aggregate()
 
 
 def test_a_run_in_flight_writes_pending_and_the_verdict_returns_at_once(
@@ -212,6 +290,68 @@ def test_the_awaited_workflows_are_the_heads_not_the_checkouts(monkeypatch, tmp_
     )
     assert run_verdict(monkeypatch, forge) == 0
     [(_, body)] = forge.statuses
-    assert body["state"] == "pending"
+    assert body["state"] == "failure"
     assert "added.yml" in body["description"]
     assert "gone.yml" not in body["description"]
+
+
+FILTERED = "on:\n  pull_request:\n    paths: ['docs/**']\njobs: {}\n"
+
+
+def test_a_filtered_workflow_without_a_run_writes_failure_at_once(
+    monkeypatch, capsys, copy
+):
+    """The head's other runs have all completed green; the filtered
+    workflow never ran. `ci-ok` turns red on this judgement, names the
+    workflow and the likely filter, and nothing waits."""
+    forge = FakeForge(
+        runs=[{"id": 1, "path": ".github/workflows/ci.yml", "status": "completed"}],
+        jobs={1: [{"name": "test", "conclusion": "success"}]},
+        files={
+            ".github/workflows/ci.yml": WORKFLOW,
+            ".github/workflows/docs.yml": FILTERED,
+        },
+    )
+    assert run_verdict(monkeypatch, forge, copy) == 0
+    [(_, body)] = forge.statuses
+    assert body["state"] == "failure"
+    assert body["description"].startswith(".github/workflows/docs.yml: ")
+    assert "::error::.github/workflows/docs.yml: " in capsys.readouterr().out
+
+
+def test_a_filtered_workflow_stays_pending_while_a_run_is_in_flight(monkeypatch, copy):
+    forge = FakeForge(
+        runs=[{"id": 1, "path": ".github/workflows/ci.yml", "status": "queued"}],
+        jobs={},
+        files={
+            ".github/workflows/ci.yml": WORKFLOW,
+            ".github/workflows/docs.yml": FILTERED,
+        },
+    )
+    assert run_verdict(monkeypatch, forge, copy) == 0
+    [(_, body)] = forge.statuses
+    assert body["state"] == "pending"
+
+
+GITHUB = "{% if agentic_forge == 'github' %}.github{% endif %}"
+VERDICT_WORKFLOWS = (
+    ROOT / ".github" / "workflows" / "ci-verdict.yml",
+    ROOT / "template" / GITHUB / "workflows" / "ci-verdict.yml.jinja",
+    ROOT / "decision-memory" / ".github" / "workflows" / "ci-verdict.yml.jinja",
+    ROOT / "evidence-memory" / ".github" / "workflows" / "ci-verdict.yml.jinja",
+)
+
+
+@pytest.mark.parametrize(
+    "path", VERDICT_WORKFLOWS, ids=lambda p: p.parent.parent.parent.name
+)
+def test_the_verdict_header_says_when_a_workflow_without_a_run_turns_red(path):
+    """The header's account of pending names the one case that ends
+    without a run: a workflow a paths or branches filter skipped."""
+    header = " ".join(
+        line.lstrip("# ")
+        for line in path.read_text().splitlines()
+        if line.startswith("#")
+    )
+    assert "paths or branches filter" in header
+    assert "every run at the head has completed" in header

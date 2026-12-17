@@ -6,6 +6,8 @@ nothing otherwise. Each requirement holds in every copy of the gate
 scripts.
 """
 
+import urllib.parse
+
 import pytest
 
 from tests.gate_support import GATE_COPIES, gate_merge
@@ -95,16 +97,96 @@ def test_no_copy_carries_a_merge_timeout_or_a_poll_loop():
         assert "while True" not in text, directory
 
 
+class TwoPullRequestsOnOneCommit:
+    """A repository where #3 on `o:feature` and #4 on `o:other` are both
+    open at head `abc`. Gate run 1 judged #3 and gate run 2 judged #4.
+    The `ci-ok` of each run succeeded when its pull request is approved.
+
+    The API answers as GitHub does: the pulls listing filters by head
+    branch, while the pull requests of the commit and the runs at the
+    head SHA name both pull requests and both runs. `writes` lists
+    every path the bot wrote to.
+    """
+
+    def __init__(self, approved):
+        self.approved = set(approved)
+        self.pulls = {3: "o:feature", 4: "o:other"}
+        self.runs = {1: gate_run(id=1), 2: gate_run(id=2, head_branch="other")}
+        self.judged = {1: 3, 2: 4}
+        self.writes = []
+
+    def pull(self, number):
+        return {**pr(number), "head": {"sha": "abc", "label": self.pulls[number]}}
+
+    def jobs(self, run_id):
+        green = self.judged[run_id] in self.approved
+        return gate_jobs(ci_ok="success" if green else "failure")
+
+    def fetch(self, path, token):
+        for run_id, run in self.runs.items():
+            if path == f"/repos/o/r/actions/runs/{run_id}":
+                return run
+        if path == "/repos/o/r/commits/abc/pulls":
+            return [self.pull(n) for n in self.pulls]
+        for number in self.pulls:
+            if path == f"/repos/o/r/pulls/{number}":
+                return {**self.pull(number), "body": "", "merge_commit_sha": "m"}
+        raise AssertionError(f"unexpected fetch {path}")
+
+    def paginate(self, path, token, key=None):
+        for run_id in self.runs:
+            if path == f"/repos/o/r/actions/runs/{run_id}/jobs":
+                return self.jobs(run_id)
+        if path.startswith("/repos/o/r/actions/runs?"):
+            return list(self.runs.values())
+        if path.startswith("/repos/o/r/commits/abc/pulls"):
+            return [self.pull(n) for n in self.pulls]
+        prefix = "/repos/o/r/pulls?"
+        assert path.startswith(prefix), f"unexpected listing {path}"
+        query = urllib.parse.parse_qs(path[len(prefix) :])
+        [head] = query["head"]
+        return [self.pull(n) for n, label in self.pulls.items() if label == head]
+
+    def write(self, path, body, token):
+        self.writes.append(path)
+        return 200
+
+
+def wire_two(monkeypatch, tmp_path, forge, run_id, copy):
+    """Wire `copy`'s merge bot to `forge`, started by the completion of
+    gate run `run_id`."""
+    merge = wire(monkeypatch, tmp_path, gate_run(), gate_jobs(), [], copy=copy)
+    monkeypatch.setenv("GATE_RUN_ID", str(run_id))
+    for door in ("fetch", "paginate"):
+        monkeypatch.setattr(merge, door, getattr(forge, door))
+    for door in ("put_json", "patch_json", "post_json"):
+        monkeypatch.setattr(merge, door, forge.write)
+    return merge
+
+
 def test_two_open_pull_requests_on_one_head_commit_do_not_merge_each_other(
     monkeypatch, tmp_path, copy
 ):
-    """#4 sits on the same commit from another branch. The bot finds the
-    pull request by the run's head branch, so it merges #3 alone."""
-    merged = []
-    merge = wire(monkeypatch, tmp_path, gate_run(), gate_jobs(), merged, copy=copy)
+    """Both are approved, so each one's gate run is green. The
+    completion of #3's run merges #3, and #4 is not touched: its own
+    run's completion judges it."""
+    forge = TwoPullRequestsOnOneCommit(approved=[3, 4])
+    merge = wire_two(monkeypatch, tmp_path, forge, run_id=1, copy=copy)
     assert merge.run_merge() == 0
-    assert merged_numbers(merged) == ["3"]
-    assert "/repos/o/r/commits/abc/pulls" not in merge.reads
+    assert forge.writes == ["/repos/o/r/pulls/3/merge"]
+
+
+def test_a_red_run_of_one_pull_request_does_not_merge_the_approved_other(
+    monkeypatch, tmp_path, capsys, copy
+):
+    """#3 is approved and #4 is not. The completion of #4's run, red for
+    want of an approval, merges nothing, though #3 sits on the same
+    commit with a green run of its own."""
+    forge = TwoPullRequestsOnOneCommit(approved=[3])
+    merge = wire_two(monkeypatch, tmp_path, forge, run_id=2, copy=copy)
+    assert merge.run_merge() == 0
+    assert forge.writes == []
+    assert "gate run 2" in capsys.readouterr().out
 
 
 def test_two_open_pull_requests_on_one_head_branch_merge_neither(

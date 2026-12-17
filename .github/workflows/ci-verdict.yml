@@ -22,6 +22,14 @@
 # pending again on a head that a review or label event re-judges, so an
 # earlier green never outlives the change that re-judges it.
 #
+# Only the runs that a pull request event started are judged, the
+# review's own run of the CI gate included. A workflow on `[push,
+# pull_request]` also gets a push run at a same-repository head. That
+# run's completion starts no verdict, and a fork's head has none, so
+# the verdict leaves it out rather than wait on it. A head where no pull
+# request event ran, such as a branch pushed without a pull request,
+# gets no `ci-ok`.
+#
 # A workflow_run run executes this file from the default branch and
 # reports on the default branch's commit. The job therefore writes its
 # verdict on the head itself, and reads the head's workflows through the
@@ -31,7 +39,8 @@
 # run of any workflow, a repository's own workflows included, and the
 # `!` patterns leave out the three workflows that react to runs, which
 # never run at a PR head. The job's `if:` keeps to the runs that a pull
-# request event started whatever the filter lets through.
+# request event started whatever the filter lets through: the events of
+# the aggregate's `PR_EVENTS`.
 name: CI verdict
 
 on:

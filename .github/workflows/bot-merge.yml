@@ -32,7 +32,8 @@ name: Merge bot
 # The `workflows` patterns are ci-verdict.yml's (#406): `**` takes a
 # run of any workflow, and the `!` patterns leave out the three
 # workflows that react to runs. The job's `if:` keeps to the runs that
-# a pull request event started.
+# a pull request event started, and the bot judges those runs alone, as
+# the verdict does.
 on:
   workflow_run:
     workflows: ["**", "!CI verdict", "!Merge bot", "!Gate rerun"]

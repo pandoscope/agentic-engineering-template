@@ -9,11 +9,13 @@
 # the last run at the head starts it again, so no job holds a runner
 # while it waits for the others.
 #
-# The status is pending while a run is still to come or in flight, red
-# once any job failed, and green when every job succeeded. A PR
-# workflow with no run at the head is pending only while another run
-# there is unfinished, since the first events arrive before every run
-# exists. Once every run at the head has completed, no completion is
+# The status is pending while a run is still to come, in flight or held
+# for approval, as GitHub holds the runs of a first-time contributor's
+# fork. It is red once any run or job did not succeed, and green when
+# every run succeeded with every job: a run is green by its own
+# conclusion, never by a lack of red jobs. A PR workflow with no run at
+# the head is pending only while another run there is unfinished or
+# held, since the first events arrive before every run exists. Once every run at the head has completed, no completion is
 # left to judge again: the verdict turns red at once and names the
 # workflow without a run, which a paths or branches filter likely
 # skipped. A later run at the head judges again. A run's request writes

@@ -8,7 +8,7 @@ import urllib.error
 
 import pytest
 
-from tests.gate_support import KEYWORDS, ROOT, gate_aggregate, gate_merge
+from tests.gate_support import KEYWORDS, ROOT, gate_copy, gate_merge
 
 KEYWORDS_PATH = (
     ROOT
@@ -41,6 +41,19 @@ def test_candidates_are_open_non_draft_prs_at_this_head_oldest_first():
     assert [p["number"] for p in gate_merge.merge_candidates(pulls, "abc")] == [3, 7]
 
 
+def green_run(**overrides):
+    """A completed, successful pull_request run of the head's one PR
+    workflow, with `overrides` applied."""
+    return {
+        "id": 1,
+        "path": ".github/workflows/ci.yml",
+        "status": "completed",
+        "conclusion": "success",
+        "event": "pull_request",
+        **overrides,
+    }
+
+
 def contents(path):
     """The head's `.github/workflows` as the contents API serves it."""
     return {
@@ -51,12 +64,26 @@ def contents(path):
     }
 
 
-def wire(monkeypatch, tmp_path, runs, jobs, merged, files=None, body="", issues=None):
+def wire(
+    monkeypatch,
+    tmp_path,
+    runs,
+    jobs,
+    merged,
+    files=None,
+    body="",
+    issues=None,
+    copy="template",
+):
     """Wire up a private, switched-on repo. Its head carries `files`
     (default: one PR workflow), and the API answers with `runs` and
     `jobs`. The PR at the head carries `body`; `issues` maps an issue
     path to the issue the API serves there, or to the HTTP status it
-    refuses the read with. The grace wait after a merge takes no time."""
+    refuses the read with. The grace wait after a merge takes no time.
+    Returns the `gate_merge` module of the gate copy `copy`, wired."""
+    modules = gate_copy(copy)
+    gate_aggregate = modules["gate_aggregate"]
+    gate_merge = modules["gate_merge"]
     monkeypatch.chdir(tmp_path)
     for key, value in {
         "GH_TOKEN": "t",
@@ -100,13 +127,14 @@ def wire(monkeypatch, tmp_path, runs, jobs, merged, files=None, body="", issues=
         "put_json",
         lambda path, body, token: merged.append((path, body)) or 200,
     )
+    return gate_merge
 
 
 def test_run_merges_only_a_green_head(monkeypatch, tmp_path, capsys):
     """The bot takes the aggregate's own verdict. A red `merge approval`
     holds the merge, and the log names it. A green board merges every
     candidate once, by head SHA."""
-    runs = [{"id": 1, "path": ".github/workflows/ci.yml", "status": "completed"}]
+    runs = [green_run()]
     jobs = [{"name": "merge approval", "status": "completed", "conclusion": "success"}]
     merged = []
     wire(monkeypatch, tmp_path, runs, jobs, merged)
@@ -130,18 +158,8 @@ def test_the_newest_run_per_workflow_is_judged_whatever_its_event(
     push's run stays red forever. The bot judges the live run, so it
     merges a PR approved after its last push."""
     runs = [
-        {
-            "id": 1,
-            "path": ".github/workflows/ci.yml",
-            "status": "completed",
-            "event": "pull_request",
-        },
-        {
-            "id": 2,
-            "path": ".github/workflows/ci.yml",
-            "status": "completed",
-            "event": "pull_request_review",
-        },
+        green_run(conclusion="failure"),
+        green_run(id=2, event="pull_request_review"),
     ]
     jobs_by_run = {
         1: [{"name": "merge approval", "conclusion": "failure"}],
@@ -169,7 +187,7 @@ def test_expected_workflows_come_from_the_head_not_the_checkout(monkeypatch, tmp
     checkout = tmp_path / ".github" / "workflows"
     checkout.mkdir(parents=True)
     (checkout / "gone.yml").write_text("on:\n  pull_request:\njobs: {}\n")
-    runs = [{"id": 1, "path": ".github/workflows/ci.yml", "status": "completed"}]
+    runs = [green_run()]
     jobs = [{"name": "test", "conclusion": "success"}]
     merged = []
     wire(monkeypatch, tmp_path, runs, jobs, merged)
@@ -181,7 +199,7 @@ def test_a_refused_merge_names_the_missing_permission(monkeypatch, tmp_path, cap
     """The bot's token may lack contents:write or pull_requests:write.
     GitHub then answers the merge with HTTP 403. The failure names the
     permission first."""
-    runs = [{"id": 1, "path": ".github/workflows/ci.yml", "status": "completed"}]
+    runs = [green_run()]
     jobs = [{"name": "test", "conclusion": "success"}]
     wire(monkeypatch, tmp_path, runs, jobs, [])
 
@@ -238,7 +256,7 @@ def issue(state="open"):
 def wire_closing(monkeypatch, tmp_path, body, issues):
     """A green head whose PR carries `body`. Returns the merges, and the
     PATCHes and POSTs that the bot sends to tickets."""
-    runs = [{"id": 1, "path": ".github/workflows/ci.yml", "status": "completed"}]
+    runs = [green_run()]
     jobs = [{"name": "test", "conclusion": "success"}]
     merged, patched, posted = [], [], []
     wire(monkeypatch, tmp_path, runs, jobs, merged, body=body, issues=issues)

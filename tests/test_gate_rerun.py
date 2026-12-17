@@ -8,6 +8,8 @@ import time
 import pytest
 
 from tests.gate_support import (
+    GATE_COPIES,
+    gate_copy,
     gate_rerun,
 )
 
@@ -157,15 +159,17 @@ class FakeForge:
         return 201
 
 
-def run_job(monkeypatch, forge, sleep=lambda seconds: None):
+def run_job(monkeypatch, forge, sleep=lambda seconds: None, module=gate_rerun):
+    """Run `module`'s `rerun` verb once against `forge`; returns the ids
+    of the runs it re-ran."""
     monkeypatch.setenv("GH_TOKEN", "t")
     monkeypatch.setenv("GITHUB_REPOSITORY", "acme/repo")
     monkeypatch.setenv("HEAD_SHA", SHA)
     monkeypatch.setenv("GATE_WORKFLOW", GATE)
-    monkeypatch.setattr(gate_rerun, "paginate", forge.paginate)
-    monkeypatch.setattr(gate_rerun, "post", forge.post)
+    monkeypatch.setattr(module, "paginate", forge.paginate)
+    monkeypatch.setattr(module, "post", forge.post)
     monkeypatch.setattr(time, "sleep", sleep)
-    assert gate_rerun.run_rerun() == 0
+    assert module.run_rerun() == 0
     return [path.split("/")[-2] for path in forge.reruns]
 
 
@@ -349,3 +353,27 @@ def test_a_refused_re_run_moves_on_to_the_next_candidate(monkeypatch, capsys):
     forge.post = post
     assert run_job(monkeypatch, forge, sleep=no_wait) == ["2"]
     assert "rerun of 1 refused" in capsys.readouterr().out
+
+
+@pytest.fixture(params=sorted(GATE_COPIES))
+def copy(request):
+    """The `gate_rerun` module of each copy the gate ships in."""
+    return gate_copy(request.param)["gate_rerun"]
+
+
+def test_a_gate_run_held_for_approval_is_not_stale(copy):
+    """A fork's held run has not run: re-running it would run a first
+    contributor's code without the approval the run waits for."""
+    runs = [gate_run(1, conclusion="action_required")]
+    assert copy.stale_gate_runs(runs, GATE) == []
+
+
+def test_a_held_gate_run_is_never_re_run(monkeypatch, copy):
+    forge = FakeForge(
+        runs=[
+            gate_run(1, conclusion="action_required"),
+            gate_run(2, conclusion="action_required"),
+        ],
+        pulls_by_head={},
+    )
+    assert run_job(monkeypatch, forge, sleep=no_wait, module=copy) == []

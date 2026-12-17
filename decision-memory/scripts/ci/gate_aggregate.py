@@ -18,6 +18,9 @@ CONTEXT = "ci-ok"
 WORKFLOWS = ".github/workflows"
 # GitHub refuses a status whose description runs past 140 characters.
 DESCRIPTION_LIMIT = 140
+# The conclusion of a run that GitHub holds until a maintainer approves
+# it, as it does a first-time contributor's fork: the run has no jobs.
+HELD = "action_required"
 
 
 def triggers_of(doc):
@@ -51,11 +54,20 @@ def expects_pr_run(text):
 def aggregate_verdict(expected, runs, jobs_of):
     """(pending, failures) over the expected workflows' newest runs.
 
+    A run is green by its own conclusion of success alone, with at least
+    one job, and every job a success. A run held for approval, as GitHub
+    holds a first-time contributor's fork, has completed with the
+    conclusion `action_required` and no jobs: it is pending, first in
+    the list, until it is approved and runs. A run with any other
+    conclusion is a failure, whatever its jobs say: a run cut off before
+    its jobs started shows none of them red. A newer run of the same
+    workflow supersedes it, since `runs` holds the newest run alone.
+
     A workflow with no run is pending while any expected run at the head
-    is unfinished: the first events at a head arrive before every run
-    exists, and that run's completion judges again. Once every expected
-    run is completed, no completion is left to judge again, so a
-    workflow still without a run is a failure: a paths or branches
+    is unfinished or held: the first events at a head arrive before
+    every run exists, and that run's completion judges again. Once every
+    expected run is completed, no completion is left to judge again, so
+    a workflow still without a run is a failure: a paths or branches
     filter that does not match is the likely reason. A later run at the
     head judges again (#406).
 
@@ -63,13 +75,15 @@ def aggregate_verdict(expected, runs, jobs_of):
     that was cancelled or skipped did not pass, and a gate that shrugged
     there would read absence as health.
     """
-    in_flight = any(
-        runs[path]["status"] != "completed" for path in expected if path in runs
+    unfinished = any(
+        runs[path]["status"] != "completed" or runs[path].get("conclusion") == HELD
+        for path in expected
+        if path in runs
     )
-    pending, failures = [], []
+    held, pending, failures = [], [], []
     for path in expected:
         run = runs.get(path)
-        if run is None and in_flight:
+        if run is None and unfinished:
             pending.append(f"{path}: no run for this head SHA yet")
             continue
         if run is None:
@@ -81,12 +95,37 @@ def aggregate_verdict(expected, runs, jobs_of):
         if run["status"] != "completed":
             pending.append(f"{path}: run {run['id']} is {run['status']}")
             continue
-        for job in jobs_of(run["id"]):
-            if job["conclusion"] != "success":
-                failures.append(
-                    f"{path}: job '{job['name']}' concluded {job['conclusion']}"
-                )
-    return pending, failures
+        conclusion = run.get("conclusion")
+        if conclusion == HELD:
+            held.append(
+                f"{path}: run {run['id']} is held: the runs at this head wait "
+                "for approval"
+            )
+            continue
+        failures.extend(run_failures(path, run, conclusion, jobs_of(run["id"])))
+    return held + pending, failures
+
+
+def run_failures(path, run, conclusion, jobs):
+    """The failures of one completed, unheld run of the workflow `path`.
+
+    Returns one item per job whose conclusion is not success. A run that
+    did not succeed while no job says why, or a run without jobs, gives
+    one item that names the run's own conclusion instead. Returns [] for
+    a green run.
+    """
+    failures = [
+        f"{path}: job '{job['name']}' concluded {job['conclusion']}"
+        for job in jobs
+        if job["conclusion"] != "success"
+    ]
+    if failures:
+        return failures
+    if conclusion != "success":
+        return [f"{path}: run {run['id']} concluded {conclusion}"]
+    if not jobs:
+        return [f"{path}: run {run['id']} concluded success with no jobs"]
+    return []
 
 
 def newest_runs(listed):

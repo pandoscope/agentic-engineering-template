@@ -9,10 +9,11 @@
 #
 # The job fires when a run at a PR head completes, a review's run of
 # the CI gate included. It judges the head once with the aggregate's
-# own verdict: every job of every PR workflow succeeded, `merge
-# approval` included. While a run is still to come or in flight it ends
-# at once, and the next run to complete starts it again: no job holds
-# a runner while it waits (#406). On a green head it merges with a
+# own verdict: every run of every PR workflow succeeded with every job,
+# `merge approval` included. While a run is still to come, in flight or
+# held for approval it ends at once, and the next run to complete
+# starts it again: no job holds a runner while it waits (#406). A
+# fork's runs held for approval therefore never merge. On a green head it merges with a
 # merge commit. It never fabricates green. A PR that the
 # gate rejects stays open. The job never merges a draft. On a public
 # repo, or with BOT_MERGE_ENABLED unset, the job says so in one line

@@ -247,6 +247,10 @@ _skip_if_exists:
   # entry would land on the shared Pandoscope entry: no seed there, and
   # the shared entry keeps updating (skills#201).
   - "{% if agentic_subtemplate == 'template' and agentic_project_slug != 'pandoscope' %}docs/glossary/{{ agentic_project_slug }}.md{% endif %}"
+  # The advisory jobs are a repo's own list (#415): which of its jobs
+  # run and show on the pull request without a gate waiting for them.
+  # Seeded empty; stamping again would reset the list on every update.
+  - .github/advisory-jobs.json
   # The drift baseline is a repo's own list of grandfathered findings
   # (#267). The template never renders it; the post-stamp task below
   # writes it once, and only a committed `--write-baseline` shrinks it.

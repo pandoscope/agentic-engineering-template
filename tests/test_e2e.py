@@ -124,6 +124,7 @@ GITHUB_ONLY_FILES = frozenset(
         ".github/workflows/secret-scanning.yml",
         # The event-driven denylist scan of issue/comment payloads (#208).
         ".github/workflows/payload-scan.yml",
+        ".github/advisory-jobs.json",
         ".github/reference-keywords.json",
         # The merge-approval gate (#187): the approver allowlist its
         # check reads.

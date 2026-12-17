@@ -8,7 +8,9 @@ One subcommand per job in ci-ok.yml:
              commit URL or a line starting with the central file's
              `no_commit_marker`, or resolved by the reviewer
   approval   an allowlisted human's latest review APPROVES the current
-             head commit — or the PR is authored by one (#187)
+             head commit — or the PR is authored by one (#187); where
+             the workflow sets RECORD_LANE, a PR that only adds tier-1
+             records passes without one (#410)
   aggregate  every job of every pull_request-triggered workflow on
              this head SHA succeeded — the one required context
   rerun      stale non-green gate runs on this head SHA are re-run in

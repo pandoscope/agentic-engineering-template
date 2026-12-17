@@ -52,6 +52,11 @@ def gate_busy(runs, gate_path):
     )
 
 
+def rerun_candidates(runs, gate_path):
+    """The stale gate runs that the newest gate run supersedes."""
+    raise NotImplementedError
+
+
 def run_head(run):
     """The `owner:branch` a run ran on, as the pulls `head` filter takes
     it, or None when the run names no head branch or head repository.

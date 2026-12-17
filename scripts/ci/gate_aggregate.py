@@ -63,6 +63,26 @@ def aggregate_verdict(expected, runs, jobs_of):
     return pending, failures
 
 
+def newest_runs(listed):
+    """The newest run per workflow path among `listed`, keyed by path."""
+    raise NotImplementedError
+
+
+def expected_workflows(repo, sha, token):
+    """The PR workflows of the head under judgement, read from the head."""
+    raise NotImplementedError
+
+
+def head_verdict(repo, sha, expected, token):
+    """(pending, failures) over the newest runs of `expected` at `sha`."""
+    raise NotImplementedError
+
+
+def commit_status(pending, failures):
+    """The `ci-ok` status that a verdict writes on the head."""
+    raise NotImplementedError
+
+
 def own_verdict(jobs):
     """(pending, failures) over the gate's own run — judged job by job,
     because this run cannot complete while the gate is still inside it.

@@ -7,13 +7,16 @@
 # branch protection, no human holds write to main. THIS job, acting as
 # the release bot, is the one path in.
 #
-# The job fires when the CI gate completes or a review lands. It
-# re-judges the head with the aggregate's own verdict: every job of
-# every PR workflow succeeded, `merge approval` included. It then
-# merges with a merge commit. It never fabricates green. A PR that the
-# gate rejects stays open. The job never merges a draft. On a public
-# repo, or with BOT_MERGE_ENABLED unset, the job says so in one line
-# and does nothing. session-memory does not render it.
+# The job fires when a run of the CI gate completes, a review's run
+# included, and judges that run once (agentic-engineering-template#434).
+# It takes the verdict of the run's `ci-ok` job, which waited for every
+# job of every PR workflow, `merge approval` included, so no job of the
+# bot waits too. It merges the one open pull request on the run's head
+# branch, and only at the head the run judged, with a merge commit. It
+# never fabricates green. A PR that the gate rejects stays open. The
+# job never merges a draft, nor a PR whose runs wait for approval. On a
+# public repo, or with BOT_MERGE_ENABLED unset, the job says so in one
+# line and does nothing. session-memory does not render it.
 #
 # After the merge the job closes the tickets that the PR's body names
 # with CLOSES or FIXES (agentic-engineering-template#386). GitHub
@@ -29,8 +32,6 @@ on:
   workflow_run:
     workflows: ["CI gate"]
     types: [completed]
-  pull_request_review:
-    types: [submitted]
 
 # The job merges with the release-bot token minted below. GitHub then
 # attributes the merge to the bot, and CI runs on main. The default
@@ -40,13 +41,20 @@ permissions:
   actions: read
   pull-requests: read
 
+# One group per head branch, so a pending job replaces only a pending
+# job of the same pull request: two pull requests on one commit sit on
+# two branches, and each keeps its own.
 concurrency:
-  group: bot-merge-{% raw %}${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}{% endraw %}
+  group: bot-merge-{% raw %}${{ github.event.workflow_run.head_repository.full_name }}:${{ github.event.workflow_run.head_branch }}{% endraw %}
   cancel-in-progress: false
 
 jobs:
   merge:
     name: "merge when green"
+    # The events of PR_EVENTS in scripts/ci/gate_rerun.py, which names
+    # this pairing: a run of another event neither starts nor satisfies
+    # a merge (#434).
+    if: contains(fromJSON('["pull_request", "pull_request_review", "pull_request_review_comment"]'), github.event.workflow_run.event)
     runs-on: {{ agentic_actions_runner }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
@@ -54,9 +62,9 @@ jobs:
       # The token asks for exactly what the job needs, so an
       # installation that lacks one fails the minting, and GitHub names
       # the permission (agentic-engineering-template#386):
-      #   contents: write       the merge, and the workflow files at the head
+      #   contents: write       the merge
       #   pull-requests: write  the merge, and the head's pull request
-      #   actions: read         the runs and jobs at the head (#280)
+      #   actions: read         the gate run and its jobs (#280)
       #   issues: write         reading, closing and commenting on the
       #                         tickets that the PR closes
       # No `owner` or `repositories` input: the token stays minted for
@@ -75,7 +83,7 @@ jobs:
       - name: Merge the PR at this head once every PR workflow is green
         env:
           GH_TOKEN: {% raw %}${{ steps.app-token.outputs.token }}{% endraw %}
-          HEAD_SHA: {% raw %}${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}{% endraw %}
+          GATE_RUN_ID: {% raw %}${{ github.event.workflow_run.id }}{% endraw %}
           REPO_PRIVATE: {% raw %}${{ github.event.repository.private }}{% endraw %}
           BOT_MERGE_ENABLED: {% raw %}${{ vars.BOT_MERGE_ENABLED }}{% endraw %}
           REFERENCE_KEYWORDS: .github/reference-keywords.json

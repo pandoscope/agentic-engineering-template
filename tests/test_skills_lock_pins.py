@@ -36,13 +36,11 @@ def _entries_without_a_commit(lock_path: Path) -> list[str]:
     )
 
 
-@pytest.mark.xfail(strict=True, reason="red: #57 pin the lock by commit")
 def test_every_entry_of_the_root_lock_names_a_commit() -> None:
     lock_path = PROJECT_ROOT / "skills-lock.json"
     assert _entries_without_a_commit(lock_path) == []
 
 
-@pytest.mark.xfail(strict=True, reason="red: #57 pin the lock by commit")
 @pytest.mark.parametrize("kind", ["code", "docs"])
 def test_every_entry_of_the_rendered_lock_names_a_commit(
     tmp_path: Path,

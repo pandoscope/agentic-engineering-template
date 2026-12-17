@@ -169,7 +169,6 @@ def _assert_tree(root: Path, expected: frozenset[str]) -> None:
     assert not missing, f"Expected files missing: {sorted(missing)}"
 
 
-@pytest.mark.xfail(strict=True, reason="red: #57 install with --frozen-lockfile")
 def test_the_stamp_installs_a_fixed_skills_version_with_a_frozen_lock() -> None:
     """Why: the comment above the task in copier.yml."""
     config = yaml.safe_load((PROJECT_ROOT / "copier.yml").read_text())

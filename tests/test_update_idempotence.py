@@ -168,7 +168,6 @@ def test_a_skill_pinned_behind_its_default_branch_survives_copy_and_update(
     )
 
 
-@pytest.mark.xfail(strict=True, reason="red: #57 install with --frozen-lockfile")
 def test_a_hash_that_does_not_match_its_ref_fails_the_copy(
     tmp_path: Path,
     base_answers: dict[str, str],

@@ -27,6 +27,7 @@ import record_core  # noqa: E402  (path bootstrap above)
 
 STATE_FILE = ".recorder-session.json"
 VALIDATOR_RELPATH = Path(".github") / "guards" / "decision_validator.py"
+STORE_CONFIG_RELPATH = Path(".github") / "store" / "config.py"
 GITHUB_URL_RE = re.compile(
     r"github\.com[:/](?P<owner>[^/]+)/(?P<repo>[^/]+?)(?:\.git)?/?$"
 )
@@ -85,6 +86,31 @@ def load_validator(repo_dir: Path):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def load_store_config(repo_dir: Path) -> dict:
+    """Load the store's `store.config.json` through its vendored reader.
+
+    The reader is the one the guards use, so the recorder and the
+    guards hold one budget. Raises SystemExit when the reader is
+    missing or the config is invalid.
+    """
+    path = repo_dir / STORE_CONFIG_RELPATH
+    if not path.exists():
+        raise fail(
+            f"vendored store config reader missing at {path} — the data repo "
+            "must vendor the decision-memory subtemplate (copier update from "
+            "the agentic-engineering-template decision-memory subtemplate)"
+        )
+    spec = importlib.util.spec_from_file_location("store_config", path)
+    if spec is None or spec.loader is None:
+        raise fail(f"cannot import the store config reader from {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    try:
+        return module.load_config(str(repo_dir))
+    except module.ConfigError as exc:
+        raise fail(str(exc)) from exc
 
 
 def load_corpus(repo_dir: Path) -> dict[str, dict]:

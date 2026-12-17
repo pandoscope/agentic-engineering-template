@@ -4,7 +4,8 @@ Copier-vendored from the agentic-engineering-template guard
 subtemplate — change it there, pull via `copier update`.
 
 Reads the records the session branch added, bumps the counter of every
-rule a preference-driven record cited, and opens the PR — or prints the
+rule a preference-driven record cited, and opens the PR — through
+`gh pr create`, else through the forge's REST interface — or prints the
 handoff when nothing in the environment can open one.
 """
 
@@ -104,8 +105,12 @@ def confirm_preferences(
             _bump_cited_rule(repo_dir, validator, rule, today, independent=independent)
 
 
-def open_pr(branch: str, title: str, body: str) -> None:
-    """Open the session's PR, or print the handoff when nothing can."""
+def open_pr(branch: str, base: str, title: str, body: str) -> None:
+    """Open the session's PR from ``branch`` into ``base``.
+
+    Tries `gh pr create`, then the forge's REST interface through
+    `gh api`. Prints the PR's URL, or the handoff when neither opens it.
+    """
     url = os.environ.get("DECISION_MEMORY_URL", "")
     slug = github_slug(url)
     if slug and shutil.which("gh"):
@@ -129,8 +134,44 @@ def open_pr(branch: str, title: str, body: str) -> None:
         if result.returncode == 0:
             print(result.stdout.strip())
             return
+        # DECISION:FALLBACK — missing: `gh pr create`, which goes through
+        # GraphQL and which a cloud session refuses. In its place: the
+        # same PR through the forge's REST interface, `gh api`; where
+        # that is refused too, the handoff below. The session is told on
+        # stderr which call failed and why. Tests:
+        # tests/test_record_submit_rest.py.
         print(
-            f"gh pr create failed ({result.stderr.strip()}) — falling back to handoff.",
+            f"gh pr create failed ({result.stderr.strip()}) — opening the PR "
+            "through the REST interface.",
+            file=sys.stderr,
+        )
+        rest = subprocess.run(
+            [
+                "gh",
+                "api",
+                "--method",
+                "POST",
+                f"repos/{slug}/pulls",
+                "-f",
+                f"title={title}",
+                "-f",
+                f"head={branch}",
+                "-f",
+                f"base={base}",
+                "-f",
+                f"body={body}",
+                "--jq",
+                ".html_url",
+            ],
+            capture_output=True,
+            text=True,
+        )
+        if rest.returncode == 0:
+            print(rest.stdout.strip())
+            return
+        print(
+            f"gh api POST repos/{slug}/pulls failed ({rest.stderr.strip()}) — "
+            "falling back to handoff.",
             file=sys.stderr,
         )
 

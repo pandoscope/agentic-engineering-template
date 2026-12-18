@@ -110,7 +110,13 @@ jobs:
         env:
           GH_TOKEN: {% raw %}${{ github.token }}{% endraw %}
           MERGE_APPROVERS: .github/merge-approvers.json
-        run: python3 scripts/ci/check_gate.py approval
+{% if agentic_subtemplate == 'decision-memory' %}          # A session branch of this decision store needs no approving
+          # review: the merge bot merges its PR once the session marks
+          # it ready (#446). The prefix mirrors the branch name that
+          # `tools/record.py open` gives a session; change both
+          # together.
+          APPROVAL_EXEMPT_HEAD_PREFIX: session/
+{% endif %}        run: python3 scripts/ci/check_gate.py approval
 
 {% endif %}  ci-ok:
     name: "ci-ok"

@@ -239,6 +239,9 @@ def cmd_open(args: argparse.Namespace) -> int:
     run_git(repo_dir, "fetch", "--quiet", "origin", base)
     base_ref = f"origin/{base}"
     base_commit = run_git(repo_dir, "rev-parse", base_ref).strip()
+    # The prefix mirrors APPROVAL_EXEMPT_HEAD_PREFIX in
+    # .github/workflows/ci-ok.yml, which exempts a session's PR from the
+    # approving review (#446); change both together.
     branch = "session/" + now.strftime("%Y%m%dT%H%M%SZ")
     run_git(repo_dir, "checkout", "--quiet", "-b", branch, base_ref)
 

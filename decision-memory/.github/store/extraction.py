@@ -90,7 +90,13 @@ PREFERENCE_DRIVEN = "preference-driven"
 # reliability is the entire reason this is a commit and not a file.
 EXTRACTION_PREFIX = "pref-extract:"
 
-# The record field that marks a promotion session's record.
+# The record field that marks a promotion session's record. The grilling
+# skill's promotion step writes it as `"promotion_session": true` on each
+# record of the session that puts the pass's candidates to the principal.
+# DECISION: the mark is a record field, not a commit trailer. Records keep
+# every field `record.py` is handed, so the grilling skill writes it with no
+# change to the store's tools, and it survives a rebase of the pull request,
+# which a mark naming the pass commit's SHA would not.
 PROMOTION_MARK = "promotion_session"
 
 # git log --grep is a POSIX BASIC regex over the whole message. Written
@@ -369,6 +375,11 @@ def check_pass(base: str, root: str = ".") -> list[str]:
     1. A branch that adds records contains a `pref-extract:` commit.
     2. No record is added AFTER it. Extraction is the last step of the
        pass; a record landing later is a record the pass never saw.
+       The exception is a record of the promotion session, marked
+       `"promotion_session": true`: it is a verdict on the pass's own
+       candidates, and the `pref-promote:` commits carry its outcome, so
+       it needs no second extraction pass. The pass must be one of this
+       PR's commits; a pass on the base exempts nothing.
 
     A branch that adds no records needs no pass and is not checked —
     running extraction there is allowed, just never required.
@@ -387,7 +398,11 @@ def check_pass(base: str, root: str = ".") -> list[str]:
             "it was skipped"
         ]
 
-    late = added_since(pass_sha, root)
+    late = {
+        record_id
+        for record_id in added_since(pass_sha, root)
+        if not is_promotion_record(record_id, root)
+    }
     if late:
         return [
             f"{len(late)} record(s) were added after the {EXTRACTION_PREFIX} "
@@ -395,6 +410,27 @@ def check_pass(base: str, root: str = ".") -> list[str]:
             "the last step of the pass, so re-run it and re-commit"
         ]
     return []
+
+
+def is_promotion_record(record_id: str, root: str = ".") -> bool:
+    """Does the record at HEAD carry the promotion session's mark?
+
+    Only the JSON value `true` is the mark. A record that is missing at
+    HEAD, does not parse, or holds any other value is no promotion
+    record, and the guard fails it as any late record.
+    """
+    result = subprocess.run(
+        ["git", "-C", root, "show", f"HEAD:{DECISIONS_DIR}/{record_id}.json"],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        return False
+    try:
+        record = json.loads(result.stdout)
+    except json.JSONDecodeError:
+        return False
+    return isinstance(record, dict) and record.get(PROMOTION_MARK) is True
 
 
 def _git(*args: str) -> str:

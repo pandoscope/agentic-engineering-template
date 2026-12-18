@@ -58,6 +58,10 @@ CI rejects the PR if any of these break.
 - **The pass commit comes last.** A PR adding records must contain a
   `pref-extract:` commit with no record added after it; a record
   landing later is one the pass never saw. CI checks positionally.
+  The promotion session that puts this pass's candidates to the
+  principal records after the pass, on the same PR, each record marked
+  `"promotion_session": true`. CI exempts those records: they are
+  verdicts on the pass's candidates and need no second extraction pass.
 
 ## Procedure
 
@@ -193,7 +197,9 @@ found, what was left unexplained. Nothing parses it; it is for whoever
 reads the log.
 
 This commit must come **after** every record in the PR; CI fails a
-record added after it.
+record added after it, unless the record is marked
+`"promotion_session": true`. Only the promotion session that follows
+this pass writes that mark.
 
 ### 5. Write the rest of the PR description
 

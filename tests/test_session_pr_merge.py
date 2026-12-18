@@ -47,7 +47,6 @@ def approval_env(dst_path: Path) -> dict[str, str]:
     return step["env"]
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_a_decision_store_exempts_its_session_branches(tmp_path: Path) -> None:
     dst_path = render(tmp_path, {"agentic_subtemplate": "decision-memory"})
     assert approval_env(dst_path)["APPROVAL_EXEMPT_HEAD_PREFIX"] == "session/"
@@ -65,7 +64,6 @@ def test_a_template_repo_exempts_no_branch(
     assert "APPROVAL_EXEMPT_HEAD_PREFIX" not in approval_env(dst_path)
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_the_exempt_prefix_is_the_one_the_recorder_opens_branches_with(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

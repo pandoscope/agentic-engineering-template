@@ -4,7 +4,6 @@ approves the current head commit, or authored the PR (#187).
 
 import json
 
-import pytest
 
 from tests.gate_support import (
     gate_approval,
@@ -106,32 +105,27 @@ def pull(ref, head_repo=STORE, base_repo=STORE, author="session-user"):
     }
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_a_session_branch_of_the_store_is_exempt():
     assert gate_approval.session_exempt(pull("session/20261217T120000Z"), "session/")
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_another_branch_of_the_store_is_not_exempt():
     assert not gate_approval.session_exempt(pull("claude/446-x"), "session/")
     assert not gate_approval.session_exempt(pull("template-update"), "session/")
     assert not gate_approval.session_exempt(pull("sessions/x"), "session/")
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_a_session_branch_of_a_fork_is_not_exempt():
     pr = pull("session/20261217T120000Z", head_repo="stranger/decision-memory")
     assert not gate_approval.session_exempt(pr, "session/")
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_a_deleted_head_repository_is_not_exempt():
     pr = pull("session/20261217T120000Z")
     pr["head"]["repo"] = None
     assert not gate_approval.session_exempt(pr, "session/")
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_no_prefix_exempts_nothing():
     assert not gate_approval.session_exempt(pull("session/20261217T120000Z"), "")
 
@@ -155,7 +149,6 @@ def run_gate(monkeypatch, tmp_path, pr, prefix):
     return gate_approval.run_approval()
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_the_gate_passes_a_store_session_pr_without_a_review(
     monkeypatch, tmp_path, capsys
 ):

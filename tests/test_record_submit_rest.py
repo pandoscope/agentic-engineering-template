@@ -135,7 +135,6 @@ def typed_fields(call: list[str]) -> dict[str, str]:
     return dict(pair.split("=", 1) for pair in pairs)
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_submit_opens_the_pr_as_a_draft_through_gh_pr_create(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -146,7 +145,6 @@ def test_submit_opens_the_pr_as_a_draft_through_gh_pr_create(
     assert "--draft" in create
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_submit_opens_the_pr_as_a_draft_through_rest(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -156,7 +154,6 @@ def test_submit_opens_the_pr_as_a_draft_through_rest(
     assert "draft" not in fields(call)
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_the_handoff_asks_for_a_draft(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
 ) -> None:

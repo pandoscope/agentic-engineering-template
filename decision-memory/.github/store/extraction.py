@@ -90,6 +90,9 @@ PREFERENCE_DRIVEN = "preference-driven"
 # reliability is the entire reason this is a commit and not a file.
 EXTRACTION_PREFIX = "pref-extract:"
 
+# The record field that marks a promotion session's record.
+PROMOTION_MARK = "promotion_session"
+
 # git log --grep is a POSIX BASIC regex over the whole message. Written
 # literally rather than through re.escape, which emits `\-` — undefined
 # in BRE, where a stray backslash-punctuation is not portably a literal.

@@ -1,5 +1,6 @@
 """The `approval` subcommand: an allowlisted human's latest review
-APPROVES the current head commit — or the PR is authored by one (#187).
+APPROVES the current head commit — or the PR is authored by one (#187),
+or it is a decision store's session PR (#446).
 """
 
 import json
@@ -41,7 +42,12 @@ def session_exempt(pr, prefix):
     False otherwise: a fork's branch is no session's branch, whatever
     its name.
     """
-    raise NotImplementedError
+    if not prefix:
+        return False
+    if not pr["head"]["ref"].startswith(prefix):
+        return False
+    head_repo = pr["head"].get("repo") or {}
+    return head_repo.get("full_name") == pr["base"]["repo"]["full_name"]
 
 
 def approval_violations(reviews, approvers, author, labels, head_sha):
@@ -118,6 +124,17 @@ def run_approval():
     with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as handle:
         event = json.load(handle)
     pr = live_pr(event["pull_request"], token)
+    # DECISION: an unset prefix exempts nothing. Only a decision store
+    # renders it (ci-ok.yml), so a template repo and an evidence store
+    # keep the approval on every branch without saying anything (#446).
+    prefix = os.environ.get("APPROVAL_EXEMPT_HEAD_PREFIX", "")
+    if session_exempt(pr, prefix):
+        print(
+            f"{pr['head']['ref']} is a session branch of this decision store: "
+            "it needs no approving review; the merge bot merges it once it "
+            "is no draft and every other job succeeded (#446)."
+        )
+        return 0
     reviews = paginate(f"/repos/{repo}/pulls/{pr['number']}/reviews", token)
     problems, escaped = approval_violations(
         reviews,

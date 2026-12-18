@@ -27,6 +27,23 @@ def latest_reviews(reviews):
     return current
 
 
+def session_exempt(pr, prefix):
+    """Does `prefix` exempt this PR from the approval (#446)?
+
+    Params:
+    - pr: the pull request as the REST API returns it; read are
+      `head.ref`, `head.repo.full_name` and `base.repo.full_name`.
+    - prefix: the branch prefix of the PRs that need no approving
+      review, `session/` in a decision store; "" exempts nothing.
+
+    Returns True when `prefix` is non-empty, the head branch starts
+    with it, and the head branch lives in the base repository. Returns
+    False otherwise: a fork's branch is no session's branch, whatever
+    its name.
+    """
+    raise NotImplementedError
+
+
 def approval_violations(reviews, approvers, author, labels, head_sha):
     """Why the PR lacks a current human approval, and whether the
     escape held.

@@ -365,16 +365,19 @@ Every other file of the store links here and says nothing more about it.
 - Agents write candidate rules to `proposals/<YYYY-MM-DD>-<slug>.md`, one rule per file.
   Merging a proposal file is NOT promotion.
 - An agent writes the `pref-promote` commit with `python tools/record.py promote`,
-  and the principal's approving review on its pull request is the promotion.
+  and the principal's verdict in the session is the promotion.
 - The verb refuses a rule that would push the rendered set over the store's token budget,
   and then writes, commits and pushes nothing.
-- The `merge approval` check verifies that review.
 - The commit lands on the session's pull request, beside the records the verdict came from.
 - A record that holds `"session": null` does not show which session wrote it,
   so on an older branch with such a record the verb refuses.
   `--override "<sentence>"` lets the promotion through.
   The sentence is the principal's own, passed word for word from chat, and an empty one is refused.
   The override does not cover a record that names another session.
+- `record.py submit` opens the session's pull request as a draft,
+  and the session marks it ready for review when its Promote step is through.
+  The merge bot then merges it once every check is green;
+  the pull request needs no approving review.
 
 ## Ingestion gate
 
@@ -464,7 +467,7 @@ commit:
 
 - `decision(<project>): <slug> — <chosen>`
 - `pref-proposal: <rule>`
-- `pref-promote: <rule>` (written by an agent, approved by the principal)
+- `pref-promote: <rule>` (written by an agent, ruled by the principal in the session)
 - `pref-confirm: <rule> (n=<count>)` (counter bump)
 - `pref-compact: <summary>` (compaction of the active set)
 - `pref-drift: <summary>` (a rule the records contradict)

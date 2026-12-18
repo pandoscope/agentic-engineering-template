@@ -97,7 +97,6 @@ def _flat(path: Path) -> str:
     return " ".join(text.split())
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_the_conventions_make_the_verdict_in_the_session_the_promotion() -> None:
     """#446: the principal's verdict in the session is the promotion,
     and the session's pull request merges without an approving review."""
@@ -112,7 +111,6 @@ def test_the_conventions_make_the_verdict_in_the_session_the_promotion() -> None
     assert "approved by the principal" not in text
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_the_conventions_say_how_the_session_pr_merges() -> None:
     text = _flat(CONVENTIONS)
     assert "`record.py submit` opens the session's pull request as a draft" in text

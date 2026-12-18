@@ -14,7 +14,8 @@ layer adds the PR-level rules the preference-set lifecycle needs.
    purely positional — nothing to enumerate, nothing to keep in sync
    with the diff, nothing copyable from another branch. A pass that
    found nothing still commits; omitting it is the one thing that
-   fails.
+   fails. A record marked `"promotion_session": true` may follow the
+   pass: it rules on the pass's candidates (`extraction.check_pass`).
 
 Then the three rules the compaction flow needs:
 

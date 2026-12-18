@@ -120,3 +120,48 @@ def test_submit_uses_gh_pr_create_where_it_works(
     )
     assert rest_calls(calls) == []
     assert "https://github.com/acme/decision-memory/pull/6" in capsys.readouterr().out
+
+
+# The session's PR is a draft from its opening on (#446): in a decision
+# store the merge bot merges a ready, green session PR without a review,
+# so a PR opened ready would merge before its Extract, Ask and Promote
+# steps ran.
+
+
+def typed_fields(call: list[str]) -> dict[str, str]:
+    """The `-F key=value` fields of one `gh api` call, which `gh` sends
+    as JSON booleans, numbers or null rather than strings."""
+    pairs = [call[i + 1] for i, arg in enumerate(call) if arg in ("-F", "--field")]
+    return dict(pair.split("=", 1) for pair in pairs)
+
+
+@pytest.mark.xfail(strict=True, reason="red")
+def test_submit_opens_the_pr_as_a_draft_through_gh_pr_create(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, branch, calls = submit_session(
+        tmp_path, monkeypatch, FAKE_GH_PR_CREATE="ok", FAKE_GH_API="ok"
+    )
+    [create] = [call for call in calls if call[:2] == ["pr", "create"]]
+    assert "--draft" in create
+
+
+@pytest.mark.xfail(strict=True, reason="red")
+def test_submit_opens_the_pr_as_a_draft_through_rest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, branch, calls = submit_session(tmp_path, monkeypatch, FAKE_GH_API="ok")
+    [call] = rest_calls(calls)
+    assert typed_fields(call)["draft"] == "true"
+    assert "draft" not in fields(call)
+
+
+@pytest.mark.xfail(strict=True, reason="red")
+def test_the_handoff_asks_for_a_draft(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """A PR opened by hand from the handoff is a draft too."""
+    submit_session(tmp_path, monkeypatch)
+    out = capsys.readouterr().out
+    assert "PR handoff" in out
+    assert "as a draft" in out

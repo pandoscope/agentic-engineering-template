@@ -27,8 +27,8 @@ Verbs:
            preference-set pair (schema, mirror, token budget)
   submit   compute two-stream hit rates (refined and near-tie
            bucketed separately), auto-bump pref-confirm counters for
-           clean preference-driven hits, push, open the PR (or emit
-           the managed-environment handoff)
+           clean preference-driven hits, push, open the PR as a
+           draft (or emit the managed-environment handoff)
   propose  write a preference-rule proposal file with its commit
   promote  write one rule into the active set at a given position,
            with its id, render preferences.txt, and commit it as
@@ -531,7 +531,7 @@ def main(argv: list[str] | None = None) -> int:
     p_check = sub.add_parser("check", help="validate the whole corpus")
     p_check.set_defaults(func=cmd_check)
 
-    p_submit = sub.add_parser("submit", help="push and open the session PR")
+    p_submit = sub.add_parser("submit", help="push and open the session PR as a draft")
     p_submit.set_defaults(func=cmd_submit)
 
     p_propose = sub.add_parser("propose", help="propose a preference rule")

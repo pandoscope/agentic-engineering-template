@@ -68,6 +68,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from promotion_mark import is_marked, is_promotion_record  # noqa: E402  (path bootstrap above)
+
 DECISIONS_DIR = "decisions"
 
 # Read for the conflict tally only; schema and mirror are the guards'
@@ -89,15 +91,6 @@ PREFERENCE_DRIVEN = "preference-driven"
 # typed event that cannot be produced by accident — detection
 # reliability is the entire reason this is a commit and not a file.
 EXTRACTION_PREFIX = "pref-extract:"
-
-# The record field that marks a promotion session's record. The grilling
-# skill's promotion step writes it as `"promotion_session": true` on each
-# record of the session that puts the pass's candidates to the principal.
-# DECISION: the mark is a record field, not a commit trailer. Records keep
-# every field `record.py` is handed, so the grilling skill writes it with no
-# change to the store's tools, and it survives a rebase of the pull request,
-# which a mark naming the pass commit's SHA would not.
-PROMOTION_MARK = "promotion_session"
 
 # git log --grep is a POSIX BASIC regex over the whole message. Written
 # literally rather than through re.escape, which emits `\-` — undefined
@@ -305,6 +298,13 @@ def build_batch(
     feeds the conflict tally; without it the tally is empty and only
     the raw in-scope contests are reported.
     """
+    # DECISION: a promotion session's record leaves the batch whole — no
+    # scope, no queue, no history, no tally. It rules on an earlier pass's
+    # candidates and the `pref-promote:` commits carry its outcome, so no
+    # pass reads it (decision-memory#102, aet#445).
+    marked = {str(record.get("id") or "") for record in records if is_marked(record)}
+    records = [record for record in records if not is_marked(record)]
+    scope = scope - marked
     in_scope = [r for r in records if str(r.get("id") or "") in scope]
     history = [r for r in records if str(r.get("id") or "") not in scope]
 
@@ -401,7 +401,7 @@ def check_pass(base: str, root: str = ".") -> list[str]:
     late = {
         record_id
         for record_id in added_since(pass_sha, root)
-        if not is_promotion_record(record_id, root)
+        if not is_promotion_record(f"{DECISIONS_DIR}/{record_id}.json", root)
     }
     if late:
         return [
@@ -410,27 +410,6 @@ def check_pass(base: str, root: str = ".") -> list[str]:
             "the last step of the pass, so re-run it and re-commit"
         ]
     return []
-
-
-def is_promotion_record(record_id: str, root: str = ".") -> bool:
-    """Does the record at HEAD carry the promotion session's mark?
-
-    Only the JSON value `true` is the mark. A record that is missing at
-    HEAD, does not parse, or holds any other value is no promotion
-    record, and the guard fails it as any late record.
-    """
-    result = subprocess.run(
-        ["git", "-C", root, "show", f"HEAD:{DECISIONS_DIR}/{record_id}.json"],
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        return False
-    try:
-        record = json.loads(result.stdout)
-    except json.JSONDecodeError:
-        return False
-    return isinstance(record, dict) and record.get(PROMOTION_MARK) is True
 
 
 def _git(*args: str) -> str:
@@ -538,9 +517,18 @@ def added_since(
 
 
 def scope_ids(root: str = ".") -> tuple[set[str], str | None]:
-    """The records this pass must act on, and the watermark it used."""
+    """The records this pass must act on, and the watermark it used.
+
+    A record marked `"promotion_session": true` is left out, also when
+    it was added after the watermark: it needs no extraction pass.
+    """
     watermark = last_extraction_commit("HEAD", root)
-    return added_since(watermark, root), watermark
+    scope = {
+        record_id
+        for record_id in added_since(watermark, root)
+        if not is_promotion_record(f"{DECISIONS_DIR}/{record_id}.json", root)
+    }
+    return scope, watermark
 
 
 def load_records(root: str = ".") -> list[dict]:

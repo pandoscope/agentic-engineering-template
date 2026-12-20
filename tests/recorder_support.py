@@ -37,6 +37,9 @@ if args[:2] == ["pr", "create"]:
         sys.exit(0)
     print("HTTP 403: GitHub GraphQL is not available", file=sys.stderr)
     sys.exit(1)
+if args[:1] == ["api"] and "FAKE_GH_OPEN_PULLS" in os.environ and "/pulls?" in args[1]:
+    print(os.environ["FAKE_GH_OPEN_PULLS"])
+    sys.exit(0)
 if args[:1] == ["api"] and os.environ.get("FAKE_GH_API") == "ok":
     print("https://github.com/acme/decision-memory/pull/7")
     sys.exit(0)
@@ -114,7 +117,9 @@ def install_fake_gh(tmp_path: Path, monkeypatch, **behaviour: str) -> Path:
 
     Every call appends its argv, as JSON, one line each. `pr create`
     and `api` are refused unless `behaviour` sets `FAKE_GH_PR_CREATE`
-    or `FAKE_GH_API` to "ok"; every other call is refused.
+    or `FAKE_GH_API` to "ok"; an `api` call that lists pulls prints
+    `FAKE_GH_OPEN_PULLS` when `behaviour` sets it; every other call is
+    refused.
     """
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()

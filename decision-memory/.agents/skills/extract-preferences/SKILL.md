@@ -55,9 +55,10 @@ CI rejects the PR if any of these break.
   `pref-confirm` counter bumps.
 - **One outcome per pattern.** Confirm, flag drift, or propose — never
   two, never a silent overwrite of a rule the records contradict.
-- **The pass commit comes last.** A PR adding records must contain a
-  `pref-extract:` commit with no record added after it; a record
-  landing later is one the pass never saw. CI checks positionally.
+- **The pass commit follows the session's records.** A PR adding
+  records must contain a `pref-extract:` commit with no record added
+  after it; a record landing later is one the pass never saw. CI checks
+  positionally.
   The promotion session that puts this pass's candidates to the
   principal records after the pass, on the same PR, each record marked
   `"promotion_session": true`. CI exempts those records: they are
@@ -199,10 +200,9 @@ watermark. Put the detail in the body — records covered, what was
 found, what was left unexplained. Nothing parses it; it is for whoever
 reads the log.
 
-This commit must come **after** every record in the PR; CI fails a
-record added after it, unless the record is marked
-`"promotion_session": true`. Only the promotion session that follows
-this pass writes that mark.
+This commit must come **after** every record of the session.
+The promotion session that follows this pass marks its records
+`"promotion_session": true`; CI fails any other record added after it.
 
 ### 5. Write the rest of the PR description
 

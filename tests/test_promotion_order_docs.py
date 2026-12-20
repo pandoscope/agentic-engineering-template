@@ -50,3 +50,19 @@ def test_close_the_pass_says_what_follows_and_what_precedes_the_pass_commit():
         "marked records and its `pref-promote:` commits follow the pass commit"
         in section
     )
+
+
+def test_the_invariant_is_headed_by_what_the_pass_commit_follows():
+    """review_spec-fidelity_sonnet_aet450_2 finding 1: the pass commit no longer comes last."""
+    text = EXTRACTION_SKILL.read_text(encoding="utf-8")
+    assert "**The pass commit comes last.**" not in text
+    assert "**The pass commit follows the session's records.**" in text
+
+
+def test_close_the_pass_ends_on_every_record_of_the_session():
+    """review_spec-fidelity_sonnet_aet450_2 finding 1: § 4's last paragraph."""
+    section = _close_the_pass_section()
+    assert "after every record in the PR" not in section
+    last_paragraph = section.rsplit("``` ", 1)[1].split("reads the log. ", 1)[1]
+    assert "must come **after** every record of the session" in last_paragraph
+    assert "CI fails any other record added after it" in last_paragraph

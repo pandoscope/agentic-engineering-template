@@ -33,8 +33,8 @@ def promotion_branch(repo_dir: Path, state: dict) -> str:
     Params: ``repo_dir`` is the store checkout; ``state`` is the session
     state ``record.py open`` wrote.
     Returns the branch name when it is the branch the state file names,
-    or an older session branch whose records this session wrote and
-    whose pull request is open.
+    or an older session branch whose pull request is open and whose
+    records, if it adds any, this session wrote.
     Raises SystemExit, naming the branch and the reason, for any other
     branch, and when the forge cannot say whether the pull request is
     open.
@@ -50,7 +50,7 @@ def promotion_branch(repo_dir: Path, state: dict) -> str:
         )
     session = state.get("session")
     writers = record_sessions(repo_dir, branch)
-    if not session or writers != {session}:
+    if not session or not writers <= {session}:
         raise fail(
             f"{repo_dir} is on {branch!r}, whose records name the session(s) "
             f"{sorted(map(str, writers))}, not only this session {session!r} — "

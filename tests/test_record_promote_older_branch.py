@@ -3,8 +3,8 @@
 One session opens several branches over its life, and the state file
 names only its newest. The backlog promotes on the pull request whose
 records the verdict came from, so the verb accepts a checkout on any
-session branch whose records this session wrote and whose pull request
-is open, and refuses every other.
+session branch whose pull request is open and whose records, if it adds
+any, this session wrote, and refuses every other.
 """
 
 from __future__ import annotations
@@ -214,3 +214,59 @@ def test_promote_still_refuses_a_branch_that_is_no_session_branch(
     with pytest.raises(SystemExit) as refusal:
         promote(recorder)
     assert "'main'" in str(refusal.value)
+
+
+@pytest.fixture
+def older_branch_without_records(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """A session that opened `session/20261216T151324Z` and recorded nothing
+    there, then opened `session/20261217T113545Z`, and is checked out on the
+    older one again.
+
+    Returns ``(recorder, store, older)``.
+    """
+    store = make_store(tmp_path, ACTIVE)
+    monkeypatch.setenv("DECISION_MEMORY_URL", STORE_URL)
+    monkeypatch.delenv("CLAUDE_SESSION_ID", raising=False)
+    recorder = load_module(
+        f"empty_branch_recorder_{tmp_path.name}", store / "tools" / "record.py"
+    )
+    utc = dt.timezone.utc
+    older = open_branch(
+        recorder,
+        monkeypatch,
+        dt.datetime(2026, 12, 16, 15, 13, 24, tzinfo=utc),
+        SESSION,
+    )
+    open_branch(
+        recorder,
+        monkeypatch,
+        dt.datetime(2026, 12, 17, 11, 35, 45, tzinfo=utc),
+        SESSION,
+    )
+    record_one(recorder, tmp_path, "newer-branch")
+    git(store, "checkout", "--quiet", older)
+    return recorder, store, older
+
+
+def test_promote_lands_on_an_older_branch_without_records(
+    older_branch_without_records, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No record names another session, so the branch passes as this session's."""
+    recorder, store, older = older_branch_without_records
+    install_fake_gh(tmp_path, monkeypatch, FAKE_GH_OPEN_PULLS="1")
+    promote(recorder)
+    assert git(store, "rev-parse", "--abbrev-ref", "HEAD").strip() == older
+    assert git(store, "log", "-1", "--format=%s").strip() == f"pref-promote: {RULE}"
+
+
+def test_promote_refuses_an_older_branch_without_records_and_without_an_open_pull_request(
+    older_branch_without_records, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    recorder, store, older = older_branch_without_records
+    install_fake_gh(tmp_path, monkeypatch, FAKE_GH_OPEN_PULLS="0")
+    head = git(store, "rev-parse", "HEAD")
+    with pytest.raises(SystemExit) as refusal:
+        promote(recorder)
+    assert older in str(refusal.value)
+    assert "open pull request" in str(refusal.value)
+    assert git(store, "rev-parse", "HEAD") == head

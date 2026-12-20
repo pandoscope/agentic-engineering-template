@@ -184,8 +184,11 @@ moves a rule.
 
 ### 4. Close the pass
 
-The last commit of the PR, after every proposal, drift flag and counter
-bump has landed:
+The pass commit follows every record of the session and every
+proposal, drift flag and counter bump.
+The promotion session's marked records and its `pref-promote:` commits
+follow the pass commit.
+Commit the pass:
 
 ```bash
 git commit --allow-empty -m "pref-extract: 4 records — 1 proposal, 1 unexplained"

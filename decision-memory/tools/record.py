@@ -35,7 +35,9 @@ Verbs:
            `pref-promote:` quoting the verdict and naming the session
            link (docs/conventions.md § Promotion)
            (refused, nothing written, when the rendered set would
-           exceed the store's token budget)
+           exceed the store's token budget). It writes on the branch
+           `open` made last, or on an older branch of the same session
+           whose pull request is open
 
 Configuration: DECISION_MEMORY_URL (full git URL of the data repo;
 never commit it anywhere public).
@@ -72,6 +74,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import record_core  # noqa: E402  (path bootstrap above)
 
+from record_branch import promotion_branch  # noqa: E402
 from record_confirm import (  # noqa: E402
     build_pr_body,
     session_hit_rates,
@@ -459,21 +462,17 @@ def cmd_propose(args: argparse.Namespace) -> int:
 
 
 def cmd_promote(args: argparse.Namespace) -> int:
-    """Promote one rule on this recording session's branch.
+    """Promote one rule on a branch of this recording session.
 
     The body is ``record_promote.promote``; this verb only binds it to
-    the checkout this recorder lives in, on the branch ``open`` made.
-    Raises SystemExit when no session is open or the checkout has left
-    its branch.
+    the checkout this recorder lives in, on the branch ``open`` made
+    last or on an older branch of the session with an open pull request
+    (``record_branch.promotion_branch``).
+    Raises SystemExit when no session is open or the checkout is on any
+    other branch.
     """
     repo_dir = store_root()
-    state = load_state(repo_dir)
-    branch = run_git(repo_dir, "rev-parse", "--abbrev-ref", "HEAD").strip()
-    if branch != state["branch"]:
-        raise fail(
-            f"{repo_dir} is on {branch!r}, not on this session's branch "
-            f"{state['branch']!r} — a promotion lands on the session's PR"
-        )
+    promotion_branch(repo_dir, load_state(repo_dir))
     promote(
         repo_dir,
         load_validator(repo_dir),

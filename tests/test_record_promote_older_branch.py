@@ -61,9 +61,10 @@ def clock(recorder, monkeypatch: pytest.MonkeyPatch, when: dt.datetime) -> None:
     )
 
 
-def open_branch(recorder, monkeypatch, when: dt.datetime, session: str) -> str:
+def open_branch(recorder, monkeypatch, when: dt.datetime, session: str | None) -> str:
+    """Open a session branch at ``when``; ``session=None`` opens without a key."""
     clock(recorder, monkeypatch, when)
-    recorder.main(["open", "--session", session])
+    recorder.main(["open"] + (["--session", session] if session else []))
     return "session/" + when.strftime("%Y%m%dT%H%M%SZ")
 
 
@@ -269,4 +270,81 @@ def test_promote_refuses_an_older_branch_without_records_and_without_an_open_pul
         promote(recorder)
     assert older in str(refusal.value)
     assert "open pull request" in str(refusal.value)
+    assert git(store, "rev-parse", "HEAD") == head
+
+
+def keyless_session(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    record_on_older: bool,
+    session_key: str,
+):
+    """A session whose state file names no session.
+
+    It opens `session/20261216T151324Z` with no `--session` and no
+    CLAUDE_SESSION_ID, records there if ``record_on_older``, opens
+    `session/20261217T113545Z` the same way, and is checked out on the older
+    one again. ``session_key`` is "null" to keep the `session: null` that
+    `open` wrote, or "missing" to drop the key from the state file.
+
+    Returns ``(recorder, store, older)``.
+    """
+    store = make_store(tmp_path, ACTIVE)
+    monkeypatch.setenv("DECISION_MEMORY_URL", STORE_URL)
+    monkeypatch.delenv("CLAUDE_SESSION_ID", raising=False)
+    recorder = load_module(
+        f"keyless_recorder_{tmp_path.name}", store / "tools" / "record.py"
+    )
+    utc = dt.timezone.utc
+    older = open_branch(
+        recorder,
+        monkeypatch,
+        dt.datetime(2026, 12, 16, 15, 13, 24, tzinfo=utc),
+        None,
+    )
+    if record_on_older:
+        record_one(recorder, tmp_path, "older-branch")
+    open_branch(
+        recorder,
+        monkeypatch,
+        dt.datetime(2026, 12, 17, 11, 35, 45, tzinfo=utc),
+        None,
+    )
+    git(store, "checkout", "--quiet", older)
+    state_path = store / ".recorder-session.json"
+    state = json.loads(state_path.read_text())
+    assert state["session"] is None
+    if session_key == "missing":
+        del state["session"]
+    state_path.write_text(json.dumps(state))
+    return recorder, store, older
+
+
+@pytest.mark.parametrize("session_key", ["null", "missing"])
+def test_promote_lands_on_an_older_branch_without_records_when_the_state_names_no_session(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, session_key: str
+) -> None:
+    """The empty set of record sessions passes with or without a session key."""
+    recorder, store, older = keyless_session(
+        tmp_path, monkeypatch, record_on_older=False, session_key=session_key
+    )
+    install_fake_gh(tmp_path, monkeypatch, FAKE_GH_OPEN_PULLS="1")
+    promote(recorder)
+    assert git(store, "rev-parse", "--abbrev-ref", "HEAD").strip() == older
+    assert git(store, "log", "-1", "--format=%s").strip() == f"pref-promote: {RULE}"
+
+
+@pytest.mark.parametrize("session_key", ["null", "missing"])
+def test_promote_refuses_an_older_branch_with_records_when_the_state_names_no_session(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, session_key: str
+) -> None:
+    """A branch that holds records needs the state file's session key."""
+    recorder, store, older = keyless_session(
+        tmp_path, monkeypatch, record_on_older=True, session_key=session_key
+    )
+    install_fake_gh(tmp_path, monkeypatch, FAKE_GH_OPEN_PULLS="1")
+    head = git(store, "rev-parse", "HEAD")
+    with pytest.raises(SystemExit) as refusal:
+        promote(recorder)
+    assert older in str(refusal.value)
     assert git(store, "rev-parse", "HEAD") == head

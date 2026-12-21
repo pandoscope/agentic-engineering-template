@@ -68,6 +68,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from promotion_mark import is_marked, is_promotion_record  # noqa: E402  (path bootstrap above)
+
 DECISIONS_DIR = "decisions"
 
 # Read for the conflict tally only; schema and mirror are the guards'
@@ -296,6 +298,13 @@ def build_batch(
     feeds the conflict tally; without it the tally is empty and only
     the raw in-scope contests are reported.
     """
+    # DECISION: a promotion session's record leaves the batch whole — no
+    # scope, no queue, no history, no tally. It rules on an earlier pass's
+    # candidates and the `pref-promote:` commits carry its outcome, so no
+    # pass reads it (decision-memory#102, aet#445).
+    marked = {str(record.get("id") or "") for record in records if is_marked(record)}
+    records = [record for record in records if not is_marked(record)]
+    scope = scope - marked
     in_scope = [r for r in records if str(r.get("id") or "") in scope]
     history = [r for r in records if str(r.get("id") or "") not in scope]
 
@@ -366,6 +375,11 @@ def check_pass(base: str, root: str = ".") -> list[str]:
     1. A branch that adds records contains a `pref-extract:` commit.
     2. No record is added AFTER it. Extraction is the last step of the
        pass; a record landing later is a record the pass never saw.
+       The exception is a record of the promotion session, marked
+       `"promotion_session": true`: it is a verdict on the pass's own
+       candidates, and the `pref-promote:` commits carry its outcome, so
+       it needs no second extraction pass. The pass must be one of this
+       PR's commits; a pass on the base exempts nothing.
 
     A branch that adds no records needs no pass and is not checked —
     running extraction there is allowed, just never required.
@@ -384,7 +398,11 @@ def check_pass(base: str, root: str = ".") -> list[str]:
             "it was skipped"
         ]
 
-    late = added_since(pass_sha, root)
+    late = {
+        record_id
+        for record_id in added_since(pass_sha, root)
+        if not is_promotion_record(f"{DECISIONS_DIR}/{record_id}.json", root)
+    }
     if late:
         return [
             f"{len(late)} record(s) were added after the {EXTRACTION_PREFIX} "
@@ -499,9 +517,18 @@ def added_since(
 
 
 def scope_ids(root: str = ".") -> tuple[set[str], str | None]:
-    """The records this pass must act on, and the watermark it used."""
+    """The records this pass must act on, and the watermark it used.
+
+    A record marked `"promotion_session": true` is left out, also when
+    it was added after the watermark: it needs no extraction pass.
+    """
     watermark = last_extraction_commit("HEAD", root)
-    return added_since(watermark, root), watermark
+    scope = {
+        record_id
+        for record_id in added_since(watermark, root)
+        if not is_promotion_record(f"{DECISIONS_DIR}/{record_id}.json", root)
+    }
+    return scope, watermark
 
 
 def load_records(root: str = ".") -> list[dict]:

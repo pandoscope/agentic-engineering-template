@@ -55,9 +55,14 @@ CI rejects the PR if any of these break.
   `pref-confirm` counter bumps.
 - **One outcome per pattern.** Confirm, flag drift, or propose — never
   two, never a silent overwrite of a rule the records contradict.
-- **The pass commit comes last.** A PR adding records must contain a
-  `pref-extract:` commit with no record added after it; a record
-  landing later is one the pass never saw. CI checks positionally.
+- **The pass commit follows the session's records.** A PR adding
+  records must contain a `pref-extract:` commit with no record added
+  after it; a record landing later is one the pass never saw. CI checks
+  positionally.
+  The promotion session that puts this pass's candidates to the
+  principal records after the pass, on the same PR, each record marked
+  `"promotion_session": true`. CI exempts those records: they are
+  verdicts on the pass's candidates and need no second extraction pass.
 
 ## Procedure
 
@@ -180,8 +185,11 @@ moves a rule.
 
 ### 4. Close the pass
 
-The last commit of the PR, after every proposal, drift flag and counter
-bump has landed:
+The pass commit follows every record of the session and every
+proposal, drift flag and counter bump.
+The promotion session's marked records and its `pref-promote:` commits
+follow the pass commit.
+Commit the pass:
 
 ```bash
 git commit --allow-empty -m "pref-extract: 4 records — 1 proposal, 1 unexplained"
@@ -192,8 +200,9 @@ watermark. Put the detail in the body — records covered, what was
 found, what was left unexplained. Nothing parses it; it is for whoever
 reads the log.
 
-This commit must come **after** every record in the PR; CI fails a
-record added after it.
+This commit must come **after** every record of the session.
+The promotion session that follows this pass marks its records
+`"promotion_session": true`; CI fails any other record added after it.
 
 ### 5. Write the rest of the PR description
 

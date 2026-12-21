@@ -10,6 +10,8 @@ layer from the repo root:
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -22,6 +24,7 @@ from store_support import (
     guard,
     make_record,
     make_rule,
+    promotion_mark,
     store_config,
 )
 
@@ -228,8 +231,9 @@ class ExtractionWatermarkTests(unittest.TestCase):
             check=True,
         ).stdout.strip()
 
-    def _add_record(self, suffix):
+    def _add_record(self, suffix, **fields):
         record = make_record(f"202607{suffix}T143205Z-case", 1)
+        record.update(fields)
         path = os.path.join(self.root, "decisions", f"{record['id']}.json")
         with open(path, "w", encoding="utf-8") as handle:
             json.dump(record, handle)
@@ -389,6 +393,100 @@ class ExtractionGateTests(ExtractionWatermarkTests):
         self._add_record("02")
         errors = extraction.check_pass(self.base, self.root)
         self.assertTrue(any("added after the" in e for e in errors))
+
+    def _add_promotion_record(self, suffix):
+        return self._add_record(suffix, **{promotion_mark.PROMOTION_MARK: True})
+
+    def _close_pass(self):
+        return self._commit(
+            f"{extraction.EXTRACTION_PREFIX} 1 record", allow_empty=True
+        )
+
+    def test_a_promotion_record_after_its_own_pass_passes(self):
+        """The promotion session's rulings are verdicts on the pass's candidates."""
+        self._add_record("01")
+        self._close_pass()
+        self._add_promotion_record("02")
+        self.assertEqual(extraction.check_pass(self.base, self.root), [])
+
+    def test_the_session_end_flow_with_one_promoted_rule_passes(self):
+        """Record, Extract, Ask, Promote: no step the flow does not name."""
+        self._add_record("01")
+        self._close_pass()
+        self._add_promotion_record("02")
+        self._commit("pref-promote: a promoted rule", allow_empty=True)
+        self.assertEqual(extraction.check_pass(self.base, self.root), [])
+
+    def test_an_unmarked_record_beside_a_promotion_record_still_fails(self):
+        self._add_record("01")
+        sha = self._close_pass()
+        self._add_promotion_record("02")
+        late = self._add_record("03")
+        self.assertEqual(
+            extraction.check_pass(self.base, self.root),
+            [
+                f"1 record(s) were added after the {extraction.EXTRACTION_PREFIX} "
+                f"commit {sha[:9]}: {late} — extraction is the last step of the "
+                "pass, so re-run it and re-commit"
+            ],
+        )
+
+    def test_a_mark_set_to_anything_but_true_is_no_mark(self):
+        self._add_record("01")
+        self._close_pass()
+        self._add_record("02", **{promotion_mark.PROMOTION_MARK: "yes"})
+        errors = extraction.check_pass(self.base, self.root)
+        self.assertTrue(any("added after the" in e for e in errors))
+
+    def test_a_promotion_record_without_a_pass_still_fails(self):
+        self._add_promotion_record("01")
+        errors = extraction.check_pass(self.base, self.root)
+        self.assertTrue(any("contains no pref-extract:" in e for e in errors))
+
+    def test_a_pass_outside_the_pull_request_exempts_nothing(self):
+        """Only a pass commit of the record's own pull request counts."""
+        self._add_record("01")
+        self._close_pass()
+        base = self._commit("chore: the pass merged", allow_empty=True)
+        self._add_promotion_record("02")
+        errors = extraction.check_pass(base, self.root)
+        self.assertTrue(any("contains no pref-extract:" in e for e in errors))
+
+    def test_the_next_pass_leaves_out_a_merged_promotion_record(self):
+        """review_spec-fidelity_sonnet_aet450_2 finding 0: a promotion
+        session's record needs no second extraction pass, so the next
+        pass neither counts nor queues it."""
+        self._git("checkout", "-qb", "session")
+        self._add_record("01")
+        self._close_pass()
+        marked = self._add_promotion_record("02")
+        self._commit("pref-promote: a promoted rule", allow_empty=True)
+        self._git("checkout", "-q", "-")
+        self._git("merge", "-q", "--no-ff", "-m", "Merge the session", "session")
+
+        scope, _ = extraction.scope_ids(self.root)
+        self.assertEqual(scope, set())
+
+        status = io.StringIO()
+        with contextlib.redirect_stdout(status):
+            extraction.main(["--root", self.root, "status"])
+        self.assertIn("extraction: 0 record(s) since", status.getvalue())
+
+        out = os.path.join(self.tmp.name, "batch.json")
+        with contextlib.redirect_stdout(io.StringIO()):
+            extraction.main(["--root", self.root, "batch", "--out", out])
+        with open(out, encoding="utf-8") as handle:
+            rendered = handle.read()
+        self.assertEqual(json.loads(rendered)["count"], 0)
+        self.assertNotIn(marked, rendered)
+
+    def test_a_batch_queues_no_marked_record_its_scope_names(self):
+        """A scope handed in from elsewhere still queues no promotion record."""
+        marked = make_record("20260702T143205Z-case", 1)
+        marked[promotion_mark.PROMOTION_MARK] = True
+        batch = extraction.build_batch([marked], {marked["id"]})
+        self.assertEqual(batch["count"], 0)
+        self.assertNotIn(marked["id"], json.dumps(batch))
 
     def test_the_guard_surfaces_the_failure(self):
         self._add_record("01")

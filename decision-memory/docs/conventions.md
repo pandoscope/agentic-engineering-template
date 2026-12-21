@@ -180,6 +180,10 @@ everywhere — new optional fields need no migration.
 - `drill_down_of`: ID of the parent record when this record is a
   drill-down follow-up question (drill-downs are themselves
   prediction-scored MC events with their own records); else null.
+- `promotion_session`: optional — `"promotion_session": true` marks a
+  record of the promotion session, which rules on an extraction pass's
+  candidates after that pass's `pref-extract:` commit. Only the value
+  `true` is the mark (§ Preference-set lifecycle).
 
 ### Links
 
@@ -420,6 +424,13 @@ against.
   A PR adding records must contain a `pref-extract:` commit with no
   record added after it — extraction is the last step of the pass. The
   check is positional; there is nothing to enumerate.
+  The one exception is the promotion session: it puts the pass's
+  candidates to the principal and records its rulings after the
+  `pref-extract:` commit of its own PR, each record marked
+  `"promotion_session": true`. Those records are verdicts on the pass's
+  candidates, and the `pref-promote:` commits carry their outcome, so
+  they need no second extraction pass. Any other record added after the
+  pass fails the guard.
 - **Budget** (`.github/store/budget.py`) reports usage against
   `budget_tokens` on every push to `main`, keeping one pinned
   "compression due" issue in sync. It reports; it never blocks.

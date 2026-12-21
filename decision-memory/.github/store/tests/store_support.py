@@ -27,6 +27,7 @@ import extraction  # noqa: E402,F401
 import guards  # noqa: E402,F401
 import preference_ids  # noqa: E402,F401
 import preferences_guard as guard  # noqa: E402,F401
+import promotion_mark  # noqa: E402,F401
 import render_preferences  # noqa: E402,F401
 import replay  # noqa: E402,F401
 import replay_cases  # noqa: E402,F401

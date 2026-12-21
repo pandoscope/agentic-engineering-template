@@ -32,6 +32,7 @@ STORE_FILES = frozenset(
         ".github/store/config.py",
         ".github/store/extraction.py",
         ".github/store/preferences_guard.py",
+        ".github/store/promotion_mark.py",
         ".github/store/render_preferences.py",
         ".github/store/replay.py",
         ".github/store/replay_cases.py",

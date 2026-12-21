@@ -50,7 +50,9 @@ def promotion_branch(repo_dir: Path, state: dict) -> str:
         )
     session = state.get("session")
     writers = record_sessions(repo_dir, branch)
-    if not session or not writers <= {session}:
+    # An empty set passes with or without a session key (#448 ruling);
+    # a branch that holds records needs the key on every record.
+    if writers and (not session or writers != {session}):
         raise fail(
             f"{repo_dir} is on {branch!r}, whose records name the session(s) "
             f"{sorted(map(str, writers))}, not only this session {session!r} — "

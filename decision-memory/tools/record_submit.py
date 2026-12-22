@@ -106,10 +106,15 @@ def confirm_preferences(
 
 
 def open_pr(branch: str, base: str, title: str, body: str) -> None:
-    """Open the session's PR from ``branch`` into ``base``.
+    """Open the session's PR from ``branch`` into ``base``, as a draft.
 
     Tries `gh pr create`, then the forge's REST interface through
     `gh api`. Prints the PR's URL, or the handoff when neither opens it.
+
+    The PR is a draft from its opening on: in a decision store the merge
+    bot merges a ready, green session PR without an approving review,
+    and the session marks it ready only when its session-end steps are
+    through (#446).
     """
     url = os.environ.get("DECISION_MEMORY_URL", "")
     slug = github_slug(url)
@@ -123,6 +128,7 @@ def open_pr(branch: str, base: str, title: str, body: str) -> None:
                 slug,
                 "--head",
                 branch,
+                "--draft",
                 "--title",
                 title,
                 "--body",
@@ -160,6 +166,9 @@ def open_pr(branch: str, base: str, title: str, body: str) -> None:
                 f"base={base}",
                 "-f",
                 f"body={body}",
+                # -F, not -f: GitHub wants a JSON boolean here.
+                "-F",
+                "draft=true",
                 "--jq",
                 ".html_url",
             ],
@@ -178,7 +187,7 @@ def open_pr(branch: str, base: str, title: str, body: str) -> None:
     print()
     print("── PR handoff (managed environment / no usable gh) ──")
     print("The branch is pushed; open the PR with the tooling your")
-    print("environment declares, using exactly this title and body:")
+    print("environment declares, as a draft, using exactly this title and body:")
     print()
     print(f"Title: {title}")
     print("Body:")

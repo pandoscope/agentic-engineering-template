@@ -1,5 +1,6 @@
 """The `approval` subcommand: an allowlisted human's latest review
-APPROVES the current head commit — or the PR is authored by one (#187).
+APPROVES the current head commit — or the PR is authored by one (#187),
+or it is a decision store's session PR (#446).
 """
 
 import json
@@ -25,6 +26,28 @@ def latest_reviews(reviews):
         if user:
             current[user] = review
     return current
+
+
+def session_exempt(pr, prefix):
+    """Does `prefix` exempt this PR from the approval (#446)?
+
+    Params:
+    - pr: the pull request as the REST API returns it; read are
+      `head.ref`, `head.repo.full_name` and `base.repo.full_name`.
+    - prefix: the branch prefix of the PRs that need no approving
+      review, `session/` in a decision store; "" exempts nothing.
+
+    Returns True when `prefix` is non-empty, the head branch starts
+    with it, and the head branch lives in the base repository. Returns
+    False otherwise: a fork's branch is no session's branch, whatever
+    its name.
+    """
+    if not prefix:
+        return False
+    if not pr["head"]["ref"].startswith(prefix):
+        return False
+    head_repo = pr["head"].get("repo") or {}
+    return head_repo.get("full_name") == pr["base"]["repo"]["full_name"]
 
 
 def approval_violations(reviews, approvers, author, labels, head_sha):
@@ -101,6 +124,17 @@ def run_approval():
     with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as handle:
         event = json.load(handle)
     pr = live_pr(event["pull_request"], token)
+    # DECISION: an unset prefix exempts nothing. Only a decision store
+    # renders it (ci-ok.yml), so a template repo and an evidence store
+    # keep the approval on every branch without saying anything (#446).
+    prefix = os.environ.get("APPROVAL_EXEMPT_HEAD_PREFIX", "")
+    if session_exempt(pr, prefix):
+        print(
+            f"{pr['head']['ref']} is a session branch of this decision store: "
+            "it needs no approving review; the merge bot merges it once it "
+            "is no draft and every other job succeeded (#446)."
+        )
+        return 0
     reviews = paginate(f"/repos/{repo}/pulls/{pr['number']}/reviews", token)
     problems, escaped = approval_violations(
         reviews,

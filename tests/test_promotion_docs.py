@@ -1,6 +1,6 @@
-"""The prose half of promotion from the chat (#359): an agent writes the
-`pref-promote:` commit, the principal's approving review is the promotion,
-and the extraction pass runs in a sub-agent of its own.
+"""The prose half of promotion from the chat (#359, #446): an agent writes
+the `pref-promote:` commit, the principal's verdict in the session is the
+promotion, and the extraction pass runs in a sub-agent of its own.
 
 The store's conventions are the one place that says who promotes; every
 other file links there and says nothing more about it."""
@@ -97,16 +97,27 @@ def _flat(path: Path) -> str:
     return " ".join(text.split())
 
 
-def test_the_conventions_make_the_approving_review_the_promotion() -> None:
+def test_the_conventions_make_the_verdict_in_the_session_the_promotion() -> None:
+    """#446: the principal's verdict in the session is the promotion,
+    and the session's pull request merges without an approving review."""
     text = _flat(CONVENTIONS)
     assert "An agent writes the `pref-promote` commit" in text
+    assert "the principal's verdict in the session is the promotion" in text
     assert (
-        "the principal's approving review on its pull request is the promotion" in text
+        "`pref-promote: <rule>` (written by an agent, ruled by the principal "
+        "in the session)" in text
     )
+    assert "approving review on its pull request is the promotion" not in text
+    assert "approved by the principal" not in text
+
+
+def test_the_conventions_say_how_the_session_pr_merges() -> None:
+    text = _flat(CONVENTIONS)
+    assert "`record.py submit` opens the session's pull request as a draft" in text
     assert (
-        "`pref-promote: <rule>` (written by an agent, approved by the principal)"
-        in text
+        "the session marks it ready for review when its Promote step is through" in text
     )
+    assert "The merge bot then merges it once every check is green" in text
 
 
 def test_the_conventions_say_what_a_promotion_commit_holds() -> None:

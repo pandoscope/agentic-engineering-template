@@ -548,6 +548,11 @@ def main(argv: list[str] | None = None) -> int:
     p_promote.add_argument(
         "--session-link", required=True, help="link to the session that ruled"
     )
+    p_promote.add_argument(
+        "--override",
+        metavar="SENTENCE",
+        help="the principal's own sentence from chat, word for word",
+    )
     p_promote.set_defaults(func=cmd_promote)
 
     args = parser.parse_args(argv)

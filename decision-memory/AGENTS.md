@@ -29,8 +29,9 @@ authoritative contract.
   they get no help and face the same guards.
 - The active set may only change via counter bumps (`pref-confirm`),
   promotion (`pref-promote`), or a gated compaction
-  (`pref-compact`, carve-out label + replay report) — always by
-  editing `preferences.json` and re-rendering `preferences.txt`
+  (`pref-compact`, carve-out label + replay report).
+  The recorder writes the first two.
+  A compaction edits `preferences.json` and re-renders `preferences.txt`
   (`python .github/store/render_preferences.py render`).
   Promotion: [docs/conventions.md § Promotion](docs/conventions.md#promotion).
 - Growing and shrinking the preference set are two manual skills, run

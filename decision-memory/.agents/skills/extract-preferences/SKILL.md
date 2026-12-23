@@ -122,15 +122,17 @@ Grammar and retired list: `docs/conventions.md` § Rule ids.
 
 ### 3. Classify — exactly one outcome each
 
-**a) Matches an existing rule → confirm.** Bump counter and date in
-`preferences.json`, re-render (`python
-.github/store/render_preferences.py render`), commit both files — one
-commit per rule:
+**a) Matches an existing rule → confirm.**
+The recorder raises the rule's counter and date,
+and commits and pushes the change, one commit per rule:
 
-```text
-pref-confirm: rejects new infrastructure dependencies (n=5)
+```bash
+python tools/record.py confirm-rule --id no-new-infra
 ```
 
+Add `--independent` when the rule did not cite itself into the slot that was chosen
+(`docs/conventions.md` § Active preference set, counter semantics).
+Never edit `preferences.json` by hand for a confirmation.
 CI validates the math: increment by exactly 1, rule text unchanged,
 render in sync.
 

@@ -21,7 +21,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from record_confirm import bump_preference_counter, confirmations_for  # noqa: E402
-from record_flow import commit_flow, fixed_paths, flow_kind  # noqa: E402
+from record_pass import commit_bump, read_active_set  # noqa: E402
 from record_store import fail, github_slug, run_git  # noqa: E402
 
 
@@ -58,35 +58,13 @@ def _bump_cited_rule(
 ) -> None:
     """Bump one cited rule's counter and commit it as ``pref-confirm``.
 
-    The render holds no counter, so the bump leaves it as it is. Raises
-    SystemExit, with nothing written, when ``preferences.json`` is
-    invalid or its render was stale before the bump: the commit's kind
-    may not change the render.
+    Raises SystemExit, with nothing written, where
+    ``record_pass.read_active_set`` refuses the active set.
     """
-    source_path = repo_dir / validator.PREFERENCES_SOURCE
-    rendered_path = repo_dir / validator.PREFERENCES_RENDERED
-    if not source_path.exists():
+    if not (repo_dir / validator.PREFERENCES_SOURCE).exists():
         print(f"WARN: no {validator.PREFERENCES_SOURCE} — cannot bump {rule!r}")
         return
-    data, source_errors = validator.parse_preferences(
-        source_path.read_text(encoding="utf-8")
-    )
-    if source_errors:
-        raise fail(
-            f"{validator.PREFERENCES_SOURCE} is invalid — fix it before "
-            "submitting:\n" + "\n".join(source_errors)
-        )
-    rendered_name = validator.PREFERENCES_RENDERED
-    if not rendered_path.exists() or validator.render_preferences(
-        data
-    ) != rendered_path.read_text(encoding="utf-8"):
-        raise fail(
-            f"{rendered_name} is not the render of {validator.PREFERENCES_SOURCE}, "
-            "and a `pref-confirm` commit may not change it — run "
-            "`python .github/store/render_preferences.py render` and commit "
-            "the result first"
-        )
-    entry = flow_kind(repo_dir, "pref-confirm")
+    data = read_active_set(repo_dir, validator)
     count = bump_preference_counter(
         data, rule, today, validator, independent=independent
     )
@@ -97,9 +75,7 @@ def _bump_cited_rule(
             "(proposal?)"
         )
         return
-    source_path.write_text(validator.serialize_preferences(data), encoding="utf-8")
-    subject = commit_flow(repo_dir, entry, fixed_paths(entry), rule=rule, count=count)
-    print(subject)
+    print(commit_bump(repo_dir, validator, data, rule, count))
 
 
 def confirm_preferences(

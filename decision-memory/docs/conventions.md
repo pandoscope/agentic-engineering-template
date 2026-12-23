@@ -337,8 +337,10 @@ and a retired entry that is dropped or changed.
 ### Counter updates
 
 - Counter-field updates are the ONE sanctioned edit in this repo,
-  executed mechanically: `submit` bumps the JSON, re-renders, and
-  auto-generates `pref-confirm` commits; CI validates the math
+  executed mechanically: `submit` bumps the rules that the session's records cited,
+  and `python tools/record.py confirm-rule --id <id>` bumps a rule that an extraction pass confirms.
+  Both write `pref-confirm` commits that change `preferences.json` only,
+  because the render holds no counter; CI validates the math
   structurally (increment by exactly 1, rule text unchanged, other
   fields untouched).
 - `submit` counts two kinds of confirmation, and keeps them apart. A

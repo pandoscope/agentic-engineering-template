@@ -41,6 +41,11 @@ Verbs:
            no session takes --override "<sentence>", the principal's own
            sentence from chat; the commit body quotes it
 
+  confirm-rule
+           raise the counter of one active rule, named by its id, and
+           commit and push it as `pref-confirm:`; for a rule that an
+           extraction pass confirms. `submit` bumps the rules that the
+           session's own records cited
   extract  close an extraction pass: write and push its empty
            `pref-extract:` commit, the watermark of the next pass
   confirm-prediction
@@ -99,6 +104,7 @@ from record_flow import (  # noqa: E402
     flow_kind,
     named_path,
 )
+from record_pass import add_pass_verbs  # noqa: E402
 from record_promote import promote  # noqa: E402
 from record_submit import (  # noqa: E402
     confirm_preferences,
@@ -585,6 +591,7 @@ def main(argv: list[str] | None = None) -> int:
     p_promote.set_defaults(func=cmd_promote)
 
     add_empty_commit_verbs(sub, store_root)
+    add_pass_verbs(sub, store_root)
 
     args = parser.parse_args(argv)
     return args.func(args)

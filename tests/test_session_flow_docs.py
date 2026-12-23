@@ -67,3 +67,9 @@ def test_the_extraction_skill_closes_the_pass_with_the_verb() -> None:
     text = flat(SKILL)
     assert "python tools/record.py extract --summary" in text
     assert "git commit --allow-empty" not in text
+
+
+def test_the_extraction_skill_confirms_a_rule_with_the_verb() -> None:
+    text = flat(SKILL)
+    assert "python tools/record.py confirm-rule --id" in text
+    assert "Bump counter and date in `preferences.json`" not in text

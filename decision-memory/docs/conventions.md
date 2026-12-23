@@ -370,6 +370,11 @@ Every other file of the store links here and says nothing more about it.
   and then writes, commits and pushes nothing.
 - The `merge approval` check verifies that review.
 - The commit lands on the session's pull request, beside the records the verdict came from.
+- A record that holds `"session": null` does not show which session wrote it,
+  so on an older branch with such a record the verb refuses.
+  `--override "<sentence>"` lets the promotion through.
+  The sentence is the principal's own, passed word for word from chat, and an empty one is refused.
+  The override does not cover a record that names another session.
 
 ## Ingestion gate
 
@@ -485,6 +490,12 @@ pref-promote: Reuses a mechanism the project already runs before designing a new
 
 Verdict: "Promote as recommended."
 Session: https://claude.ai/code/session_<id>
+```
+
+A promotion that needed the override of [§ Promotion](#promotion) ends with one more line, which quotes the sentence:
+
+```text
+Override: "<sentence>"
 ```
 
 `pref-drift` adds a file to `proposals/` and never touches the active

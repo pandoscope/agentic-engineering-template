@@ -81,6 +81,31 @@ def _glob_regex(glob: str) -> str:
     return "".join(out)
 
 
+# The stamped documents that link shared terms. The prune keeps a term
+# that any file links, so the lint has to start from these as well, or
+# it reports the kept terms as orphans in a repo whose README links none.
+_STAMPED_ROOTS = ("AGENTS.md", "CLAUDE.md")
+
+
+def disambiguate_lint_args(roots: str) -> str:
+    """The arguments of the glossary lint hook after `--lint` (#457).
+
+    Only the lint gets the stamped documents as roots. As drift roots
+    they would put their own prose, which the repo cannot edit, under
+    the repo's drift check.
+
+    Args:
+        roots: the agentic_disambiguate_roots answer.
+
+    Returns:
+        The answer as given; for an empty answer, `--roots` with
+        README.md, disambiguate's default root, and the stamped documents.
+    """
+    if roots:
+        return roots
+    return " ".join(["--roots", "README.md", *_STAMPED_ROOTS])
+
+
 def disambiguate_lint_files(roots: str) -> str:
     """The `files` filter of the glossary lint hook: the glossary and its roots.
 
@@ -215,6 +240,7 @@ class AgenticExtension(Extension):
         environment.globals["resolve_repo_owner"] = resolve_repo_owner
         environment.globals["reference_keywords"] = reference_keywords
         environment.globals["shared_glossary_terms"] = shared_glossary_terms
+        environment.globals["disambiguate_lint_args"] = disambiguate_lint_args
         environment.globals["disambiguate_lint_files"] = disambiguate_lint_files
         environment.globals["disambiguate_command"] = disambiguate_command
         environment.globals["disambiguate_pin"] = disambiguate_pin

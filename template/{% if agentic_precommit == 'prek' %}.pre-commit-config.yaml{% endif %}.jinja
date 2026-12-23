@@ -162,7 +162,7 @@ repos:
         require_serial: true
       - id: disambiguate-lint
         name: disambiguate --lint
-        entry: {{ disambiguate_command(agentic_disambiguate_from_source, agentic_disambiguate_version) }} --lint{% if agentic_disambiguate_roots %} {{ agentic_disambiguate_roots }}{% endif %}
+        entry: {{ disambiguate_command(agentic_disambiguate_from_source, agentic_disambiguate_version) }} --lint {{ disambiguate_lint_args(agentic_disambiguate_roots) }}
         language: system
         # The glossary and every lint root (#256): a README edit can
         # orphan a term as surely as a glossary edit can.

@@ -8,12 +8,14 @@ rather than mocked.
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
 from tests.conftest import load_module
+from tests.recorder_support import FLOW_PATH
 
 PROJECT_ROOT = Path(__file__).parent.parent
 RECORDER = PROJECT_ROOT / "decision-memory" / "tools" / "record.py"
@@ -69,6 +71,7 @@ def parked_store(tmp_path: Path) -> Path:
     # fixture has to be a real store, guard included.
     guards = store / ".github" / "guards"
     guards.mkdir(parents=True)
+    shutil.copy(PROJECT_ROOT / "decision-memory" / FLOW_PATH, store / FLOW_PATH)
     (guards / "decision_validator.py").write_text(
         (
             PROJECT_ROOT

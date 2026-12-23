@@ -17,6 +17,7 @@ from tests.conftest import load_module
 
 PROJECT_ROOT = Path(__file__).parent.parent
 STORE_SOURCE = PROJECT_ROOT / "decision-memory"
+FLOW_PATH = Path(".github") / "session-flow.json"
 # The owner/repo tail the recorder matches origin against.
 STORE_URL = "https://github.com/acme/decision-memory.git"
 STORE_SLUG = "acme/decision-memory"
@@ -106,6 +107,7 @@ def make_store(tmp_path: Path, rules: list[dict]) -> Path:
         target.mkdir(parents=True)
         for module in (STORE_SOURCE / ".github" / directory).glob("*.py"):
             shutil.copy(module, target / module.name)
+    shutil.copy(STORE_SOURCE / FLOW_PATH, store / FLOW_PATH)
     git(store, "add", "-A")
     git(store, "commit", "--quiet", "-m", "chore: seed store")
     git(store, "push", "--quiet", "-u", "origin", "main")

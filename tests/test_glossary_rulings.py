@@ -11,6 +11,8 @@ from __future__ import annotations
 from pathlib import Path
 import re
 
+import pytest
+
 PROJECT_ROOT = Path(__file__).parent.parent
 SOURCE_DIR = PROJECT_ROOT / "template" / "docs" / "glossary"
 
@@ -105,4 +107,35 @@ def test_the_driver_links_pando_in_its_text_not_as_its_namesake() -> None:
         "When [Pando](pando.md) creates a waybill order, a Routine starts a "
         "session that installs them, and the session works until the "
         "driver's checks pass."
+    ) in prose
+
+
+@pytest.mark.xfail(strict=True)
+def test_the_pandoscope_entry_keeps_what_the_pandoscope_repository_said() -> None:
+    # Ruling of 2026-12-17 (#427): one merged text that keeps what each says.
+    # pandoscope/pandoscope carried its own entry; each phrase is one of
+    # its claims that this entry lacked.
+    body = (SOURCE_DIR / "pandoscope.md").read_text()
+    prose = " ".join(body.split())
+    for claim in (
+        "high-level commands",
+        "any [LLM agent](llm-agent.md)",
+        "self-improving software factory",
+        "stamps its templates",
+        "installs its skills",
+        "build, review and keep its memory",
+        "turns every failure into a regression test",
+    ):
+        assert claim in prose, f"the merged entry lost: {claim}"
+
+
+def test_the_pandoscope_entry_keeps_the_principals_definition() -> None:
+    # The merge of #427 adds to the entry and leaves its definition alone.
+    body = (SOURCE_DIR / "pandoscope.md").read_text()
+    prose = " ".join(body.split())
+    assert (
+        "**Pandoscope** is a software factory. It learns how the process of "
+        "implementing the software product it helps build works. It builds its "
+        "own tool (available as `pandoscope`) with its own process, so by "
+        "nature it also improves itself."
     ) in prose

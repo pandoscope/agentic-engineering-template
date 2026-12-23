@@ -45,17 +45,33 @@ def flow_kind(repo_dir: Path, kind: str, *, named: str | None = None) -> dict:
     kinds = json.loads(path.read_text(encoding="utf-8"))["kinds"]
     if kind not in kinds:
         raise fail(f"{path} lists no commit kind {kind!r}, only {sorted(kinds)}")
-    staged = run_git(repo_dir, "diff", "--cached", "--name-only").split("\n")
-    staged = [name for name in staged if name and name != named]
+    staged = [change for change in staged_changes(repo_dir) if change[1] != named]
     if staged:
+        listed = ", ".join(f"{action} {name}" for action, name in staged)
         raise fail(
-            f"already staged in {repo_dir}: {staged} — a `{kind}` commit holds "
+            f"already staged in {repo_dir}: {listed} — a `{kind}` commit holds "
             f"only what its kind may change: {may_change(kinds[kind])}; commit "
             "or unstage these first"
         )
     if named is not None:
         check_named_change(repo_dir, kind, kinds[kind], named)
     return kinds[kind]
+
+
+def staged_changes(repo_dir: Path) -> list[tuple[str, str]]:
+    """What the index does against HEAD, as ``(action, path)`` pairs.
+
+    The action is `add`, `change` or `delete`, as the flow file spells it.
+    A rename is a deletion and an addition, as the merge approval check
+    judges it: git's default would list the new path alone.
+    """
+    actions = {"A": "add", "D": "delete"}
+    output = run_git(repo_dir, "diff", "--cached", "--no-renames", "--name-status")
+    changes = []
+    for line in output.splitlines():
+        status, name = line.split("\t", 1)
+        changes.append((actions.get(status, "change"), name))
+    return changes
 
 
 def may_change(entry: dict) -> str:

@@ -120,6 +120,26 @@ def test_a_file_outside_the_proposals_is_refused(session) -> None:
     refused(recorder, store, argv, r"tools/record\.py is no proposal")
 
 
+@pytest.mark.parametrize("renames", ["true", "copies", "false"])
+def test_a_staged_rename_is_refused_for_the_deletion_it_holds(session, renames) -> None:
+    """Review 3 of #455, finding 1: git showed the rename by its new path
+    alone, and the deletion of the old proposal went into the commit."""
+    recorder, store = session
+    git(store, "config", "diff.renames", renames)
+    renamed = "proposals/2026-07-30-renamed.md"
+    git(store, "mv", PROPOSAL, renamed)
+    argv = ["--rule", GAIN, "--proposal", renamed]
+    refused(recorder, store, argv, f"already staged.*delete {re.escape(PROPOSAL)}")
+
+
+def test_a_staged_rename_from_outside_the_proposals_is_refused(session) -> None:
+    recorder, store = session
+    renamed = "proposals/2026-07-30-config.md"
+    git(store, "mv", "store.config.json", renamed)
+    argv = ["--rule", GAIN, "--proposal", renamed]
+    refused(recorder, store, argv, r"delete store\.config\.json")
+
+
 # --from: a new file of any content
 
 

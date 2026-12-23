@@ -33,7 +33,6 @@ def judge(*commits):
     return gate_session.flow_violation(list(commits), flow())
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 @pytest.mark.parametrize(
     "message, files",
     [
@@ -61,7 +60,6 @@ def test_a_flow_commit_within_its_kind_passes(message, files):
     assert judge(commit(message, *files)) is None
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 @pytest.mark.parametrize(
     "message",
     [
@@ -83,7 +81,6 @@ def test_a_commit_of_another_kind_is_named(message):
     assert "no kind of the session flow" in problem
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 @pytest.mark.parametrize(
     "message, status, path",
     [
@@ -111,7 +108,6 @@ def test_a_change_outside_the_kind_names_commit_and_path(message, status, path):
     assert message.split(":")[0].split("(")[0] in problem
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_a_decision_commit_that_also_edits_the_active_set_is_named():
     """The ticket's example: the record is allowed, the rule beside it is not."""
     problem = judge(
@@ -124,7 +120,6 @@ def test_a_decision_commit_that_also_edits_the_active_set_is_named():
     assert "a `decision` commit may not change preferences.json" in problem
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_a_second_record_in_one_decision_commit_is_named():
     problem = judge(
         commit(
@@ -136,7 +131,6 @@ def test_a_second_record_in_one_decision_commit_is_named():
     assert "decisions/y.json" in problem and "at most 1" in problem
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_a_promotion_touches_one_proposal_only():
     problem = judge(
         commit(
@@ -148,7 +142,6 @@ def test_a_promotion_touches_one_proposal_only():
     assert "proposals/b.md" in problem and "at most 1" in problem
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_a_rename_is_a_deletion_and_an_addition():
     """A file moved into an allowed place still left a place the kind may
     not delete from."""
@@ -158,7 +151,6 @@ def test_a_rename_is_a_deletion_and_an_addition():
     assert "may not delete tools/record.py" in problem
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_the_first_broken_commit_is_the_one_named():
     problem = judge(
         DECISION, commit("chore: one", sha="1111111"), commit("feat: two", sha="222222")
@@ -174,26 +166,22 @@ def prediction(name, sha="feed123456789"):
     )
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_a_prediction_without_its_confirming_commit_is_named():
     problem = judge(prediction("a"))
     assert "feed123" in problem and "predictions/a.json" in problem
     assert "pred-confirm: a" in problem
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_a_confirmed_prediction_passes():
     assert judge(prediction("a"), commit(CONFIRMED)) is None
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_one_commit_confirms_one_prediction():
     """The ticket's example: `pred-confirm: a` leaves b unconfirmed."""
     problem = judge(prediction("a"), prediction("b"), commit(CONFIRMED))
     assert "predictions/b.json" in problem and "predictions/a.json" not in problem
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 @pytest.mark.parametrize(
     "body",
     [

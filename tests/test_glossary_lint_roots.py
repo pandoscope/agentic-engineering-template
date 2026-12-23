@@ -60,7 +60,6 @@ def _run_lint_hook(repo: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
-@pytest.mark.xfail(strict=True)
 def test_a_repo_whose_readme_links_no_shared_term_passes_the_lint(
     tmp_path: Path, base_answers: dict[str, str]
 ) -> None:

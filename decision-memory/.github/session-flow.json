@@ -38,6 +38,12 @@
         {"path": "preferences.json", "may": ["change"]}
       ]
     },
+    "pref-drift": {
+      "subject": "pref-drift: {summary}",
+      "changes": [
+        {"path": "proposals/{name}.md", "may": ["add", "change"]}
+      ]
+    },
     "pref-extract": {
       "subject": "pref-extract: {summary}",
       "changes": []

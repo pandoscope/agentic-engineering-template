@@ -73,3 +73,12 @@ def test_the_extraction_skill_confirms_a_rule_with_the_verb() -> None:
     text = flat(SKILL)
     assert "python tools/record.py confirm-rule --id" in text
     assert "Bump counter and date in `preferences.json`" not in text
+
+
+def test_the_extraction_skill_flags_drift_with_the_verb() -> None:
+    assert "python tools/record.py drift --id" in flat(SKILL)
+
+
+def test_the_conventions_put_drift_flags_inside_the_flow() -> None:
+    outside = session_flow_section().split("is outside the flow")[0].rsplit(". ", 1)[1]
+    assert "`pref-compact`" in outside and "`pref-drift`" not in outside

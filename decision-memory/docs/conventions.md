@@ -507,7 +507,8 @@ Override: "<sentence>"
 ```
 
 `pref-drift` adds a file to `proposals/` and never touches the active
-set: a rule the records contradict is conditionalized or retired by a
+set.
+`python tools/record.py drift` writes it: a rule the records contradict is conditionalized or retired by a
 human, never silently overwritten.
 
 `pref-extract` closes an extraction pass and is EMPTY.
@@ -580,7 +581,7 @@ Otherwise the pull request needs the approving review, like any other.
 The check names the first commit that broke a rule, the path, and the rule.
 For a commit of no listed kind it names every path the commit changed.
 A commit type of [§ Commit types](#commit-types) that the file does not list,
-`pref-drift`, `pref-compact` or `chore`, is outside the flow.
+`pref-compact` or `chore`, is outside the flow.
 
 **Confirming a prediction.**
 An orchestrator session asks the principal explicitly about that one prediction.

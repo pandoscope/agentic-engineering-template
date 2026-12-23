@@ -5,6 +5,7 @@ edits the active set or writes a subject by hand (#449).
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -112,3 +113,79 @@ def test_a_confirmation_on_a_stale_render_is_refused(session) -> None:
     (store / "preferences.txt").write_text("stale\n")
     git(store, "commit", "--quiet", "-am", "chore: stale render")
     refused(recorder, store, ["confirm-rule", "--id", "small-diffs"], "preferences.txt")
+
+
+# drift
+
+FINDING = "Three records chose the larger diff: a, b and c."
+
+
+def drift(tmp_path: Path, text: str = FINDING, **overrides: str) -> list[str]:
+    source = tmp_path / "finding.md"
+    source.write_text(text, encoding="utf-8")
+    values = {
+        "--id": "small-diffs",
+        "--slug": "large-diffs",
+        "--summary": "small diffs mispredict\n refactors (3 records)",
+        "--from": str(source),
+        **overrides,
+    }
+    return ["drift", *[word for pair in values.items() for word in pair]]
+
+
+def test_a_drift_flag_names_the_rule_and_is_within_the_flow(session, tmp_path) -> None:
+    recorder, store = session
+    before = active(store)
+    recorder.main(drift(tmp_path))
+    assert last_subject(store) == (
+        "pref-drift: small diffs mispredict refactors (3 records)"
+    )
+    name = changed_files(store)
+    assert re.fullmatch(r"proposals/\d{4}-\d\d-\d\d-drift-large-diffs\.md", name)
+    text = (store / name).read_text(encoding="utf-8")
+    assert "[[small-diffs]]" in text and FINDING in text
+    assert active(store) == before
+    assert is_pushed(store)
+    assert violation(store) is None
+
+
+def test_a_drift_flag_takes_subject_and_path_from_the_flow_file(
+    session, tmp_path
+) -> None:
+    recorder, store = session
+    edit_flow(
+        store,
+        "pref-drift",
+        subject="pref-drift: flag {summary}",
+        changes=[{"path": "moved/{name}.md", "may": ["add"]}],
+    )
+    recorder.main(drift(tmp_path, **{"--summary": "x"}))
+    assert last_subject(store) == "pref-drift: flag x"
+    assert changed_files(store).startswith("moved/")
+
+
+@pytest.mark.parametrize(
+    "overrides, match",
+    [
+        ({"--id": "no-such-rule"}, "no-such-rule"),
+        ({"--slug": "Not A Slug"}, "Not A Slug"),
+        ({"--summary": " "}, "--summary"),
+        ({"text": " \n"}, "text of the drift flag"),
+    ],
+)
+def test_an_incomplete_drift_flag_is_refused(
+    session, tmp_path, overrides, match
+) -> None:
+    refused(*session, drift(tmp_path, **overrides), match)
+
+
+def test_a_second_drift_flag_under_one_name_is_refused(session, tmp_path) -> None:
+    recorder, store = session
+    recorder.main(drift(tmp_path))
+    refused(recorder, store, drift(tmp_path, text="Other."), "already exists")
+
+
+def test_a_drift_flag_off_a_session_branch_is_refused(session, tmp_path) -> None:
+    recorder, store = session
+    git(store, "checkout", "--quiet", "-b", "claude/other")
+    refused(recorder, store, drift(tmp_path), "claude/other")

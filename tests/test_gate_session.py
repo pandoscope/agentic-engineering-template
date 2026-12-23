@@ -52,6 +52,10 @@ def judge(*commits):
         ),
         ("pref-promote: r", [("modified", "proposals/a.md")]),
         ("pref-confirm: r (n=3)", [("modified", "preferences.json")]),
+        (
+            "pref-drift: r",
+            [("added", "proposals/a.md"), ("modified", "proposals/b.md")],
+        ),
         ("pref-extract: 4 records", []),
         ("pred-confirm: a", []),
     ],
@@ -64,7 +68,6 @@ def test_a_flow_commit_within_its_kind_passes(message, files):
     "message",
     [
         "chore: tidy",
-        "pref-drift: r",
         "pref-compact: 7 rules -> 4",
         "Merge branch 'main' into session/x",
         'Revert "decision(skills): x — y"',
@@ -112,6 +115,8 @@ def test_an_empty_commit_of_another_kind_is_said_to_change_no_file():
         ("decision(skills): x", "added", ".github/workflows/x.yml"),
         ("pref-proposal: r", "removed", "proposals/a.md"),
         ("pref-proposal: r", "added", "tools/record.py"),
+        ("pref-drift: r", "removed", "proposals/a.md"),
+        ("pref-drift: r", "modified", "preferences.json"),
         ("pref-promote: r", "added", "proposals/a.md"),
         ("pref-promote: r", "removed", "preferences.txt"),
         ("pref-confirm: r (n=3)", "modified", "preferences.txt"),

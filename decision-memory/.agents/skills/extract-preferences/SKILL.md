@@ -142,13 +142,16 @@ the recommendation caused the choice it would be credited with
 predicting. Zero independent evidence.
 
 **b) Contradicts an existing rule → flag drift.** Never rewrite the
-rule. Write `proposals/<YYYY-MM-DD>-drift-<slug>.md` naming the rule
-by its id (`[[<id>]]`), the contradicting records, and a choice between conditionalizing it
+rule. Write down the contradicting records, and a choice between conditionalizing it
 (holds, but only under a condition the records now show) and retiring
 it (the principle changed).
+The recorder names the rule in the file's head, stores the text as
+`proposals/<YYYY-MM-DD>-drift-<slug>.md`, and commits and pushes it:
 
-```text
-pref-drift: infrastructure rule mispredicts solution shape (3 records)
+```bash
+python tools/record.py drift --id no-new-infra --slug solution-shape \
+  --summary "infrastructure rule mispredicts solution shape (3 records)" \
+  --from /tmp/drift.md
 ```
 
 The choice belongs to the human merging the PR. Present it as a

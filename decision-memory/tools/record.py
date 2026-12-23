@@ -46,6 +46,9 @@ Verbs:
            commit and push it as `pref-confirm:`; for a rule that an
            extraction pass confirms. `submit` bumps the rules that the
            session's own records cited
+  drift    write a drift flag under proposals/ for one active rule that
+           the records contradict, and commit and push it as
+           `pref-drift:`; the active set stays as it is
   extract  close an extraction pass: write and push its empty
            `pref-extract:` commit, the watermark of the next pass
   confirm-prediction

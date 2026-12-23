@@ -1,5 +1,5 @@
-"""What an extraction pass writes into the active set: `record.py
-confirm-rule`.
+"""What an extraction pass writes about the active rules: `record.py
+confirm-rule` and `record.py drift`.
 
 Copier-vendored from the agentic-engineering-template guard
 subtemplate — change it there, pull via `copier update`.
@@ -21,8 +21,14 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from record_confirm import bump_entry  # noqa: E402
-from record_empty import require_session_branch  # noqa: E402
-from record_flow import commit_flow, fixed_paths, flow_kind  # noqa: E402
+from record_core import SLUG_RE  # noqa: E402
+from record_empty import one_line, require_session_branch  # noqa: E402
+from record_flow import (  # noqa: E402
+    commit_flow,
+    fixed_paths,
+    flow_kind,
+    named_path,
+)
 from record_store import fail, load_validator, push_session  # noqa: E402
 
 
@@ -100,8 +106,45 @@ def confirm_rule(repo_dir: Path, *, rule_id: str, today: str, independent: bool)
     return subject
 
 
+def flag_drift(
+    repo_dir: Path, *, rule_id: str, slug: str, summary: str, text: str, today: str
+) -> str:
+    """Write a drift flag under `proposals/`, commit and push it.
+
+    Params: ``rule_id`` is the id of the active rule that the records
+    contradict; ``slug`` names the file; ``summary`` is the subject's
+    text; ``text`` is the finding in Markdown; ``today`` is the date in
+    the file's name, YYYY-MM-DD.
+    Returns the commit subject. Raises SystemExit, with nothing written,
+    on a branch that is no session branch, on an unknown id, on a slug
+    that is not kebab-case, on an empty summary or text, and when the
+    file exists.
+    """
+    require_session_branch(repo_dir)
+    entry = flow_kind(repo_dir, "pref-drift")
+    validator = load_validator(repo_dir)
+    active_rule(read_active_set(repo_dir, validator), rule_id, validator)
+    if not SLUG_RE.match(slug):
+        raise fail(f"--slug {slug!r} is not kebab-case — nothing written")
+    line = one_line("--summary", summary)
+    if not text.strip():
+        raise fail("the text of the drift flag is empty — nothing written")
+    name = named_path(entry, name=f"{today}-drift-{slug}")
+    path = repo_dir / name
+    if path.exists():
+        raise fail(f"{path} already exists — nothing written")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        f"# Drift: {slug}\n\nRule: [[{rule_id}]]\n\n{text.strip()}\n",
+        encoding="utf-8",
+    )
+    subject = commit_flow(repo_dir, entry, [name], summary=line)
+    push_session(repo_dir)
+    return subject
+
+
 def add_pass_verbs(sub, store_root: Callable[[], Path]) -> None:
-    """Add this module's verb to `record.py`'s subcommands.
+    """Add this module's verbs to `record.py`'s subcommands.
 
     Params: ``sub`` is what ``add_subparsers`` returned; ``store_root``
     returns the store checkout the recorder lives in.
@@ -120,6 +163,22 @@ def add_pass_verbs(sub, store_root: Callable[[], Path]) -> None:
         print(subject)
         return 0
 
+    def cmd_drift(args: argparse.Namespace) -> int:
+        if args.from_file:
+            text = Path(args.from_file).read_text(encoding="utf-8")
+        else:
+            text = sys.stdin.read()
+        subject = flag_drift(
+            store_root(),
+            rule_id=args.rule_id,
+            slug=args.slug,
+            summary=args.summary,
+            text=text,
+            today=today(),
+        )
+        print(subject)
+        return 0
+
     p_confirm = sub.add_parser("confirm-rule", help="raise one active rule's counter")
     p_confirm.add_argument("--id", dest="rule_id", required=True, help="the rule's id")
     p_confirm.add_argument(
@@ -128,3 +187,16 @@ def add_pass_verbs(sub, store_root: Callable[[], Path]) -> None:
         help="the rule did not cite itself into the slot that was chosen",
     )
     p_confirm.set_defaults(func=cmd_confirm_rule)
+
+    p_drift = sub.add_parser("drift", help="flag an active rule the records contradict")
+    p_drift.add_argument("--id", dest="rule_id", required=True, help="the rule's id")
+    p_drift.add_argument("--slug", required=True, help="the kebab-case file slug")
+    p_drift.add_argument(
+        "--summary", required=True, help="what the records contradict, in one line"
+    )
+    p_drift.add_argument(
+        "--from",
+        dest="from_file",
+        help="Markdown file with the finding (default: read stdin)",
+    )
+    p_drift.set_defaults(func=cmd_drift)

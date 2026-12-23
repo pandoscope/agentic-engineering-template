@@ -81,6 +81,29 @@ def test_a_session_pull_request_within_the_flow_merges_without_a_review(
     assert run_bot(monkeypatch, tmp_path, GREEN_APPROVAL_JOB, **world) == MERGED
 
 
+def test_a_merge_that_reverts_a_workflow_of_main_is_blocked(
+    monkeypatch, tmp_path, capsys
+):
+    """Review 3 of #455, finding 0: after a workflow change landed on main,
+    the session ran `git merge -s ours origin/main -m "pref-extract: sync"`.
+    The merge lists no file; the pull request reverts the workflow."""
+    merged = run_bot(
+        monkeypatch,
+        tmp_path,
+        GREEN_APPROVAL_JOB,
+        reviews=(),
+        ref=SESSION,
+        commits=[RECORD, ("pref-extract: sync", [])],
+        merge=2,
+        diff=[*RECORD[1], ("modified", ".github/workflows/guards.yml")],
+        store=True,
+    )
+    assert merged == []
+    out = capsys.readouterr().out
+    assert "commit 0000002" in out
+    assert ".github/workflows/guards.yml" in out
+
+
 def test_a_session_branch_outside_a_decision_store_needs_the_approval(
     monkeypatch, tmp_path
 ):

@@ -4,8 +4,8 @@ approving review (#449).
 The store's flow file (`.github/session-flow.json`) lists the commit
 kinds of the session-end flow and what each kind may change; the
 recorder writes its commits from the same file. This module judges a
-pull request's commits against it, over plain data and without a
-network: `gate_approval.py` reads the commits.
+pull request's commits, and its diff as a whole, against it, over plain
+data and without a network: `gate_approval.py` reads both.
 """
 
 import re
@@ -98,6 +98,13 @@ def commit_violation(commit, kinds, confirmed):
     """
     subject = subject_of(commit)
     where = f"commit {commit['sha'][:7]} ({subject!r})"
+    # The API lists a merge commit's files against its first parent only,
+    # so what the merge took from, or undid of, another parent is not seen.
+    if len(commit["parents"]) > 1:
+        return (
+            f"{where} is a merge commit, which is of no kind of the session "
+            "flow whatever its subject"
+        )
     kind = kind_of(subject, kinds)
     actions = file_actions(commit["files"])
     if kind is None:
@@ -144,13 +151,15 @@ def flow_violation(commits, flow):
 
     Params:
     - commits: the pull request's commits, oldest first, each
-      `{"sha", "message", "files"}`; a file is as the REST API serves
-      it: `filename`, `status`, and `previous_filename` on a rename.
+      `{"sha", "message", "parents", "files"}`; `parents` has one item
+      per parent, and a file is as the REST API serves it: `filename`,
+      `status`, and `previous_filename` on a rename.
     - flow: the parsed flow file.
 
-    Returns None when every commit is of a listed kind and changes only
-    what its kind may change, and every file whose kind needs a
-    confirmation has a confirming commit with its lines filled.
+    Returns None when no commit is a merge commit, every commit is of a
+    listed kind and changes only what its kind may change, and
+    every file whose kind needs a confirmation has a confirming commit
+    with its lines filled.
     Otherwise returns one sentence that names the first commit that
     broke a rule, the path that broke it, and the rule; for a commit of
     no listed kind, every path it changed.
@@ -162,3 +171,31 @@ def flow_violation(commits, flow):
         if problem:
             return problem
     return None
+
+
+def diff_violation(files, flow):
+    """Why the pull request's diff as a whole leaves the flow, or None.
+
+    Params:
+    - files: the files of the pull request's diff to its base branch, as
+      the REST API serves them (see `flow_violation`).
+    - flow: the parsed flow file.
+
+    Returns None when some kind of the flow may change each path.
+    Otherwise returns one sentence that names every other path, the old
+    path of a rename included.
+    """
+    patterns = [
+        change["path"] for kind in flow["kinds"].values() for change in kind["changes"]
+    ]
+    outside = [
+        path
+        for _, path in file_actions(files)
+        if all(path_values(pattern, path) is None for pattern in patterns)
+    ]
+    if not outside:
+        return None
+    return (
+        f"the pull request as a whole changes {', '.join(outside)}, which no "
+        "kind of the session flow may change"
+    )

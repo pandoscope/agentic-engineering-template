@@ -582,12 +582,18 @@ The check exempts the pull request while all of these hold:
 
 - every commit is of a kind the file lists;
 - every commit changes only what its kind may change;
+- no commit is a merge commit, whatever its subject:
+  the forge lists only what it changes against its first parent;
+- every path the pull request changes as a whole, against the base branch,
+  is one that some kind may change;
 - every added prediction is named by a `pred-confirm` commit on the same pull request
   whose `Asked:` and `Answer:` lines are filled.
 
 Otherwise the pull request needs the approving review, like any other.
 The check names the first commit that broke a rule, the path, and the rule.
 For a commit of no listed kind it names every path the commit changed.
+It also names every path of the pull request as a whole that no kind may change.
+To bring a session branch level with the default branch, rebase it, never merge.
 A commit type of [§ Commit types](#commit-types) that the file does not list,
 `pref-compact` or `chore`, is outside the flow.
 

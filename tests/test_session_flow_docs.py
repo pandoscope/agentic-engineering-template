@@ -36,6 +36,12 @@ def test_the_conventions_name_the_flow_file_and_repeat_no_table_of_it() -> None:
     assert '"may"' not in section
 
 
+def test_the_conventions_say_that_a_merge_commit_and_the_net_diff_count() -> None:
+    section = session_flow_section()
+    assert "no commit is a merge commit" in section
+    assert "every path the pull request changes as a whole" in section
+
+
 def test_the_conventions_say_what_a_blocked_session_does() -> None:
     section = session_flow_section()
     assert "changes nothing" in section

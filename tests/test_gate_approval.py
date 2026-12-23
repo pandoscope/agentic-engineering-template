@@ -138,16 +138,29 @@ FLOW_FILE = ROOT / "decision-memory" / ".github" / "session-flow.json"
 RECORD = ("decision(skills): x — y", [("added", "decisions/x.json")])
 
 
-def run_gate(monkeypatch, tmp_path, pr, prefix, commits=(RECORD,), reviews=()):
+def run_gate(
+    monkeypatch, tmp_path, pr, prefix, commits=(RECORD,), reviews=(), diff=None, merge=0
+):
     """Run the approval job against `pr`, whose commits are `commits`,
     each a `(message, [(status, path), ...])` pair, and whose reviews
-    are `reviews`."""
+    are `reviews`. `diff` lists the files of the pull request as a whole,
+    by default those of its commits; the commit number `merge`, counted
+    from 1, has two parents."""
+    if diff is None:
+        diff = [file for _, files in commits for file in files]
     shas = [f"{index:07d}cafe" for index in range(1, len(commits) + 1)]
     served = {
         f"/repos/{STORE}/pulls/7/reviews": list(reviews),
         f"/repos/{STORE}/pulls/7/commits": [
-            {"sha": sha, "commit": {"message": message}}
-            for sha, (message, _) in zip(shas, commits)
+            {
+                "sha": sha,
+                "commit": {"message": message},
+                "parents": [{"sha": "p"}] * (2 if index == merge else 1),
+            }
+            for index, (sha, (message, _)) in enumerate(zip(shas, commits), 1)
+        ],
+        f"/repos/{STORE}/pulls/7/files": [
+            {"status": status, "filename": path} for status, path in diff
         ],
     }
     for sha, (_, files) in zip(shas, commits):
@@ -272,6 +285,39 @@ def test_a_file_list_the_api_cut_short_is_not_exempt(monkeypatch, tmp_path, caps
     commits = [("pref-proposal: r", files)]
     assert run_gate(monkeypatch, tmp_path, pull(SESSION), "session/", commits) == 1
     assert "0000001" in capsys.readouterr().out
+
+
+SYNC = ("pref-extract: sync", [])
+
+
+def test_a_merge_commit_needs_the_review(monkeypatch, tmp_path, capsys):
+    """The first lock of review 3 of #455, finding 0: the commit is named
+    even where the pull request as a whole stays within the flow."""
+    commits = [RECORD, SYNC]
+    pr = pull(SESSION, commits=2)
+    assert run_gate(monkeypatch, tmp_path, pr, "session/", commits, merge=2) == 1
+    error = capsys.readouterr().out.splitlines()[0]
+    assert "::error::" in error
+    assert "0000002" in error and "merge commit" in error
+
+
+def test_a_net_change_no_commit_lists_needs_the_review(monkeypatch, tmp_path, capsys):
+    """The second lock: the path is named even where every commit passes."""
+    diff = [*RECORD[1], ("modified", ".github/workflows/guards.yml")]
+    commits = [RECORD, SYNC]
+    pr = pull(SESSION, commits=2)
+    assert run_gate(monkeypatch, tmp_path, pr, "session/", commits, diff=diff) == 1
+    error = capsys.readouterr().out.splitlines()[0]
+    assert "::error::" in error
+    assert ".github/workflows/guards.yml" in error
+
+
+def test_a_net_diff_the_api_cut_short_is_not_exempt(monkeypatch, tmp_path, capsys):
+    """The API lists at most 3000 files of a pull request."""
+    diff = [("added", f"proposals/{index}.md") for index in range(3000)]
+    args = (monkeypatch, tmp_path, pull(SESSION), "session/")
+    assert run_gate(*args, diff=diff) == 1
+    assert "this pull request changes 3000 files" in capsys.readouterr().out
 
 
 def test_a_prefix_without_a_flow_file_fails(monkeypatch, tmp_path):

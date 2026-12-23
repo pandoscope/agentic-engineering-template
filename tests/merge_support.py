@@ -49,6 +49,8 @@ def wire(
     ref="claude/1-x",
     commits=(),
     store=False,
+    diff=None,
+    merge=0,
 ):
     """Wire up a private, switched-on repo. Its head carries `files`
     (default: one PR workflow), its checkout carries the advisory list
@@ -61,7 +63,11 @@ def wire(
     `(message, [(status, path), ...])` pair, and has `reviews`; the
     default branch names `principal` as the one approver. `store` makes
     the repository a decision store, whose session branches are exempt
-    within the session flow."""
+    within the session flow. `diff` lists the files of the PR as a whole,
+    by default those of its commits; the commit number `merge`, counted
+    from 1, has two parents."""
+    if diff is None:
+        diff = [file for _, changed in commits for file in changed]
     monkeypatch.chdir(tmp_path)
     (tmp_path / ".github").mkdir(exist_ok=True)
     (tmp_path / ".github" / "advisory-jobs.json").write_text(
@@ -95,8 +101,15 @@ def wire(
     judged = {
         "/repos/o/r/pulls/3/reviews": list(reviews),
         "/repos/o/r/pulls/3/commits": [
-            {"sha": sha, "commit": {"message": message}}
-            for sha, (message, _) in zip(shas, commits)
+            {
+                "sha": sha,
+                "commit": {"message": message},
+                "parents": [{"sha": "p"}] * (2 if index == merge else 1),
+            }
+            for index, (sha, (message, _)) in enumerate(zip(shas, commits), 1)
+        ],
+        "/repos/o/r/pulls/3/files": [
+            {"status": status, "filename": path} for status, path in diff
         ],
     }
     for sha, (_, changed) in zip(shas, commits):

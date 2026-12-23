@@ -1,7 +1,7 @@
 """The `approval` subcommand: an allowlisted human's latest review
 APPROVES the current head commit — or the PR is authored by one (#187),
-or it is a decision store's session PR (#446) whose commits all stay
-within the session flow (#449).
+or it is a decision store's session PR (#446) whose commits and whose
+diff as a whole stay within the session flow (#449).
 
 The merge bot (`gate_merge.py`) asks the same question before it merges
 (#454), so the verdict stands apart from the job: `approval_problems`.
@@ -11,10 +11,10 @@ import json
 import os
 
 from gate_api import paginate
-from gate_session import flow_violation
+from gate_session import diff_violation, flow_violation
 from gate_ticket import live_pr
 
-# The most files the REST API lists for one commit.
+# The most files the REST API lists for one commit, or for one pull request.
 MAX_FILES = 3000
 
 
@@ -39,7 +39,7 @@ def latest_reviews(reviews):
 def session_exempt(pr, prefix):
     """Is this PR one that `prefix` can exempt from the approval (#446)?
 
-    What its commits change decides whether it is exempt
+    What it changes decides whether it is exempt
     (`session_violation`).
 
     Params:
@@ -64,10 +64,13 @@ def session_exempt(pr, prefix):
 def session_violation(repo, pr, token):
     """Why the session PR `pr` is not exempt from the approval, or None.
 
-    Reads the PR's commits and each commit's files from the API, and the
-    flow file that SESSION_FLOW names, and judges the one against the
-    other (`gate_session.flow_violation`). A list that the API cut short
-    is a reason of its own: what it left out was never judged.
+    Reads the PR's commits, each commit's files and the files of the PR's
+    diff to its base branch from the API, and the flow file that
+    SESSION_FLOW names. Judges the commits one by one
+    (`gate_session.flow_violation`) and the diff as a whole
+    (`gate_session.diff_violation`); the reason names what each found. A
+    list that the API cut short is a reason of its own: what it left out
+    was never judged.
 
     Raises KeyError when SESSION_FLOW is unset and FileNotFoundError
     when it names no file: a store that exempts a branch must say what
@@ -93,10 +96,18 @@ def session_violation(repo, pr, token):
             {
                 "sha": entry["sha"],
                 "message": entry["commit"]["message"],
+                "parents": entry["parents"],
                 "files": files,
             }
         )
-    return flow_violation(commits, flow)
+    diff = paginate(f"/repos/{repo}/pulls/{pr['number']}/files", token)
+    if len(diff) >= MAX_FILES:
+        return (
+            f"this pull request changes {len(diff)} files or more, past what "
+            "the API lists, so the session flow cannot be checked"
+        )
+    reasons = [flow_violation(commits, flow), diff_violation(diff, flow)]
+    return "; ".join(reason for reason in reasons if reason) or None
 
 
 def approval_violations(reviews, approvers, author, labels, head_sha):
@@ -187,7 +198,7 @@ def approval_problems(repo, pr, token):
         if outside_flow is None:
             print(
                 f"{pr['head']['ref']} is a session branch of this decision "
-                "store and its commits stay within the session flow: it needs "
+                "store and its changes stay within the session flow: it needs "
                 "no approving review; the merge bot merges it once it is no "
                 "draft and every other job succeeded (#446, #449)."
             )

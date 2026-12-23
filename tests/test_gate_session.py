@@ -16,11 +16,12 @@ def flow():
     return json.loads(FLOW_FILE.read_text(encoding="utf-8"))
 
 
-def commit(message, *files, sha="c0ffee1234567"):
+def commit(message, *files, sha="c0ffee1234567", parents=1):
     """One commit; `files` are `(status, path)` pairs."""
     return {
         "sha": sha,
         "message": message,
+        "parents": [{"sha": f"parent{index}"} for index in range(parents)],
         "files": [{"status": status, "filename": path} for status, path in files],
     }
 
@@ -101,6 +102,50 @@ def test_a_commit_of_another_kind_names_every_path_it_changed():
 
 def test_an_empty_commit_of_another_kind_is_said_to_change_no_file():
     assert "it changes no file" in judge(commit("chore: tidy"))
+
+
+@pytest.mark.parametrize("message", ["pref-extract: sync", CONFIRMED])
+def test_a_merge_commit_is_of_no_kind_whatever_its_subject(message):
+    """Review 3 of #455, finding 0: the API lists a merge commit's files
+    against its first parent only, so a merge can hide what it changes."""
+    problem = judge(DECISION, commit(message, sha="badc0de999999", parents=2))
+    assert "badc0de" in problem
+    assert "merge commit" in problem and "no kind of the session flow" in problem
+
+
+def judge_diff(*files):
+    return gate_session.diff_violation(commit("", *files)["files"], flow())
+
+
+def test_a_diff_of_paths_the_flow_may_change_passes():
+    assert (
+        judge_diff(
+            ("added", "decisions/x.json"),
+            ("added", "predictions/a.json"),
+            ("modified", "preferences.json"),
+            ("modified", "preferences.txt"),
+            ("removed", "proposals/a.md"),
+        )
+        is None
+    )
+    assert judge_diff() is None
+
+
+def test_a_diff_names_every_path_no_kind_may_change():
+    problem = judge_diff(
+        ("modified", ".github/workflows/guards.yml"),
+        ("added", "decisions/x.json"),
+        ("removed", "tools/record.py"),
+    )
+    assert ".github/workflows/guards.yml, tools/record.py" in problem
+    assert "decisions/x.json" not in problem
+
+
+def test_a_diff_names_the_old_path_of_a_rename():
+    moved = commit("", ("renamed", "proposals/a.md"))["files"]
+    moved[0]["previous_filename"] = "docs/a.md"
+    problem = gate_session.diff_violation(moved, flow())
+    assert "docs/a.md" in problem and "proposals/a.md" not in problem
 
 
 @pytest.mark.parametrize(

@@ -98,6 +98,7 @@ def session_commits(store: Path) -> list[dict]:
             {
                 "sha": sha,
                 "message": git(store, "show", "-s", "--format=%B", sha),
+                "parents": git(store, "show", "-s", "--format=%P", sha).split(),
                 "files": [
                     {"status": actions[status], "filename": path}
                     for status, path in files

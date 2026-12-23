@@ -41,6 +41,17 @@ Verbs:
            no session takes --override "<sentence>", the principal's own
            sentence from chat; the commit body quotes it
 
+  extract  close an extraction pass: write and push its empty
+           `pref-extract:` commit, the watermark of the next pass
+  confirm-prediction
+           write and push the empty `pred-confirm:` commit of one
+           prediction, after an orchestrator session asked the
+           principal about that prediction and the principal confirmed
+           it. The body quotes the question, the reply word for word
+           and the session that asked. A session's pull request with an
+           unconfirmed prediction needs the approving review
+           (docs/conventions.md § The session flow)
+
 Configuration: DECISION_MEMORY_URL (full git URL of the data repo;
 never commit it anywhere public).
 
@@ -81,6 +92,7 @@ from record_confirm import (  # noqa: E402
     build_pr_body,
     session_hit_rates,
 )
+from record_empty import add_empty_commit_verbs  # noqa: E402
 from record_flow import (  # noqa: E402
     commit_flow,
     commit_record,
@@ -571,6 +583,8 @@ def main(argv: list[str] | None = None) -> int:
         "principal's own sentence from chat, word for word",
     )
     p_promote.set_defaults(func=cmd_promote)
+
+    add_empty_commit_verbs(sub, store_root)
 
     args = parser.parse_args(argv)
     return args.func(args)

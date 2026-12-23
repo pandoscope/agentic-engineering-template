@@ -90,6 +90,7 @@ STORE_FILES = frozenset(
         "tools/record.py",
         "tools/record_branch.py",
         "tools/record_confirm.py",
+        "tools/record_empty.py",
         "tools/record_flow.py",
         "tools/record_store.py",
         "tools/record_submit.py",

@@ -34,14 +34,19 @@ def render(tmp_path: Path, answers: dict[str, str]) -> Path:
     return dst_path
 
 
-def approval_env(dst_path: Path) -> dict[str, str]:
-    """The environment of the step that runs the approval gate."""
+def approval_steps(dst_path: Path) -> list[dict]:
+    """The steps of the approval job."""
     workflow = yaml.safe_load(
         (dst_path / ".github" / "workflows" / "ci-ok.yml").read_text()
     )
+    return workflow["jobs"]["approval"]["steps"]
+
+
+def approval_env(dst_path: Path) -> dict[str, str]:
+    """The environment of the step that runs the approval gate."""
     (step,) = [
         step
-        for step in workflow["jobs"]["approval"]["steps"]
+        for step in approval_steps(dst_path)
         if "check_gate.py approval" in step.get("run", "")
     ]
     return step["env"]
@@ -52,9 +57,23 @@ def test_a_decision_store_exempts_its_session_branches(tmp_path: Path) -> None:
     assert approval_env(dst_path)["APPROVAL_EXEMPT_HEAD_PREFIX"] == "session/"
 
 
+@pytest.mark.xfail(strict=True, reason="red")
+def test_a_decision_store_judges_with_its_default_branch(tmp_path: Path) -> None:
+    """#449: the flow file and the check come from the default branch, so
+    a session cannot widen the list, or the check, that judges it."""
+    dst_path = render(tmp_path, {"agentic_subtemplate": "decision-memory"})
+    flow_file = approval_env(dst_path)["SESSION_FLOW"]
+    assert flow_file == ".github/session-flow.json"
+    assert (dst_path / flow_file).is_file()
+    checkout = approval_steps(dst_path)[0]
+    assert checkout["with"]["ref"] == "${{ github.event.repository.default_branch }}"
+
+
 def test_an_evidence_store_exempts_no_branch(tmp_path: Path) -> None:
     dst_path = render(tmp_path, {"agentic_subtemplate": "evidence-memory"})
     assert "APPROVAL_EXEMPT_HEAD_PREFIX" not in approval_env(dst_path)
+    assert "SESSION_FLOW" not in approval_env(dst_path)
+    assert "with" not in approval_steps(dst_path)[0]
 
 
 def test_a_template_repo_exempts_no_branch(

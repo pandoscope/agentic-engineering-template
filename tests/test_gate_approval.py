@@ -5,7 +5,10 @@ approves the current head commit, or authored the PR (#187).
 import json
 
 
+import pytest
+
 from tests.gate_support import (
+    ROOT,
     gate_approval,
 )
 
@@ -95,8 +98,9 @@ def test_empty_approver_list_is_loud(tmp_path, monkeypatch):
 STORE = "acme/decision-memory"
 
 
-def pull(ref, head_repo=STORE, base_repo=STORE, author="session-user"):
+def pull(ref, head_repo=STORE, base_repo=STORE, author="session-user", commits=1):
     return {
+        "commits": commits,
         "number": 7,
         "user": {"login": author},
         "labels": [],
@@ -130,8 +134,26 @@ def test_no_prefix_exempts_nothing():
     assert not gate_approval.session_exempt(pull("session/20261217T120000Z"), "")
 
 
-def run_gate(monkeypatch, tmp_path, pr, prefix):
-    """Run the approval job against `pr`, with no review on it."""
+FLOW_FILE = ROOT / "decision-memory" / ".github" / "session-flow.json"
+RECORD = ("decision(skills): x — y", [("added", "decisions/x.json")])
+
+
+def run_gate(monkeypatch, tmp_path, pr, prefix, commits=(RECORD,), reviews=()):
+    """Run the approval job against `pr`, whose commits are `commits`,
+    each a `(message, [(status, path), ...])` pair, and whose reviews
+    are `reviews`."""
+    shas = [f"{index:07d}cafe" for index in range(1, len(commits) + 1)]
+    served = {
+        f"/repos/{STORE}/pulls/7/reviews": list(reviews),
+        f"/repos/{STORE}/pulls/7/commits": [
+            {"sha": sha, "commit": {"message": message}}
+            for sha, (message, _) in zip(shas, commits)
+        ],
+    }
+    for sha, (_, files) in zip(shas, commits):
+        served[f"/repos/{STORE}/commits/{sha}"] = [
+            {"status": status, "filename": path} for status, path in files
+        ]
     approvers = tmp_path / "merge-approvers.json"
     approvers.write_text('{"approvers": ["principal"]}')
     event = tmp_path / "event.json"
@@ -142,10 +164,14 @@ def run_gate(monkeypatch, tmp_path, pr, prefix):
     monkeypatch.setenv("MERGE_APPROVERS", str(approvers))
     if prefix is None:
         monkeypatch.delenv("APPROVAL_EXEMPT_HEAD_PREFIX", raising=False)
+        monkeypatch.delenv("SESSION_FLOW", raising=False)
     else:
         monkeypatch.setenv("APPROVAL_EXEMPT_HEAD_PREFIX", prefix)
+        monkeypatch.setenv("SESSION_FLOW", str(FLOW_FILE))
     monkeypatch.setattr(gate_approval, "live_pr", lambda payload, token: payload)
-    monkeypatch.setattr(gate_approval, "paginate", lambda path, token: [])
+    monkeypatch.setattr(
+        gate_approval, "paginate", lambda path, token, key=None: served[path]
+    )
     return gate_approval.run_approval()
 
 
@@ -175,3 +201,84 @@ def test_the_gate_still_wants_a_review_without_the_prefix(
     pr = pull("session/20261217T120000Z")
     assert run_gate(monkeypatch, tmp_path, pr, None) == 1
     assert "::error::no approving review" in capsys.readouterr().out
+
+
+# A session pull request is exempt only while its commits stay within the
+# session flow (#449).
+
+SESSION = "session/20261217T120000Z"
+PREDICTION = ("prediction(skills): a — y", [("added", "predictions/a.json")])
+CONFIRMATION = ("pred-confirm: a\n\nAsked: Is it so?\nAnswer: yes\nSession: s", [])
+
+
+@pytest.mark.parametrize(
+    "commits, named",
+    [
+        ([RECORD, ("chore: tidy", [])], ["0000002", "chore: tidy"]),
+        (
+            [("decision(skills): x", [*RECORD[1], ("modified", "preferences.json")])],
+            ["0000001", "preferences.json"],
+        ),
+        (
+            [("decision(skills): x", [("modified", ".github/workflows/ci-ok.yml")])],
+            ["0000001", ".github/workflows/ci-ok.yml"],
+        ),
+        ([PREDICTION], ["0000001", "predictions/a.json"]),
+        (
+            [PREDICTION, ("pred-confirm: a\n\nAsked: Is it so?\nAnswer:", [])],
+            ["0000001", "predictions/a.json"],
+        ),
+    ],
+)
+@pytest.mark.xfail(strict=True, reason="red")
+def test_a_session_pr_outside_the_flow_needs_the_review(
+    monkeypatch, tmp_path, capsys, commits, named
+):
+    pr = pull(SESSION, commits=len(commits))
+    assert run_gate(monkeypatch, tmp_path, pr, "session/", commits) == 1
+    errors = [
+        line for line in capsys.readouterr().out.splitlines() if "::error::" in line
+    ]
+    assert all(name in errors[0] for name in named)
+    assert "no approving review" in errors[1]
+
+
+def test_a_confirmed_prediction_needs_no_review(monkeypatch, tmp_path):
+    pr = pull(SESSION, commits=2)
+    commits = [PREDICTION, CONFIRMATION]
+    assert run_gate(monkeypatch, tmp_path, pr, "session/", commits) == 0
+
+
+def test_the_principals_approval_passes_a_session_pr_outside_the_flow(
+    monkeypatch, tmp_path, capsys
+):
+    commits = [("chore: tidy", [])]
+    approval = review("principal", "APPROVED")
+    args = (monkeypatch, tmp_path, pull(SESSION), "session/", commits, [approval])
+    assert run_gate(*args) == 0
+    assert "::error::" not in capsys.readouterr().out
+
+
+@pytest.mark.xfail(strict=True, reason="red")
+def test_a_commit_list_the_api_cut_short_is_not_exempt(monkeypatch, tmp_path, capsys):
+    """The API lists at most 250 commits of a pull request. What it left
+    out was never judged."""
+    pr = pull(SESSION, commits=251)
+    assert run_gate(monkeypatch, tmp_path, pr, "session/") == 1
+    assert "1 of 251 commits" in capsys.readouterr().out
+
+
+@pytest.mark.xfail(strict=True, reason="red")
+def test_a_file_list_the_api_cut_short_is_not_exempt(monkeypatch, tmp_path, capsys):
+    """The API lists at most 3000 files of a commit."""
+    files = [("added", f"proposals/{index}.md") for index in range(3000)]
+    commits = [("pref-proposal: r", files)]
+    assert run_gate(monkeypatch, tmp_path, pull(SESSION), "session/", commits) == 1
+    assert "0000001" in capsys.readouterr().out
+
+
+@pytest.mark.xfail(strict=True, reason="red")
+def test_a_prefix_without_a_flow_file_fails(monkeypatch, tmp_path):
+    monkeypatch.setitem(globals(), "FLOW_FILE", tmp_path / "missing.json")
+    with pytest.raises(FileNotFoundError):
+        run_gate(monkeypatch, tmp_path, pull(SESSION), "session/")

@@ -94,6 +94,7 @@ COMMON_FILES = frozenset(
         # The glossary terms the template owns, and the check that a repo
         # carries no text of its own for one (#427).
         "scripts/check_shared_glossary.py",
+        "scripts/shared-glossary.json",
         "scripts/ci/drift_baseline.sh",
         "scripts/ci/template-update-body.sh",
         # The daily self-audit's denylist bridges (#189): value-silent

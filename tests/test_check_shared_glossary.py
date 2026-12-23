@@ -29,14 +29,12 @@ def _check(repo: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
-@pytest.mark.xfail(strict=True)
 def test_a_fresh_stamp_passes(render_project) -> None:
     result = _check(render_project())
 
     assert result.returncode == 0, result.stderr
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_manifest_names_every_shared_term(render_project) -> None:
     repo = render_project()
 
@@ -46,7 +44,6 @@ def test_the_manifest_names_every_shared_term(render_project) -> None:
     assert terms["agent-session"]["name"] == "Agent session"
 
 
-@pytest.mark.xfail(strict=True)
 def test_a_repo_that_pruned_every_shared_term_passes(render_project) -> None:
     repo = render_project()
     for term in SHARED_TERMS:
@@ -57,7 +54,6 @@ def test_a_repo_that_pruned_every_shared_term_passes(render_project) -> None:
     assert result.returncode == 0, result.stderr
 
 
-@pytest.mark.xfail(strict=True)
 def test_a_repo_without_a_glossary_passes(render_project) -> None:
     repo = render_project()
     shutil.rmtree(repo / "docs" / "glossary")
@@ -67,7 +63,6 @@ def test_a_repo_without_a_glossary_passes(render_project) -> None:
     assert result.returncode == 0, result.stderr
 
 
-@pytest.mark.xfail(strict=True)
 def test_a_term_only_the_repo_has_passes(render_project) -> None:
     repo = render_project()
     (repo / "docs" / "glossary" / "grilling-session.md").write_text(
@@ -79,7 +74,6 @@ def test_a_term_only_the_repo_has_passes(render_project) -> None:
     assert result.returncode == 0, result.stderr
 
 
-@pytest.mark.xfail(strict=True)
 def test_an_own_text_for_an_owned_term_fails_and_names_the_term(
     render_project,
 ) -> None:
@@ -94,7 +88,6 @@ def test_an_own_text_for_an_owned_term_fails_and_names_the_term(
     assert "docs/glossary/pando.md" not in result.stderr
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize(
     ("file_name", "heading"),
     [
@@ -121,7 +114,6 @@ def test_an_owned_term_under_another_file_name_fails(
     assert "agent-session" in result.stderr
 
 
-@pytest.mark.xfail(strict=True)
 def test_a_missing_manifest_fails(render_project) -> None:
     repo = render_project()
     (repo / MANIFEST).unlink()
@@ -132,7 +124,6 @@ def test_a_missing_manifest_fails(render_project) -> None:
     assert "shared-glossary.json" in result.stderr
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_commit_hook_runs_the_check(render_project) -> None:
     config = yaml.safe_load((render_project() / ".pre-commit-config.yaml").read_text())
     (hook,) = [
@@ -146,7 +137,6 @@ def test_the_commit_hook_runs_the_check(render_project) -> None:
     assert hook["pass_filenames"] is False
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize("precommit", ["prek", "none"])
 def test_the_lint_workflow_runs_the_check_with_and_without_prek(
     render_project, precommit: str

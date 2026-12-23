@@ -99,3 +99,57 @@ def test_promote_refuses_an_empty_override(
     """Refused as empty also where the branch passes without an override."""
     recorder, store, _ = checkout(writer)
     assert "--override is empty" in refusal(recorder, store, "--override", sentence)
+
+
+@pytest.mark.xfail(strict=True)
+@pytest.mark.parametrize(
+    "writers", [(None,), (None, SESSION)], ids=["no-session", "no-session-and-this"]
+)
+def test_promote_with_the_override_lands_on_a_branch_whose_records_name_no_session(
+    checkout, writers: tuple
+) -> None:
+    """The case of #452: the commit lands, is pushed, and holds the sentence."""
+    recorder, store, older = checkout(*writers)
+    promote(recorder, "--override", SENTENCE)
+    assert git(store, "rev-parse", "--abbrev-ref", "HEAD").strip() == older
+    assert git(store, "log", "-1", "--format=%s").strip() == f"pref-promote: {RULE}"
+    body = git(store, "log", "-1", "--format=%b").splitlines()
+    assert f'Override: "{SENTENCE}"' in body
+    advertised = git(store, "ls-remote", "origin", older).split()
+    assert advertised[0] == git(store, "rev-parse", "HEAD").strip()
+
+
+@pytest.mark.xfail(strict=True)
+def test_promote_without_the_override_names_it_as_the_way_on(checkout) -> None:
+    recorder, store, older = checkout(None)
+    error = refusal(recorder, store)
+    assert older in error
+    assert '--override "<sentence>"' in error
+    assert "the principal's own" in error
+
+
+@pytest.mark.xfail(strict=True)
+@pytest.mark.parametrize(
+    "writers",
+    [("session_other",), (None, "session_other")],
+    ids=["other-session", "no-session-and-other"],
+)
+def test_promote_refuses_another_sessions_record_with_the_override_too(
+    checkout, writers: tuple
+) -> None:
+    recorder, store, older = checkout(*writers)
+    error = refusal(recorder, store, "--override", SENTENCE)
+    assert older in error
+    assert "session_other" in error
+    assert "--override does not cover" in error
+
+
+@pytest.mark.xfail(strict=True)
+def test_promote_says_that_an_override_it_did_not_need_is_not_recorded(
+    checkout, capsys: pytest.CaptureFixture
+) -> None:
+    """The field means an override was used, so an unused one leaves no field."""
+    recorder, store, _ = checkout(SESSION)
+    promote(recorder, "--override", SENTENCE)
+    assert "Override:" not in git(store, "log", "-1", "--format=%b")
+    assert "--override was not needed" in capsys.readouterr().out

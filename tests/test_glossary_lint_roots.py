@@ -68,3 +68,26 @@ def test_a_repo_whose_readme_links_no_shared_term_passes_the_lint(
     result = _run_lint_hook(repo)
 
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.xfail(strict=True)
+@pytest.mark.parametrize(
+    "roots",
+    [
+        "--roots README.md",
+        "--roots=README.md",
+        "--roots README.md --glossary docs/glossary",
+        "--glossary docs/glossary",
+    ],
+)
+def test_a_roots_answer_keeps_the_agent_docs_as_lint_roots(
+    tmp_path: Path, base_answers: dict[str, str], roots: str
+) -> None:
+    """The repo's own roots come on top: the stamp brings the links to the
+    kept terms, so a repo's answer never has to name the stamped docs."""
+    answers = {**base_answers, "agentic_disambiguate_roots": roots}
+    repo = _pruned_repo_without_shared_links(tmp_path, answers)
+
+    result = _run_lint_hook(repo)
+
+    assert result.returncode == 0, result.stdout + result.stderr

@@ -12,6 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import copier
+import pytest
 import yaml
 
 from tests.render_support import PROJECT_ROOT, check_file_contents, render_answers
@@ -448,18 +449,22 @@ def test_disambiguate_roots_default_adds_the_agent_docs_to_the_lint(
     )
 
 
-def test_disambiguate_roots_answer_appends_lint_args(
+@pytest.mark.xfail(strict=True)
+def test_disambiguate_roots_answer_joins_the_agent_docs(
     tmp_path: Path,
     base_answers: dict[str, str],
 ) -> None:
-    """A roots answer is appended verbatim to the hook's `--lint` entry."""
+    """A roots answer keeps its globs quoted and gains the agent docs (#457)."""
     roots = "docs/glossary/ --roots docs/conventions.md 'docs/notes/*.md'"
     answers = {**base_answers, "agentic_disambiguate_roots": roots}
     dst_path = render_answers(tmp_path, answers, "disambiguate-roots")
 
     check_file_contents(
         dst_path / ".pre-commit-config.yaml",
-        [f"--lint {roots}"],
+        [
+            "--lint docs/glossary/ --roots AGENTS.md CLAUDE.md"
+            " docs/conventions.md 'docs/notes/*.md'"
+        ],
     )
     # Roots survive `copier update` as data in the answers file.
     check_file_contents(
@@ -468,13 +473,14 @@ def test_disambiguate_roots_answer_appends_lint_args(
     )
 
 
+@pytest.mark.xfail(strict=True)
 def test_disambiguate_drift_hook_renders_with_pin_and_roots(
     tmp_path: Path,
     base_answers: dict[str, str],
 ) -> None:
     """The prek config carries a drift hook beside the lint hook (#267).
 
-    Same pin, same roots answer appended, triggered by markdown so a
+    Same pin, the roots answer appended as given, triggered by markdown so a
     prose edit anywhere reachable from the roots is judged.
     """
     roots = "docs/glossary/ --roots docs/conventions.md"
@@ -490,7 +496,8 @@ def test_disambiguate_drift_hook_renders_with_pin_and_roots(
         [
             "disambiguate-drift",
             f"entry: uvx disambiguate==0.9.9 --drift {roots}",
-            f"entry: uvx disambiguate==0.9.9 --lint {roots}",
+            "entry: uvx disambiguate==0.9.9 --lint"
+            " docs/glossary/ --roots AGENTS.md CLAUDE.md docs/conventions.md",
         ],
     )
     check_file_contents(

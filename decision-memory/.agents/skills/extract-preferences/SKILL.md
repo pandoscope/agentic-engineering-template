@@ -189,13 +189,15 @@ The pass commit follows every record of the session and every
 proposal, drift flag and counter bump.
 The promotion session's marked records and its `pref-promote:` commits
 follow the pass commit.
-Commit the pass:
+Close the pass with the recorder,
+which writes the `pref-extract:` commit and pushes it:
 
 ```bash
-git commit --allow-empty -m "pref-extract: 4 records — 1 proposal, 1 unexplained"
+python tools/record.py extract --summary "4 records — 1 proposal, 1 unexplained" \
+  --body "<detail>"
 ```
 
-`--allow-empty` because a pass that found nothing must still move the
+The commit is empty, because a pass that found nothing must still move the
 watermark. Put the detail in the body — records covered, what was
 found, what was left unexplained. Nothing parses it; it is for whoever
 reads the log.

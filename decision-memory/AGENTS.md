@@ -49,7 +49,10 @@ authoritative contract.
 - Commit types are this repo's own and are CI-linted — see
   [docs/conventions.md](docs/conventions.md) (`decision(...)`,
   `pref-proposal`, `pref-promote`, `pref-confirm`, `pref-compact`,
-  `pref-drift`, `pref-extract`, `chore`).
+  `pref-drift`, `pref-extract`, `pred-confirm`, `chore`).
+- What a session's PR may change without an approving review,
+  and what to do when the check blocks it:
+  [docs/conventions.md § The session flow](docs/conventions.md#the-session-flow).
 - In managed environments (e.g. Claude Code on the Web), ALWAYS use
   the tooling the environment itself declares for forge operations
   (PR creation etc.) — `gh`/`curl` are typically sabotaged there. The

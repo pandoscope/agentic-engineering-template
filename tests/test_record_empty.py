@@ -78,7 +78,6 @@ def violation(store: Path) -> str | None:
 # extract
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_extract_writes_and_pushes_the_empty_pass_commit(session) -> None:
     recorder, store, _ = session
     recorder.main(
@@ -90,7 +89,6 @@ def test_extract_writes_and_pushes_the_empty_pass_commit(session) -> None:
     assert is_pushed(store)
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_extract_takes_its_subject_from_the_flow_file(session) -> None:
     recorder, store, _ = session
     edit_flow(store, "pref-extract", subject="pref-extract: pass {summary}")
@@ -98,7 +96,6 @@ def test_extract_takes_its_subject_from_the_flow_file(session) -> None:
     assert last_subject(store) == "pref-extract: pass no records"
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_extract_refuses_an_empty_summary(session) -> None:
     recorder, store, _ = session
     before = git(store, "rev-parse", "HEAD")
@@ -107,7 +104,6 @@ def test_extract_refuses_an_empty_summary(session) -> None:
     assert git(store, "rev-parse", "HEAD") == before
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_extract_refuses_a_branch_that_is_no_session_branch(session) -> None:
     recorder, store, _ = session
     git(store, "checkout", "--quiet", "main")
@@ -120,7 +116,6 @@ def test_extract_refuses_a_branch_that_is_no_session_branch(session) -> None:
 # confirm-prediction
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_a_confirmation_quotes_the_question_the_answer_and_the_session(
     session,
 ) -> None:
@@ -136,7 +131,6 @@ def test_a_confirmation_quotes_the_question_the_answer_and_the_session(
     assert is_pushed(store)
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_the_check_accepts_a_prediction_once_its_confirmation_is_written(
     session,
 ) -> None:
@@ -150,7 +144,6 @@ def test_the_check_accepts_a_prediction_once_its_confirmation_is_written(
     assert violation(store) is None
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 @pytest.mark.parametrize("argument", ["--question", "--answer", "--session-link"])
 @pytest.mark.parametrize("empty", ["", " \n", '""'])
 def test_a_confirmation_with_an_empty_line_is_refused(session, argument, empty) -> None:
@@ -161,7 +154,6 @@ def test_a_confirmation_with_an_empty_line_is_refused(session, argument, empty) 
     assert git(store, "rev-parse", "HEAD") == before
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_a_confirmation_of_an_unknown_prediction_is_refused(session) -> None:
     recorder, store, _ = session
     before = git(store, "rev-parse", "HEAD")
@@ -170,7 +162,6 @@ def test_a_confirmation_of_an_unknown_prediction_is_refused(session) -> None:
     assert git(store, "rev-parse", "HEAD") == before
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_a_confirmation_off_a_session_branch_is_refused(session) -> None:
     recorder, store, ids = session
     git(store, "checkout", "--quiet", "-b", "claude/other")
@@ -179,7 +170,6 @@ def test_a_confirmation_off_a_session_branch_is_refused(session) -> None:
     assert last_subject(store).startswith("prediction(")
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_the_commit_lint_accepts_a_confirmation() -> None:
     guards = load_module(
         "empty_guards", STORE_SOURCE / ".github" / "guards" / "guards.py"

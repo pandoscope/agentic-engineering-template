@@ -11,8 +11,42 @@ Contract: the store's docs/conventions.md § Commit types and
 from __future__ import annotations
 
 import argparse
+import os
+import sys
 from collections.abc import Callable
 from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from record_branch import SESSION_BRANCH_PREFIX  # noqa: E402
+from record_flow import commit_flow, flow_kind, named_path  # noqa: E402
+from record_store import fail, push_session, run_git  # noqa: E402
+
+
+def one_line(argument: str, text: str) -> str:
+    """``text`` on one line, its words untouched.
+
+    Raises SystemExit naming ``argument`` when the text is empty or holds
+    quotation marks alone, as the merge approval check reads it.
+    """
+    line = " ".join(text.split())
+    if not line.strip(" \"'"):
+        raise fail(f"{argument} is empty ({text!r}) — nothing written")
+    return line
+
+
+def require_session_branch(repo_dir: Path) -> None:
+    """Raise SystemExit unless the checkout is on a session branch.
+
+    Both commits belong on a session's pull request, and they are pushed
+    as they land.
+    """
+    branch = run_git(repo_dir, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    if not branch.startswith(SESSION_BRANCH_PREFIX):
+        raise fail(
+            f"{repo_dir} is on {branch!r}, which is no session branch — this "
+            "commit belongs on a session's pull request; check out its branch"
+        )
 
 
 def extract_pass(repo_dir: Path, *, summary: str, body: str) -> str:
@@ -23,7 +57,12 @@ def extract_pass(repo_dir: Path, *, summary: str, body: str) -> str:
     Returns the commit subject. Raises SystemExit, with nothing written,
     on a branch that is no session branch and on an empty summary.
     """
-    raise NotImplementedError
+    require_session_branch(repo_dir)
+    entry = flow_kind(repo_dir, "pref-extract")
+    line = one_line("--summary", summary)
+    subject = commit_flow(repo_dir, entry, [], body=body, summary=line)
+    push_session(repo_dir)
+    return subject
 
 
 def confirm_prediction(
@@ -38,7 +77,21 @@ def confirm_prediction(
     on a branch that is no session branch, when the branch holds no such
     prediction, and when the question, the answer or the link is empty.
     """
-    raise NotImplementedError
+    require_session_branch(repo_dir)
+    entry = flow_kind(repo_dir, "pred-confirm")
+    # The line names pair with `filled_lines` in the flow file, which the
+    # check reads; docs/conventions.md § Commit types holds the grammar.
+    body = (
+        f"Asked: {one_line('--question', question)}\n"
+        f"Answer: {one_line('--answer', answer)}\n"
+        f"Session: {one_line('--session-link', session_link)}\n"
+    )
+    path = named_path(flow_kind(repo_dir, "prediction"), id=prediction_id)
+    if not run_git(repo_dir, "ls-tree", "--name-only", "HEAD", "--", path).strip():
+        raise fail(f"this branch holds no {path} — nothing to confirm")
+    subject = commit_flow(repo_dir, entry, [], body=body, id=prediction_id)
+    push_session(repo_dir)
+    return subject
 
 
 def add_empty_commit_verbs(sub, store_root: Callable[[], Path]) -> None:

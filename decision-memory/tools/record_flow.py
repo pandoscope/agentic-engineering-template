@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 import os
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -26,12 +26,15 @@ from record_store import fail, push_session, run_git  # noqa: E402
 FLOW_RELPATH = Path(".github") / "session-flow.json"
 
 
-def flow_kind(repo_dir: Path, kind: str) -> dict:
+def flow_kind(repo_dir: Path, kind: str, *, named: str | None = None) -> dict:
     """The flow file's entry for ``kind``, before anything is written.
 
+    ``named`` is the path of the one file that the caller of a verb changed
+    for this commit, or None; it may be staged.
     Raises SystemExit when the flow file is missing or does not list the
-    kind, and when a file is already staged: it would ride along in the
-    commit, and the kind may not allow it.
+    kind, when ``check_named_change`` refuses ``named``, and when another
+    file is already staged: it would ride along in the commit, and the kind
+    may not allow it.
     """
     path = repo_dir / FLOW_RELPATH
     if not path.exists():
@@ -43,13 +46,61 @@ def flow_kind(repo_dir: Path, kind: str) -> dict:
     if kind not in kinds:
         raise fail(f"{path} lists no commit kind {kind!r}, only {sorted(kinds)}")
     staged = run_git(repo_dir, "diff", "--cached", "--name-only").split("\n")
-    staged = [name for name in staged if name]
+    staged = [name for name in staged if name and name != named]
     if staged:
         raise fail(
             f"already staged in {repo_dir}: {staged} — a `{kind}` commit holds "
-            "only what its kind may change; commit or unstage these first"
+            f"only what its kind may change: {may_change(kinds[kind])}; commit "
+            "or unstage these first"
         )
+    if named is not None:
+        check_named_change(repo_dir, kind, kinds[kind], named)
     return kinds[kind]
+
+
+def may_change(entry: dict) -> str:
+    """What a commit of this kind may do to which files, for a message."""
+    parts = []
+    for change in entry["changes"]:
+        limit = f", at most {change['at_most']}" if "at_most" in change else ""
+        parts.append(f"{change['path']} ({' or '.join(change['may'])}{limit})")
+    return ", ".join(parts) or "no file"
+
+
+def check_named_change(repo_dir: Path, kind: str, entry: dict, name: str) -> None:
+    """Refuse ``name`` unless a commit of this kind may hold its change.
+
+    The change is what the working tree does to the file against HEAD,
+    staged or not. Raises SystemExit when the kind names no such file by a
+    ``{name}`` placeholder, when the file does not exist or is unchanged,
+    and when the kind may not do to it what was done.
+    """
+    allowed = f"a `{kind}` commit may change {may_change(entry)}"
+    actions = {
+        action
+        for change in entry["changes"]
+        if "{name}" in change["path"]
+        and change["path"].format(name=PurePosixPath(name).stem) == name
+        for action in change["may"]
+    }
+    if not actions:
+        raise fail(f"{name} is no proposal of the store — {allowed}")
+    committed = run_git(repo_dir, "ls-tree", "--name-only", "HEAD", "--", name).strip()
+    present = (repo_dir / name).is_file()
+    if not committed and not present:
+        raise fail(
+            f"{name} does not exist in {repo_dir} — pass its path from the store's root"
+        )
+    if not committed:
+        action = "add"
+    elif not present:
+        action = "delete"
+    elif run_git(repo_dir, "diff", "--name-only", "HEAD", "--", name).strip():
+        action = "change"
+    else:
+        raise fail(f"{name} is unchanged — edit it first, then run this verb")
+    if action not in actions:
+        raise fail(f"a `{kind}` commit may not {action} {name} — {allowed}")
 
 
 def named_path(entry: dict, **values: str) -> str:
@@ -72,13 +123,15 @@ def commit_flow(
     """Commit ``paths`` as one commit of the kind ``entry`` describes.
 
     ``values`` fills the subject's placeholders; ``body`` follows it after
-    a blank line. A commit without paths is an empty commit. Returns the
-    subject. Raises SystemExit when git refuses.
+    a blank line. A path whose file is gone is committed as a deletion. A
+    commit without paths is an empty commit. Returns the subject. Raises
+    SystemExit when git refuses.
     """
     subject = entry["subject"].format(**values)
     message = f"{subject}\n\n{body}" if body else subject
     if paths:
-        run_git(repo_dir, "add", "--", *paths)
+        # `git add` fails on a path whose deletion is already staged.
+        run_git(repo_dir, "update-index", "--add", "--remove", "--", *paths)
         run_git(repo_dir, "commit", "--quiet", "-m", message)
     else:
         run_git(repo_dir, "commit", "--quiet", "--allow-empty", "-m", message)

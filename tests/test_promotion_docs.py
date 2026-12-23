@@ -138,6 +138,7 @@ def test_the_conventions_date_an_unconfirmed_rule_by_its_promotion() -> None:
 
 def test_the_conventions_name_the_promote_verb() -> None:
     assert "record.py promote" in _flat(CONVENTIONS)
+    assert "`--proposal <path>`" in _flat(CONVENTIONS)
 
 
 def test_the_conventions_name_the_override() -> None:

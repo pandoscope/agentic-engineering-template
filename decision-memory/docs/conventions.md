@@ -370,6 +370,9 @@ Every other file of the store links here and says nothing more about it.
   and the principal's verdict in the session is the promotion.
 - The verb refuses a rule that would push the rendered set over the store's token budget,
   and then writes, commits and pushes nothing.
+- A promotion may change or delete the file of the promoted proposal.
+  Edit or delete the file, then pass its path with `--proposal <path>`:
+  the verb commits that change with the rule.
 - The commit lands on the session's pull request, beside the records the verdict came from.
 - A record that holds `"session": null` does not show which session wrote it,
   so on an older branch with such a record the verb refuses.

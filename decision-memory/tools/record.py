@@ -39,7 +39,10 @@ Verbs:
            `open` made last, or on an older branch of the same session
            whose pull request is open. A branch with a record that names
            no session takes --override "<sentence>", the principal's own
-           sentence from chat; the commit body quotes it
+           sentence from chat; the commit body quotes it. When the
+           promotion changes or deletes the promoted proposal, edit or
+           delete that file first and pass --proposal <path>: the change
+           joins the commit
 
   confirm-rule
            raise the counter of one active rule, named by its id, and
@@ -95,7 +98,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import record_core  # noqa: E402  (path bootstrap above)
 
-from record_branch import promotion_branch  # noqa: E402
 from record_confirm import (  # noqa: E402
     build_pr_body,
     session_hit_rates,
@@ -108,7 +110,7 @@ from record_flow import (  # noqa: E402
     named_path,
 )
 from record_pass import add_pass_verbs  # noqa: E402
-from record_promote import promote  # noqa: E402
+from record_promote import add_promote_verb  # noqa: E402
 from record_submit import (  # noqa: E402
     confirm_preferences,
     open_pr,
@@ -123,7 +125,6 @@ from record_store import (  # noqa: E402
     list_closed_unmerged_prs,
     load_corpus,
     load_state,
-    load_store_config,
     load_validator,
     push_session,
     read_drafts,
@@ -493,38 +494,6 @@ def cmd_propose(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_promote(args: argparse.Namespace) -> int:
-    """Promote one rule on a branch of this recording session.
-
-    The body is ``record_promote.promote``; this verb only binds it to
-    the checkout this recorder lives in, on the branch ``open`` made
-    last or on an older branch of the session with an open pull request
-    (``record_branch.promotion_branch``).
-    Raises SystemExit when no session is open or the checkout is on any
-    other branch.
-    """
-    repo_dir = store_root()
-    _, override = promotion_branch(repo_dir, load_state(repo_dir), args.override)
-    promote(
-        repo_dir,
-        load_validator(repo_dir),
-        dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d"),
-        rule=args.rule,
-        rule_id=args.rule_id,
-        position=args.position,
-        doc=args.doc,
-        verdict=args.verdict,
-        session_link=args.session_link,
-        override=override,
-        budget_tokens=int(load_store_config(repo_dir)["budget_tokens"]),
-    )
-    if args.override is not None and override is None:
-        # DECISION:SCOPE: the commit's field tells a reader that an override
-        # was used, so a sentence the branch did not need stays out of it.
-        print("--override was not needed on this branch and is not recorded")
-    return 0
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="record.py",
@@ -566,33 +535,7 @@ def main(argv: list[str] | None = None) -> int:
     p_propose.add_argument("--slug", help="override the derived file slug")
     p_propose.set_defaults(func=cmd_propose)
 
-    p_promote = sub.add_parser(
-        "promote", help="write a promoted rule into the active set"
-    )
-    p_promote.add_argument("--rule", required=True, help="the rule text")
-    p_promote.add_argument("--id", dest="rule_id", required=True, help="its id")
-    p_promote.add_argument(
-        "--position",
-        type=int,
-        help="1-based place in the active set (default: append at the end)",
-    )
-    p_promote.add_argument(
-        "--doc", help="the promotion doc's http(s) URL (default: doc null)"
-    )
-    p_promote.add_argument(
-        "--verdict", required=True, help="the principal's verdict, verbatim"
-    )
-    p_promote.add_argument(
-        "--session-link", required=True, help="link to the session that ruled"
-    )
-    p_promote.add_argument(
-        "--override",
-        metavar="SENTENCE",
-        help="promote on a branch with a record that names no session: the "
-        "principal's own sentence from chat, word for word",
-    )
-    p_promote.set_defaults(func=cmd_promote)
-
+    add_promote_verb(sub, store_root)
     add_empty_commit_verbs(sub, store_root)
     add_pass_verbs(sub, store_root)
 

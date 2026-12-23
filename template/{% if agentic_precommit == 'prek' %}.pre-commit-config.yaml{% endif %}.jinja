@@ -69,6 +69,8 @@ repos:
       # Roots come from the agentic_disambiguate_roots answer: prek has no
       # repo-owned env file to feed DISAMBIGUATE_ROOTS through, so answer
       # data is the only place roots survive `copier update` unpatched.
+      # The lint also starts from AGENTS.md and CLAUDE.md (#457): these
+      # stamped files link shared terms, which the prune therefore keeps.
       # Identity class (#189): PUSH_BLOCKLIST is `|`-separated values
       # in env, never committed — exactly grep's alternation syntax.
       # An entry may name its placeholder (`value=pb:name`); labels

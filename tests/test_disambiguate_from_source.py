@@ -15,7 +15,6 @@ import shutil
 import subprocess
 from pathlib import Path
 
-import pytest
 import yaml
 
 from tests.render_support import PROJECT_ROOT, check_file_contents, render_answers
@@ -68,7 +67,6 @@ def test_the_disambiguate_stamp_runs_both_hooks_from_source(
     )
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_disambiguate_stamp_keeps_the_roots_answer(
     tmp_path: Path, base_answers: dict[str, str]
 ) -> None:
@@ -113,7 +111,6 @@ def test_the_disambiguate_stamp_points_its_scripts_at_the_source(
     assert pin_file.read_text() == "source\n"
 
 
-@pytest.mark.xfail(strict=True)
 def test_any_other_slug_renders_the_released_hook_entries(
     tmp_path: Path, base_answers: dict[str, str]
 ) -> None:

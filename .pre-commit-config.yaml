@@ -73,6 +73,14 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
+      # The check every stamped repo runs (#427), on this root too: a
+      # term under a second file name would be a second text here as well.
+      - id: shared-glossary
+        name: no own text for a glossary term the template owns
+        entry: python3 scripts/check_shared_glossary.py
+        language: system
+        files: ^docs/glossary/
+        pass_filenames: false
       # Identity class (#189): PUSH_BLOCKLIST is `|`-separated values
       # in env, never committed — exactly grep's alternation syntax.
       # An entry may name its placeholder (`value=pb:name`); labels

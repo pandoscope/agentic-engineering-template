@@ -149,7 +149,6 @@ def test_the_lint_workflow_runs_the_check_with_and_without_prek(
     assert f"python3 {SCRIPT}" in [run.strip() for run in runs]
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_templates_own_root_passes_and_runs_the_hook() -> None:
     root = SOURCE_DIR.parents[2]
     config = yaml.safe_load((root / ".pre-commit-config.yaml").read_text())

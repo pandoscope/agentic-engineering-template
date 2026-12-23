@@ -12,6 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import copier
+import pytest
 import yaml
 
 from tests.render_support import PROJECT_ROOT, check_file_contents, render_answers
@@ -425,11 +426,15 @@ def test_disambiguate_version_pins_hook_and_docs_commands(
     )
 
 
-def test_disambiguate_roots_default_renders_bare_lint(
+@pytest.mark.xfail(strict=True)
+def test_disambiguate_roots_default_adds_the_agent_docs_to_the_lint(
     tmp_path: Path,
     base_answers: dict[str, str],
 ) -> None:
-    """Empty roots answer (default): hook entries stay bare `--lint` and `--drift`."""
+    """Empty roots answer (default): the lint also starts from the agent docs (#457).
+
+    The drift entry stays bare: its corpus is what README.md reaches.
+    """
     dst_path = render_answers(tmp_path, base_answers, "disambiguate-roots-default")
 
     precommit = (dst_path / ".pre-commit-config.yaml").read_text()
@@ -437,8 +442,8 @@ def test_disambiguate_roots_default_renders_bare_lint(
         line for line in precommit.splitlines() if "entry: uvx disambiguate" in line
     ]
     assert len(entry_lines) == 2, f"Expected lint and drift entries: {entry_lines}"
-    assert entry_lines[0].endswith("--lint"), (
-        f"Default must render bare --lint, got: {entry_lines[0]!r}"
+    assert entry_lines[0].endswith("--lint --roots README.md AGENTS.md CLAUDE.md"), (
+        f"Default must lint from the agent docs too, got: {entry_lines[0]!r}"
     )
     assert entry_lines[1].endswith("--drift"), (
         f"Default must render bare --drift, got: {entry_lines[1]!r}"

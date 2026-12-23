@@ -15,6 +15,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
 
 from tests.render_support import PROJECT_ROOT, check_file_contents, render_answers
@@ -44,6 +45,7 @@ def test_the_switch_is_template_managed_and_follows_the_slug() -> None:
     assert "agentic_project_slug == 'disambiguate'" in str(question["default"])
 
 
+@pytest.mark.xfail(strict=True)
 def test_the_disambiguate_stamp_runs_both_hooks_from_source(
     tmp_path: Path, base_answers: dict[str, str]
 ) -> None:
@@ -51,7 +53,7 @@ def test_the_disambiguate_stamp_runs_both_hooks_from_source(
     dst_path = render_answers(tmp_path, answers, "disambiguate")
 
     assert _hook_entries(dst_path) == {
-        "disambiguate-lint": f"{SOURCE} --lint",
+        "disambiguate-lint": f"{SOURCE} --lint --roots README.md AGENTS.md CLAUDE.md",
         "disambiguate-drift": f"{SOURCE} --drift",
     }
     check_file_contents(

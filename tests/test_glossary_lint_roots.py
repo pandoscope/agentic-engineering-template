@@ -70,7 +70,6 @@ def test_a_repo_whose_readme_links_no_shared_term_passes_the_lint(
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize(
     "roots",
     [

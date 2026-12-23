@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shlex
 import subprocess
 from pathlib import Path
@@ -98,12 +99,15 @@ def disambiguate_lint_args(roots: str) -> str:
         roots: the agentic_disambiguate_roots answer.
 
     Returns:
-        The answer as given; for an empty answer, `--roots` with
-        README.md, disambiguate's default root, and the stamped documents.
+        The answer with the stamped documents put first among the
+        `--roots` values. An answer without `--roots` gets the option at
+        its end, with README.md, disambiguate's default root, as well.
     """
-    if roots:
-        return roots
-    return " ".join(["--roots", "README.md", *_STAMPED_ROOTS])
+    stamped = " ".join(_STAMPED_ROOTS)
+    joined, count = re.subn(r"(?<!\S)--roots[\s=]+", f"--roots {stamped} ", roots)
+    if count:
+        return joined
+    return f"{roots} --roots README.md {stamped}".lstrip()
 
 
 def disambiguate_lint_files(roots: str) -> str:

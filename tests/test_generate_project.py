@@ -12,7 +12,6 @@ from collections.abc import Callable
 from pathlib import Path
 
 import copier
-import pytest
 import yaml
 
 from tests.render_support import PROJECT_ROOT, check_file_contents, render_answers
@@ -449,7 +448,6 @@ def test_disambiguate_roots_default_adds_the_agent_docs_to_the_lint(
     )
 
 
-@pytest.mark.xfail(strict=True)
 def test_disambiguate_roots_answer_joins_the_agent_docs(
     tmp_path: Path,
     base_answers: dict[str, str],
@@ -473,7 +471,6 @@ def test_disambiguate_roots_answer_joins_the_agent_docs(
     )
 
 
-@pytest.mark.xfail(strict=True)
 def test_disambiguate_drift_hook_renders_with_pin_and_roots(
     tmp_path: Path,
     base_answers: dict[str, str],

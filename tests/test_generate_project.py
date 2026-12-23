@@ -12,7 +12,6 @@ from collections.abc import Callable
 from pathlib import Path
 
 import copier
-import pytest
 import yaml
 
 from tests.render_support import PROJECT_ROOT, check_file_contents, render_answers
@@ -403,7 +402,6 @@ def test_language_non_english_omits_codespell(
     )
 
 
-@pytest.mark.xfail(strict=True)
 def test_disambiguate_version_pins_hook_and_docs_commands(
     tmp_path: Path,
     base_answers: dict[str, str],

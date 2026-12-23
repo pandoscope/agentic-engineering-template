@@ -112,9 +112,9 @@ def disambiguate_lint_files(roots: str) -> str:
     The lint judges reachability from its roots, so an edit to a root
     can orphan a term as surely as an edit to the glossary (#256). Every
     path in the roots answer counts (the `--roots` values, a `--glossary`
-    directory, a bare path), and README.md always does: it is
-    disambiguate's default root and the seeded README keeps the shared
-    terms reachable; a spurious run costs one lint. A path ending in `/`
+    directory, a bare path). The stamped documents always count, and so
+    does README.md: it is disambiguate's default root and the seeded
+    README keeps the shared terms reachable; a spurious run costs one lint. A path ending in `/`
     matches what lies under it, a glob matches as disambiguate expands
     it, anything else matches exactly.
     """
@@ -122,7 +122,7 @@ def disambiguate_lint_files(roots: str) -> str:
         tokens = shlex.split(roots or "")
     except ValueError:
         tokens = (roots or "").split()
-    paths = ["docs/glossary/", "README.md"]
+    paths = ["docs/glossary/", "README.md", *_STAMPED_ROOTS]
     for token in tokens:
         if token.startswith("-"):
             token = token.partition("=")[2]

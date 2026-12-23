@@ -81,6 +81,12 @@ from record_confirm import (  # noqa: E402
     build_pr_body,
     session_hit_rates,
 )
+from record_flow import (  # noqa: E402
+    commit_flow,
+    commit_record,
+    flow_kind,
+    named_path,
+)
 from record_promote import promote  # noqa: E402
 from record_submit import (  # noqa: E402
     confirm_preferences,
@@ -90,7 +96,6 @@ from record_submit import (  # noqa: E402
 from record_store import (  # noqa: E402
     STATE_FILE,
     check_store_checkout,
-    commit_record,
     covered_closures,
     default_branch,
     fail,
@@ -341,9 +346,9 @@ def cmd_record(args: argparse.Namespace) -> int:
         )
         return 1
 
-    directory = "predictions" if getattr(args, "predict", False) else "decisions"
+    kind = "prediction" if getattr(args, "predict", False) else "decision"
     for record in records:
-        commit_record(repo_dir, record, directory)
+        commit_record(repo_dir, record, kind)
     return 0
 
 
@@ -448,7 +453,9 @@ def cmd_propose(args: argparse.Namespace) -> int:
     if not SLUG_RE.match(slug):
         raise fail(f"cannot derive a kebab-case slug from {rule!r}")
 
-    path = repo_dir / "proposals" / f"{today}-{slug}.md"
+    entry = flow_kind(repo_dir, "pref-proposal")
+    name = named_path(entry, name=f"{today}-{slug}")
+    path = repo_dir / name
     if path.exists():
         raise fail(f"{path} already exists")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -460,8 +467,7 @@ def cmd_propose(args: argparse.Namespace) -> int:
         "§ Promotion. Merging this file is not promotion.\n",
         encoding="utf-8",
     )
-    run_git(repo_dir, "add", str(path))
-    run_git(repo_dir, "commit", "-m", f"pref-proposal: {rule}")
+    commit_flow(repo_dir, entry, [name], rule=rule)
     print(f"Proposed: {path.name}")
     return 0
 

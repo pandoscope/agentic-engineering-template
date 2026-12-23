@@ -14,16 +14,11 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
-import os
 import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
-
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-
-import record_core  # noqa: E402  (path bootstrap above)
 
 STATE_FILE = ".recorder-session.json"
 VALIDATOR_RELPATH = Path(".github") / "guards" / "decision_validator.py"
@@ -247,27 +242,6 @@ def default_branch(repo_dir: Path) -> str:
         f"{repo_dir}: origin advertises no default branch — cannot pick a "
         "base for the session branch"
     )
-
-
-def commit_record(repo_dir: Path, record: dict, directory: str = "decisions") -> None:
-    record_id = record["id"]
-    path = repo_dir / directory / f"{record_id}.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if path.exists():
-        raise fail(f"{path} already exists — records are immutable")
-    path.write_text(record_core.serialize_record(record), encoding="utf-8")
-    slug = record_id.split("Z-", 1)[1]
-    chosen = " ".join(str(record.get("chosen", "")).split())
-    if len(chosen) > 100:
-        chosen = chosen[:99] + "…"
-    # Subject grammar authority: the store's docs/conventions.md
-    # (§ Commit types); the vendored guard lints what this composes.
-    kind = "decision" if directory == "decisions" else "prediction"
-    subject = f"{kind}({record['project']}): {slug} — {chosen}"
-    run_git(repo_dir, "add", str(path))
-    run_git(repo_dir, "commit", "--quiet", "-m", subject)
-    push_session(repo_dir)
-    print(f"Recorded {record_id} ({subject})")
 
 
 def push_session(repo_dir: Path) -> None:

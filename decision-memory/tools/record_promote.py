@@ -15,7 +15,8 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from record_store import fail, push_session, run_git  # noqa: E402
+from record_flow import commit_flow, fixed_paths, flow_kind  # noqa: E402
+from record_store import fail, push_session  # noqa: E402
 
 
 def promote(
@@ -58,8 +59,11 @@ def promote(
     is missing or invalid, the position is outside the set, or the set
     with the new rule fails the store's validation (a duplicate id or
     text, a bad id, a dangling reference) or its render exceeds the
-    token budget; and when the commit or the push fails.
+    token budget; when the store has no flow file or a file is already
+    staged (``record_flow.flow_kind``); and when the commit or the push
+    fails.
     """
+    entry = flow_kind(repo_dir, "pref-promote")
     source_path = repo_dir / validator.PREFERENCES_SOURCE
     if not source_path.exists():
         raise fail(
@@ -110,24 +114,17 @@ def promote(
     source_path.write_text(validator.serialize_preferences(data), encoding="utf-8")
     rendered_path = repo_dir / validator.PREFERENCES_RENDERED
     rendered_path.write_text(rendered, encoding="utf-8")
-    run_git(
-        repo_dir, "add", validator.PREFERENCES_SOURCE, validator.PREFERENCES_RENDERED
-    )
     # Body grammar authority: the store's docs/conventions.md
     # (§ Commit types) — the verdict, quoted, the session link, and the
     # override, quoted, when one was used.
-    message = (
-        f"pref-promote: {text}\n\n"
-        f'Verdict: "{" ".join(verdict.split())}"\n'
-        f"Session: {session_link}\n"
-    )
+    body = f'Verdict: "{" ".join(verdict.split())}"\nSession: {session_link}\n'
     if override is not None:
         # DECISION:SCOPE: #452 asks for "a field of its own" in the
         # promotion record. That record is the `pref-promote` commit, as
         # for the verdict; a rule in preferences.json holds no provenance
         # but `doc`.
-        message += f'Override: "{" ".join(override.split())}"\n'
-    run_git(repo_dir, "commit", "--quiet", "-m", message)
+        body += f'Override: "{" ".join(override.split())}"\n'
+    commit_flow(repo_dir, entry, fixed_paths(entry), body=body, rule=text)
     # DECISION: pushed as it lands, like every record: the promotion
     # belongs on the session's PR (docs/conventions.md § Promotion).
     push_session(repo_dir)

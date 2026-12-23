@@ -21,6 +21,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from record_confirm import bump_preference_counter, confirmations_for  # noqa: E402
+from record_flow import commit_flow, fixed_paths, flow_kind  # noqa: E402
 from record_store import fail, github_slug, run_git  # noqa: E402
 
 
@@ -55,7 +56,13 @@ def _bump_cited_rule(
     *,
     independent: bool,
 ) -> None:
-    """Bump one cited rule's counter and commit the render beside it."""
+    """Bump one cited rule's counter and commit it as ``pref-confirm``.
+
+    The render holds no counter, so the bump leaves it as it is. Raises
+    SystemExit, with nothing written, when ``preferences.json`` is
+    invalid or its render was stale before the bump: the commit's kind
+    may not change the render.
+    """
     source_path = repo_dir / validator.PREFERENCES_SOURCE
     rendered_path = repo_dir / validator.PREFERENCES_RENDERED
     if not source_path.exists():
@@ -69,6 +76,17 @@ def _bump_cited_rule(
             f"{validator.PREFERENCES_SOURCE} is invalid — fix it before "
             "submitting:\n" + "\n".join(source_errors)
         )
+    rendered_name = validator.PREFERENCES_RENDERED
+    if not rendered_path.exists() or validator.render_preferences(
+        data
+    ) != rendered_path.read_text(encoding="utf-8"):
+        raise fail(
+            f"{rendered_name} is not the render of {validator.PREFERENCES_SOURCE}, "
+            "and a `pref-confirm` commit may not change it — run "
+            "`python .github/store/render_preferences.py render` and commit "
+            "the result first"
+        )
+    entry = flow_kind(repo_dir, "pref-confirm")
     count = bump_preference_counter(
         data, rule, today, validator, independent=independent
     )
@@ -80,15 +98,8 @@ def _bump_cited_rule(
         )
         return
     source_path.write_text(validator.serialize_preferences(data), encoding="utf-8")
-    rendered_path.write_text(validator.render_preferences(data), encoding="utf-8")
-    run_git(
-        repo_dir,
-        "add",
-        validator.PREFERENCES_SOURCE,
-        validator.PREFERENCES_RENDERED,
-    )
-    run_git(repo_dir, "commit", "-m", f"pref-confirm: {rule} (n={count})")
-    print(f"pref-confirm: {rule} (n={count})")
+    subject = commit_flow(repo_dir, entry, fixed_paths(entry), rule=rule, count=count)
+    print(subject)
 
 
 def confirm_preferences(

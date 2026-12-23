@@ -130,7 +130,6 @@ def test_the_check_accepts_every_commit_the_recorder_writes(session) -> None:
     assert violation(store) is None
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 @pytest.mark.parametrize(
     "kind, verb",
     [
@@ -155,7 +154,6 @@ def test_a_record_takes_its_subject_and_path_from_the_flow_file(
     assert file["filename"].startswith("moved/")
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_a_proposal_takes_its_subject_and_path_from_the_flow_file(session) -> None:
     recorder, store, _ = session
     edit_flow(
@@ -171,7 +169,6 @@ def test_a_proposal_takes_its_subject_and_path_from_the_flow_file(session) -> No
     assert file["filename"].startswith("moved/")
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_a_promotion_takes_its_subject_from_the_flow_file(session) -> None:
     recorder, store, _ = session
     edit_flow(store, "pref-promote", subject="pref-promote: new {rule}")
@@ -179,7 +176,6 @@ def test_a_promotion_takes_its_subject_from_the_flow_file(session) -> None:
     assert last_subject(store) == "pref-promote: new Takes the simplest shape."
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_a_counter_bump_takes_its_subject_from_the_flow_file(session) -> None:
     recorder, store, drafts = session
     edit_flow(store, "pref-confirm", subject="pref-confirm: {count} for {rule}")
@@ -188,7 +184,6 @@ def test_a_counter_bump_takes_its_subject_from_the_flow_file(session) -> None:
     assert last_subject(store) == f"pref-confirm: 3 for {RULE}"
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_a_commit_leaves_out_what_another_step_staged(session) -> None:
     """A file staged by hand would ride along in a commit of the flow,
     and the check would block the pull request on it."""
@@ -200,7 +195,6 @@ def test_a_commit_leaves_out_what_another_step_staged(session) -> None:
     assert session_commits(store) == []
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_a_bump_on_a_stale_render_is_refused(session) -> None:
     """A `pref-confirm` commit may change preferences.json only, so it
     cannot repair a render that was stale before it."""
@@ -213,7 +207,6 @@ def test_a_bump_on_a_stale_render_is_refused(session) -> None:
     assert last_subject(store) == "chore: stale render"
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_a_store_without_a_flow_file_fails(session) -> None:
     recorder, store, drafts = session
     (store / FLOW_PATH).unlink()

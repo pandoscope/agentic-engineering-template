@@ -86,6 +86,7 @@ COMMON_FILES = frozenset(
         "scripts/ci/gate_payload.py",
         "scripts/ci/gate_rerun.py",
         "scripts/ci/gate_reviews.py",
+        "scripts/ci/gate_session.py",
         "scripts/ci/gate_ticket.py",
         # The glossary prune (#67, #203, #210): task, update workflow,
         # drift job and the template root all run this one script.

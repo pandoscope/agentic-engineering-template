@@ -1,0 +1,51 @@
+{
+  "comment": "The commits of the session-end flow (agentic-engineering-template#449), vendored from the template's decision-memory subtemplate. The recorder (tools/record.py) writes its commits from this file, and the merge approval check (scripts/ci/gate_session.py) reads it: a session pull request that holds only these commits, each changing only what its kind lists, needs no approving review. `subject` is the commit subject and `path` a changed file, each with {placeholders}; in a path a placeholder stands for one name without a slash. `may` lists what the commit may do to such a file: add, change or delete. `at_most` limits how many such files one commit touches. `confirmed_by` names the kind of the commit that must confirm each such file; that commit's subject holds the same placeholder value. `filled_lines` names the body lines a commit of the kind must fill to count.",
+  "kinds": {
+    "decision": {
+      "subject": "decision({project}): {slug} — {chosen}",
+      "changes": [
+        {"path": "decisions/{id}.json", "may": ["add"], "at_most": 1}
+      ]
+    },
+    "prediction": {
+      "subject": "prediction({project}): {slug} — {chosen}",
+      "changes": [
+        {
+          "path": "predictions/{id}.json",
+          "may": ["add"],
+          "at_most": 1,
+          "confirmed_by": "pred-confirm"
+        }
+      ]
+    },
+    "pref-proposal": {
+      "subject": "pref-proposal: {rule}",
+      "changes": [
+        {"path": "proposals/{name}.md", "may": ["add", "change"]}
+      ]
+    },
+    "pref-promote": {
+      "subject": "pref-promote: {rule}",
+      "changes": [
+        {"path": "preferences.json", "may": ["change"]},
+        {"path": "preferences.txt", "may": ["change"]},
+        {"path": "proposals/{name}.md", "may": ["change", "delete"], "at_most": 1}
+      ]
+    },
+    "pref-confirm": {
+      "subject": "pref-confirm: {rule} (n={count})",
+      "changes": [
+        {"path": "preferences.json", "may": ["change"]}
+      ]
+    },
+    "pref-extract": {
+      "subject": "pref-extract: {summary}",
+      "changes": []
+    },
+    "pred-confirm": {
+      "subject": "pred-confirm: {id}",
+      "changes": [],
+      "filled_lines": ["Asked", "Answer"]
+    }
+  }
+}

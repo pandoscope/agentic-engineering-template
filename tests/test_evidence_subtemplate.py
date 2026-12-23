@@ -47,6 +47,7 @@ STORE_FILES = frozenset(
         "scripts/ci/gate_payload.py",
         "scripts/ci/gate_rerun.py",
         "scripts/ci/gate_reviews.py",
+        "scripts/ci/gate_session.py",
         "scripts/ci/gate_ticket.py",
         "scripts/ci/prune_glossary.sh",
         "scripts/ci/template-update-body.sh",

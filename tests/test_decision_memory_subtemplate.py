@@ -52,6 +52,7 @@ STORE_FILES = frozenset(
         ".github/workflows/ci-ok.yml",
         ".github/workflows/bot-merge.yml",
         ".github/advisory-jobs.json",
+        ".github/session-flow.json",
         ".github/reference-keywords.json",
         # The approval gate reaches the stores (#252).
         ".github/merge-approvers.json",
@@ -64,6 +65,7 @@ STORE_FILES = frozenset(
         "scripts/ci/gate_payload.py",
         "scripts/ci/gate_rerun.py",
         "scripts/ci/gate_reviews.py",
+        "scripts/ci/gate_session.py",
         "scripts/ci/gate_ticket.py",
         "scripts/ci/prune_glossary.sh",
         "scripts/ci/template-update-body.sh",

@@ -30,6 +30,7 @@ import gate_merge  # noqa: E402
 import gate_payload  # noqa: E402
 import gate_rerun  # noqa: E402
 import gate_reviews  # noqa: E402
+import gate_session  # noqa: E402
 import gate_ticket  # noqa: E402
 
 KEYWORDS = json.loads(
@@ -53,5 +54,6 @@ __all__ = [
     "gate_payload",
     "gate_rerun",
     "gate_reviews",
+    "gate_session",
     "gate_ticket",
 ]

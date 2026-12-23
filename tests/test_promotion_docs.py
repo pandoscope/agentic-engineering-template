@@ -129,7 +129,6 @@ def test_the_conventions_name_the_promote_verb() -> None:
     assert "record.py promote" in _flat(CONVENTIONS)
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_conventions_name_the_override() -> None:
     """#452: when the verb takes it, what it never covers, where it is kept."""
     text = _flat(CONVENTIONS)

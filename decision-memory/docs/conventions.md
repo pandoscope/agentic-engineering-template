@@ -509,6 +509,11 @@ A promotion that needed the override of [§ Promotion](#promotion) ends with one
 Override: "<sentence>"
 ```
 
+`python tools/record.py propose` writes `pref-proposal`:
+a new file from the template for one rule,
+a new file with a text of its own (`--from <file>`),
+or the change made to an existing proposal (`--proposal <path>`).
+
 `pref-drift` adds a file to `proposals/` and never touches the active
 set.
 `python tools/record.py drift` writes it: a rule the records contradict is conditionalized or retired by a

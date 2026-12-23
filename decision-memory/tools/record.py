@@ -29,7 +29,11 @@ Verbs:
            bucketed separately), auto-bump pref-confirm counters for
            clean preference-driven hits, push, open the PR as a
            draft (or emit the managed-environment handoff)
-  propose  write a preference-rule proposal file with its commit
+  propose  write a `pref-proposal:` commit whose subject holds --rule. By
+           default it adds a file made from a template for one rule. --from
+           <file> adds a file with that text instead, and --proposal
+           <path> commits the change you made to an existing proposal;
+           both need a session branch and push the commit
   promote  write one rule into the active set at a given position,
            with its id, render preferences.txt, and commit it as
            `pref-promote:` quoting the verdict and naming the session
@@ -90,7 +94,6 @@ import argparse
 import datetime as dt
 import json
 import os
-import re
 import sys
 from pathlib import Path
 
@@ -103,14 +106,10 @@ from record_confirm import (  # noqa: E402
     session_hit_rates,
 )
 from record_empty import add_empty_commit_verbs  # noqa: E402
-from record_flow import (  # noqa: E402
-    commit_flow,
-    commit_record,
-    flow_kind,
-    named_path,
-)
+from record_flow import commit_record  # noqa: E402
 from record_pass import add_pass_verbs  # noqa: E402
 from record_promote import add_promote_verb  # noqa: E402
+from record_propose import add_propose_verb  # noqa: E402
 from record_submit import (  # noqa: E402
     confirm_preferences,
     open_pr,
@@ -465,35 +464,6 @@ def cmd_submit(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_propose(args: argparse.Namespace) -> int:
-    repo_dir = store_root()
-    today = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
-    rule = " ".join(args.rule.split())
-    slug = args.slug or re.sub(
-        r"-+", "-", re.sub(r"[^a-z0-9]+", "-", rule.lower())
-    ).strip("-")[:MAX_SLUG_LENGTH].rstrip("-")
-    if not SLUG_RE.match(slug):
-        raise fail(f"cannot derive a kebab-case slug from {rule!r}")
-
-    entry = flow_kind(repo_dir, "pref-proposal")
-    name = named_path(entry, name=f"{today}-{slug}")
-    path = repo_dir / name
-    if path.exists():
-        raise fail(f"{path} already exists")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        f"# Preference proposal: {slug}\n\n"
-        f"- {rule} [confirmed: 0, last: {today}]\n\n"
-        "Promotion moves the rule into the active set "
-        "(preferences.json + its render): docs/conventions.md "
-        "§ Promotion. Merging this file is not promotion.\n",
-        encoding="utf-8",
-    )
-    commit_flow(repo_dir, entry, [name], rule=rule)
-    print(f"Proposed: {path.name}")
-    return 0
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="record.py",
@@ -530,11 +500,7 @@ def main(argv: list[str] | None = None) -> int:
     p_submit = sub.add_parser("submit", help="push and open the session PR as a draft")
     p_submit.set_defaults(func=cmd_submit)
 
-    p_propose = sub.add_parser("propose", help="propose a preference rule")
-    p_propose.add_argument("--rule", required=True, help="the rule text")
-    p_propose.add_argument("--slug", help="override the derived file slug")
-    p_propose.set_defaults(func=cmd_propose)
-
+    add_propose_verb(sub, store_root)
     add_promote_verb(sub, store_root)
     add_empty_commit_verbs(sub, store_root)
     add_pass_verbs(sub, store_root)

@@ -97,6 +97,7 @@ STORE_FILES = frozenset(
         "tools/record_submit.py",
         "tools/record_core.py",
         "tools/record_promote.py",
+        "tools/record_propose.py",
     }
 )
 

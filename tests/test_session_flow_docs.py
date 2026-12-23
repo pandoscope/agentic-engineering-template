@@ -82,3 +82,20 @@ def test_the_extraction_skill_flags_drift_with_the_verb() -> None:
 def test_the_conventions_put_drift_flags_inside_the_flow() -> None:
     outside = session_flow_section().split("is outside the flow")[0].rsplit(". ", 1)[1]
     assert "`pref-compact`" in outside and "`pref-drift`" not in outside
+
+
+def test_the_extraction_skill_writes_every_proposal_with_the_verb() -> None:
+    """A new rule, added evidence and a reorder each show the command."""
+    text = SKILL.read_text(encoding="utf-8")
+    new_rule = text.split("**c) Genuinely new")[1].split("**d) ")[0]
+    reorder = text.split("**d) ")[1].split("\n### ")[0]
+    for part in (new_rule, reorder):
+        assert "python tools/record.py propose --rule" in part
+        assert "--from" in part
+    assert "--proposal proposals/" in new_rule
+    assert "```text" not in new_rule + reorder
+
+
+def test_the_conventions_name_the_verb_for_every_proposal() -> None:
+    text = flat(CONVENTIONS)
+    assert "`python tools/record.py propose` writes `pref-proposal`" in text

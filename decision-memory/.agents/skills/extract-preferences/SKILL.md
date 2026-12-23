@@ -157,12 +157,16 @@ python tools/record.py drift --id no-new-infra --slug solution-shape \
 The choice belongs to the human merging the PR. Present it as a
 decision, not a recommendation dressed as one.
 
-**c) Genuinely new → propose.** `proposals/<YYYY-MM-DD>-<slug>.md`, one
+**c) Genuinely new → propose.** One
 rule per file, conditional and falsifiable: a condition, an outcome,
 and a way to be wrong.
+Write the text to a file outside the store.
+The recorder stores it as `proposals/<YYYY-MM-DD>-<slug>.md`,
+and commits and pushes it:
 
-```text
-pref-proposal: prefers the simplest solution that solves the actual problem
+```bash
+python tools/record.py propose --rule "prefers the simplest solution that solves the actual problem" \
+  --slug simplest-solution --from /tmp/proposal.md
 ```
 
 If you cannot state what would falsify it, it is an observation, not a
@@ -173,16 +177,26 @@ one lowercase word or several joined by hyphens, at most 24 characters,
 neither active nor retired —
 and cite any rule it builds on as `[[<id>]]`.
 
+A pattern that adds evidence to a rule already waiting in `proposals/` changes that file.
+Edit it in place, then commit and push the change with the recorder:
+
+```bash
+python tools/record.py propose --rule "simplest-solution gains a third session" \
+  --proposal proposals/2026-07-25-simplest-solution.md
+```
+
 **d) A later rule keeps beating an earlier one → propose a reorder.**
 Rule order is priority — earlier wins. The batch's `conflict_tally`
 counts decided contests between current rules (the chosen option's
 cited rules beat the cited rules of options the decider declined). An
 entry with `order_violation: true` says the evidence disagrees with
-the order. Write `proposals/<YYYY-MM-DD>-reorder-<slug>.md` naming the
-pair by their ids, the counts, and the records behind them:
+the order.
+Write a proposal that names the pair by their ids, the counts, and the records behind them,
+and pass it to the recorder with a slug that starts with `reorder-`:
 
-```text
-pref-proposal: move machine-checks above simplest-shape (3 contests, 3 wins)
+```bash
+python tools/record.py propose --rule "move machine-checks above simplest-shape (3 contests, 3 wins)" \
+  --slug reorder-machine-checks --from /tmp/reorder.md
 ```
 
 A human reorders the set under the carve-out label; this pass never

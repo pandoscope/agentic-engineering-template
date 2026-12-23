@@ -7,7 +7,9 @@ A promotion lands on the session's pull request, beside the records
 the verdict came from (docs/conventions.md § Promotion). One session
 opens several branches over its life and its state file names only the
 newest, so a promotion may also land on an older branch of the same
-session, as long as that branch's pull request is still open.
+session, as long as that branch's pull request is still open. A record
+written while the session's identity did not resolve names no session;
+only the principal's sentence lets a promotion onto its branch.
 """
 
 from __future__ import annotations
@@ -27,15 +29,19 @@ SESSION_BRANCH_PREFIX = "session/"
 RECORD_DIRECTORIES = ("decisions/", "predictions/")
 
 
-def promotion_branch(repo_dir: Path, state: dict, override: str | None = None) -> str:
+def promotion_branch(
+    repo_dir: Path, state: dict, override: str | None = None
+) -> tuple[str, str | None]:
     """The checkout's branch, when a promotion may land on it.
 
     Params: ``repo_dir`` is the store checkout; ``state`` is the session
     state ``record.py open`` wrote; ``override`` is the principal's
     sentence, or None when none was passed.
-    Returns the branch name when it is the branch the state file names,
-    or an older session branch whose pull request is open and whose
-    records, if it adds any, this session wrote.
+    Returns the branch name and the override it took, None when it took
+    none. The branch is the one the state file names, or an older session
+    branch whose pull request is open and whose records, if it adds any,
+    this session wrote. A record there that names no session takes the
+    override; a record that names another session is refused with it too.
     Raises SystemExit, naming the branch and the reason, for any other
     branch, and when the forge cannot say whether the pull request is
     open. An ``override`` without a word in it is refused on every branch.
@@ -47,22 +53,33 @@ def promotion_branch(repo_dir: Path, state: dict, override: str | None = None) -
         )
     branch = run_git(repo_dir, "rev-parse", "--abbrev-ref", "HEAD").strip()
     if branch == state["branch"]:
-        return branch
+        return branch, None
     if not branch.startswith(SESSION_BRANCH_PREFIX):
         raise fail(
             f"{repo_dir} is on {branch!r}, which is no session branch; this "
             f"session's branch is {state['branch']!r} — a promotion lands on "
             "a session's PR"
         )
-    session = state.get("session")
+    session = state.get("session") or None
     writers = record_sessions(repo_dir, branch)
     # An empty set passes with or without a session key (#448 ruling);
-    # a branch that holds records needs the key on every record.
-    if writers and (not session or writers != {session}):
+    # a branch that holds records needs the key on every record, or the
+    # override for those without one (#452 ruling).
+    others = writers - {session, None}
+    if others:
         raise fail(
             f"{repo_dir} is on {branch!r}, whose records name the session(s) "
-            f"{sorted(map(str, writers))}, not only this session {session!r} — "
-            "a promotion lands on a PR of this session"
+            f"{sorted(others)}, not only this session {session!r} — a "
+            "promotion lands on a PR of this session, and --override does "
+            "not cover a record that names another session"
+        )
+    unnamed = None in writers
+    if unnamed and override is None:
+        raise fail(
+            f"{repo_dir} is on {branch!r}, which holds a record that names no "
+            f"session, so nothing shows that this session {session!r} wrote "
+            'it. To promote here, pass --override "<sentence>": the sentence '
+            "must be the principal's own, word for word from chat"
         )
     if not has_open_pull_request(branch):
         raise fail(
@@ -70,7 +87,7 @@ def promotion_branch(repo_dir: Path, state: dict, override: str | None = None) -
             "open PR of this session; open it with `record.py submit` on "
             "that branch first"
         )
-    return branch
+    return branch, override if unnamed else None
 
 
 def record_sessions(repo_dir: Path, branch: str) -> set:

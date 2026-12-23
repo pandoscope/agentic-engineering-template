@@ -101,7 +101,6 @@ def test_promote_refuses_an_empty_override(
     assert "--override is empty" in refusal(recorder, store, "--override", sentence)
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize(
     "writers", [(None,), (None, SESSION)], ids=["no-session", "no-session-and-this"]
 )
@@ -119,7 +118,6 @@ def test_promote_with_the_override_lands_on_a_branch_whose_records_name_no_sessi
     assert advertised[0] == git(store, "rev-parse", "HEAD").strip()
 
 
-@pytest.mark.xfail(strict=True)
 def test_promote_without_the_override_names_it_as_the_way_on(checkout) -> None:
     recorder, store, older = checkout(None)
     error = refusal(recorder, store)
@@ -128,7 +126,6 @@ def test_promote_without_the_override_names_it_as_the_way_on(checkout) -> None:
     assert "the principal's own" in error
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize(
     "writers",
     [("session_other",), (None, "session_other")],
@@ -144,7 +141,6 @@ def test_promote_refuses_another_sessions_record_with_the_override_too(
     assert "--override does not cover" in error
 
 
-@pytest.mark.xfail(strict=True)
 def test_promote_says_that_an_override_it_did_not_need_is_not_recorded(
     checkout, capsys: pytest.CaptureFixture
 ) -> None:

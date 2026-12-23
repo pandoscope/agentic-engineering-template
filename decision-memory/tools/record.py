@@ -37,7 +37,9 @@ Verbs:
            (refused, nothing written, when the rendered set would
            exceed the store's token budget). It writes on the branch
            `open` made last, or on an older branch of the same session
-           whose pull request is open
+           whose pull request is open. A branch with a record that names
+           no session takes --override "<sentence>", the principal's own
+           sentence from chat; the commit body quotes it
 
 Configuration: DECISION_MEMORY_URL (full git URL of the data repo;
 never commit it anywhere public).
@@ -472,7 +474,7 @@ def cmd_promote(args: argparse.Namespace) -> int:
     other branch.
     """
     repo_dir = store_root()
-    promotion_branch(repo_dir, load_state(repo_dir), args.override)
+    _, override = promotion_branch(repo_dir, load_state(repo_dir), args.override)
     promote(
         repo_dir,
         load_validator(repo_dir),
@@ -483,8 +485,13 @@ def cmd_promote(args: argparse.Namespace) -> int:
         doc=args.doc,
         verdict=args.verdict,
         session_link=args.session_link,
+        override=override,
         budget_tokens=int(load_store_config(repo_dir)["budget_tokens"]),
     )
+    if args.override is not None and override is None:
+        # DECISION:SCOPE: the commit's field tells a reader that an override
+        # was used, so a sentence the branch did not need stays out of it.
+        print("--override was not needed on this branch and is not recorded")
     return 0
 
 
@@ -551,7 +558,8 @@ def main(argv: list[str] | None = None) -> int:
     p_promote.add_argument(
         "--override",
         metavar="SENTENCE",
-        help="the principal's own sentence from chat, word for word",
+        help="promote on a branch with a record that names no session: the "
+        "principal's own sentence from chat, word for word",
     )
     p_promote.set_defaults(func=cmd_promote)
 

@@ -29,6 +29,7 @@ def promote(
     doc: str | None,
     verdict: str,
     session_link: str,
+    override: str | None,
     budget_tokens: int,
 ) -> dict:
     """Write one rule into the active set, render it, commit and push.
@@ -45,6 +46,9 @@ def promote(
       verdict: the principal's verdict, quoted in the commit body.
       session_link: the link to the session that ruled, named in the
         commit body.
+      override: the principal's sentence that let the promotion onto a
+        branch with a record that names no session, quoted in the commit
+        body; None when the branch took none.
       budget_tokens: the store's token budget (`store.config.json`),
         the one the guards enforce on the rendered set.
 
@@ -110,12 +114,19 @@ def promote(
         repo_dir, "add", validator.PREFERENCES_SOURCE, validator.PREFERENCES_RENDERED
     )
     # Body grammar authority: the store's docs/conventions.md
-    # (§ Commit types) — the verdict, quoted, and the session link.
+    # (§ Commit types) — the verdict, quoted, the session link, and the
+    # override, quoted, when one was used.
     message = (
         f"pref-promote: {text}\n\n"
         f'Verdict: "{" ".join(verdict.split())}"\n'
         f"Session: {session_link}\n"
     )
+    if override is not None:
+        # DECISION:SCOPE: #452 asks for "a field of its own" in the
+        # promotion record. That record is the `pref-promote` commit, as
+        # for the verdict; a rule in preferences.json holds no provenance
+        # but `doc`.
+        message += f'Override: "{" ".join(override.split())}"\n'
     run_git(repo_dir, "commit", "--quiet", "-m", message)
     # DECISION: pushed as it lands, like every record: the promotion
     # belongs on the session's PR (docs/conventions.md § Promotion).

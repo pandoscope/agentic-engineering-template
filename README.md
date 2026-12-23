@@ -214,6 +214,13 @@ root runs it on every commit as the `prune-glossary` prek hook with
 render output pinned by the self-application test, so a removal is a defect
 and the hook fails naming and restoring the term.
 
+A shared term has one text, the one under `template/docs/glossary/`.
+In every generated repo `scripts/check_shared_glossary.py` fails on another
+text for it, under its file name or a different one, in the commit hook and in
+the lint workflow. Every `copier update` gives a changed file the template's
+text and brings back a pruned term that a Markdown file links again. The
+decision: [ADR 0004](docs/adr/0004-an-update-delivers-the-shared-terms.md).
+
 ## Developing this template
 
 ```shell

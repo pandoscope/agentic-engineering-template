@@ -66,10 +66,6 @@ def _terms(repo: Path) -> set[str]:
     return {path.stem for path in (repo / GLOSSARY).glob("*.md")}
 
 
-XFAIL = pytest.mark.xfail(strict=True)
-
-
-@XFAIL
 @pytest.mark.parametrize(
     ("document", "link"),
     [
@@ -94,7 +90,6 @@ def test_a_linked_term_comes_back_with_every_term_it_builds_on(
         assert f"docs/glossary/{term}.md" in result.stdout
 
 
-@XFAIL
 def test_an_unlinked_term_stays_removed(repo: Path, source: Path) -> None:
     (repo / "README.md").write_text(
         "No link: delta.md, [other](other/delta.md), "
@@ -108,7 +103,6 @@ def test_an_unlinked_term_stays_removed(repo: Path, source: Path) -> None:
     assert result.stdout == ""
 
 
-@XFAIL
 def test_an_own_text_takes_the_templates_and_is_named(repo: Path, source: Path) -> None:
     (repo / GLOSSARY / "delta.md").write_text("## Delta\n\nOur own text.\n")
     (repo / GLOSSARY / "gamma.md").write_bytes((source / "gamma.md").read_bytes())
@@ -124,7 +118,6 @@ def test_an_own_text_takes_the_templates_and_is_named(repo: Path, source: Path) 
     assert "gamma" not in result.stdout
 
 
-@XFAIL
 def test_a_source_without_terms_fails(repo: Path, tmp_path: Path) -> None:
     empty = tmp_path / "empty"
     empty.mkdir()
@@ -135,7 +128,6 @@ def test_a_source_without_terms_fails(repo: Path, tmp_path: Path) -> None:
     assert str(empty) in result.stderr
 
 
-@XFAIL
 def test_outside_a_git_work_tree_it_fails(tmp_path: Path, source: Path) -> None:
     plain = tmp_path / "plain"
     plain.mkdir()
@@ -151,7 +143,6 @@ def _release(template: Path, tag: str) -> None:
     _git(template, "tag", tag)
 
 
-@XFAIL
 def test_an_update_without_tasks_leaves_one_text_and_no_missing_link(
     tmp_path: Path, base_answers: dict[str, str]
 ) -> None:

@@ -99,11 +99,16 @@ def commit_violation(commit, kinds, confirmed):
     subject = subject_of(commit)
     where = f"commit {commit['sha'][:7]} ({subject!r})"
     kind = kind_of(subject, kinds)
+    actions = file_actions(commit["files"])
     if kind is None:
-        return f"{where} is of no kind of the session flow ({', '.join(kinds)})"
+        paths = ", ".join(path for _, path in actions) or "no file"
+        return (
+            f"{where} is of no kind of the session flow ({', '.join(kinds)}); "
+            f"it changes {paths}"
+        )
 
     counts = {}
-    for action, path in file_actions(commit["files"]):
+    for action, path in actions:
         rule = None
         for candidate in kinds[kind]["changes"]:
             values = path_values(candidate["path"], path)
@@ -147,7 +152,8 @@ def flow_violation(commits, flow):
     what its kind may change, and every file whose kind needs a
     confirmation has a confirming commit with its lines filled.
     Otherwise returns one sentence that names the first commit that
-    broke a rule, the path where a path broke it, and the rule.
+    broke a rule, the path that broke it, and the rule; for a commit of
+    no listed kind, every path it changed.
     """
     kinds = flow["kinds"]
     confirmed = confirming_subjects(commits, kinds)

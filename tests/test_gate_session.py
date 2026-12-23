@@ -81,6 +81,25 @@ def test_a_commit_of_another_kind_is_named(message):
     assert "no kind of the session flow" in problem
 
 
+def test_a_commit_of_another_kind_names_every_path_it_changed():
+    """Review of #455, finding 1: a workflow changed under a `chore`
+    commit was never named."""
+    moved = commit(
+        "chore: update CI",
+        ("modified", ".github/workflows/guards.yml"),
+        ("renamed", "tools/new.py"),
+    )
+    moved["files"][1]["previous_filename"] = "tools/old.py"
+    problem = judge(moved)
+    assert "it changes .github/workflows/guards.yml, tools/old.py, tools/new.py" in (
+        problem
+    )
+
+
+def test_an_empty_commit_of_another_kind_is_said_to_change_no_file():
+    assert "it changes no file" in judge(commit("chore: tidy"))
+
+
 @pytest.mark.parametrize(
     "message, status, path",
     [

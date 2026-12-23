@@ -576,6 +576,7 @@ The check exempts the pull request while all of these hold:
 
 Otherwise the pull request needs the approving review, like any other.
 The check names the first commit that broke a rule, the path, and the rule.
+For a commit of no listed kind it names every path the commit changed.
 A commit type of [§ Commit types](#commit-types) that the file does not list,
 `pref-drift`, `pref-compact` or `chore`, is outside the flow.
 

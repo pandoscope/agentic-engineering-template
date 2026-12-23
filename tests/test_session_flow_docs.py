@@ -42,6 +42,14 @@ def test_the_conventions_say_that_a_merge_commit_and_the_net_diff_count() -> Non
     assert "every path the pull request changes as a whole" in section
 
 
+def test_the_conventions_say_what_the_check_answers_to_a_merge_commit() -> None:
+    section = session_flow_section()
+    assert "For a commit of no listed kind with one parent it names every path" in (
+        section
+    )
+    assert "For a merge commit it names no path" in section
+
+
 def test_the_conventions_say_what_a_blocked_session_does() -> None:
     section = session_flow_section()
     assert "changes nothing" in section

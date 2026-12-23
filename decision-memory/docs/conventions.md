@@ -591,7 +591,8 @@ The check exempts the pull request while all of these hold:
 
 Otherwise the pull request needs the approving review, like any other.
 The check names the first commit that broke a rule, the path, and the rule.
-For a commit of no listed kind it names every path the commit changed.
+For a commit of no listed kind with one parent it names every path the commit changed.
+For a merge commit it names no path and says to rebase onto `main` instead.
 It also names every path of the pull request as a whole that no kind may change.
 To bring a session branch level with the default branch, rebase it, never merge.
 A commit type of [§ Commit types](#commit-types) that the file does not list,

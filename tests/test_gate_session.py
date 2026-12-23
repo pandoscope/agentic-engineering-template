@@ -113,6 +113,21 @@ def test_a_merge_commit_is_of_no_kind_whatever_its_subject(message):
     assert "merge commit" in problem and "no kind of the session flow" in problem
 
 
+def test_a_merge_commit_is_answered_with_the_remedy_and_no_path():
+    """Review 4 of #455, finding 0, as ruled in #449: the listed files of
+    a plain merge are all that `main` gained, so the message names none."""
+    synced = commit(
+        "pref-extract: sync",
+        ("modified", ".github/workflows/guards.yml"),
+        sha="badc0de999999",
+        parents=2,
+    )
+    problem = judge(DECISION, synced)
+    assert "badc0de" in problem
+    assert "rebase the branch onto `main` instead of merging" in problem
+    assert "guards.yml" not in problem
+
+
 def judge_diff(*files):
     return gate_session.diff_violation(commit("", *files)["files"], flow())
 

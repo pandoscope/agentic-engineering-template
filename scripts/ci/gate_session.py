@@ -100,10 +100,13 @@ def commit_violation(commit, kinds, confirmed):
     where = f"commit {commit['sha'][:7]} ({subject!r})"
     # The API lists a merge commit's files against its first parent only,
     # so what the merge took from, or undid of, another parent is not seen.
+    # For a plain merge of `main` they are all that `main` gained: the
+    # message names the remedy instead of them.
     if len(commit["parents"]) > 1:
         return (
             f"{where} is a merge commit, which is of no kind of the session "
-            "flow whatever its subject"
+            "flow whatever its subject; rebase the branch onto `main` "
+            "instead of merging"
         )
     kind = kind_of(subject, kinds)
     actions = file_actions(commit["files"])
@@ -162,7 +165,8 @@ def flow_violation(commits, flow):
     with its lines filled.
     Otherwise returns one sentence that names the first commit that
     broke a rule, the path that broke it, and the rule; for a commit of
-    no listed kind, every path it changed.
+    no listed kind with one parent, every path it changed; for a merge
+    commit, no path but the remedy, a rebase onto `main`.
     """
     kinds = flow["kinds"]
     confirmed = confirming_subjects(commits, kinds)

@@ -27,18 +27,24 @@ SESSION_BRANCH_PREFIX = "session/"
 RECORD_DIRECTORIES = ("decisions/", "predictions/")
 
 
-def promotion_branch(repo_dir: Path, state: dict) -> str:
+def promotion_branch(repo_dir: Path, state: dict, override: str | None = None) -> str:
     """The checkout's branch, when a promotion may land on it.
 
     Params: ``repo_dir`` is the store checkout; ``state`` is the session
-    state ``record.py open`` wrote.
+    state ``record.py open`` wrote; ``override`` is the principal's
+    sentence, or None when none was passed.
     Returns the branch name when it is the branch the state file names,
     or an older session branch whose pull request is open and whose
     records, if it adds any, this session wrote.
     Raises SystemExit, naming the branch and the reason, for any other
     branch, and when the forge cannot say whether the pull request is
-    open.
+    open. An ``override`` without a word in it is refused on every branch.
     """
+    if override is not None and not override.strip():
+        raise fail(
+            f"--override is empty ({override!r}) — pass the principal's own "
+            "sentence from chat, word for word"
+        )
     branch = run_git(repo_dir, "rev-parse", "--abbrev-ref", "HEAD").strip()
     if branch == state["branch"]:
         return branch

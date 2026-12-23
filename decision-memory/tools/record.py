@@ -472,7 +472,7 @@ def cmd_promote(args: argparse.Namespace) -> int:
     other branch.
     """
     repo_dir = store_root()
-    promotion_branch(repo_dir, load_state(repo_dir))
+    promotion_branch(repo_dir, load_state(repo_dir), args.override)
     promote(
         repo_dir,
         load_validator(repo_dir),

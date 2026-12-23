@@ -91,7 +91,6 @@ def refusal(recorder, store: Path, *extra: str) -> str:
     return str(refused.value)
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize("sentence", ["", " \n "], ids=["empty", "blank"])
 @pytest.mark.parametrize("writer", [None, SESSION], ids=["no-session", "this-session"])
 def test_promote_refuses_an_empty_override(

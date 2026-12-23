@@ -162,6 +162,20 @@ def test_shared_terms_are_repo_neutral() -> None:
         assert "this repo" not in body.lower(), f"{term}: repo-specific framing"
 
 
+def test_the_reinset_avoids_the_name_harness() -> None:
+    """The merge keeps what pandoscope/pandoscope's copy said (#427).
+
+    A sentence says it, not the `_Avoid_:` line: disambiguate's drift
+    check matches that line's names inside "LLM harness" too, so the
+    template's own LLM harness entry would fail it in every stamped repo.
+    """
+    body = (SOURCE_DIR / "reinset.md").read_text()
+    (avoided,) = re.findall(r"^_Avoid_: (.+)$", body, re.MULTILINE)
+
+    assert 'Avoid the name "harness" too' in body
+    assert "harness" not in avoided
+
+
 # Host tools the post-render _tasks invoke.
 PRUNE_REQUIRED_TOOLS = ("git", "npx", "uvx", "prek")
 

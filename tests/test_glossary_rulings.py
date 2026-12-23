@@ -11,8 +11,6 @@ from __future__ import annotations
 from pathlib import Path
 import re
 
-import pytest
-
 PROJECT_ROOT = Path(__file__).parent.parent
 SOURCE_DIR = PROJECT_ROOT / "template" / "docs" / "glossary"
 
@@ -110,7 +108,6 @@ def test_the_driver_links_pando_in_its_text_not_as_its_namesake() -> None:
     ) in prose
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_pandoscope_entry_keeps_what_the_pandoscope_repository_said() -> None:
     # Ruling of 2026-12-17 (#427): one merged text that keeps what each says.
     # pandoscope/pandoscope carried its own entry; each phrase is one of

@@ -92,7 +92,9 @@ def test_an_own_text_for_an_owned_term_fails_and_names_the_term(
     ("file_name", "heading"),
     [
         ("session.md", "## Agent session"),
-        ("session.md", "# agent-session"),
+        ("session.md", "## agent-session"),
+        ("session.md", "# Our terms\n\n## Agent session"),
+        ("session.md", "#no heading\n\n##  Agent session  "),
         ("Agent-Session.md", "## Our session"),
         ("agent_session.md", "## Our session"),
         ("nested/session.md", "## Agent Session"),
@@ -112,6 +114,17 @@ def test_an_owned_term_under_another_file_name_fails(
     assert result.returncode == 1
     assert f"docs/glossary/{file_name}" in result.stderr
     assert "agent-session" in result.stderr
+
+
+def test_the_first_h2_alone_names_a_term(render_project) -> None:
+    repo = render_project()
+    (repo / "docs" / "glossary" / "our-session.md").write_text(
+        "# Agent session\n\n## Our session\n\nOur own text.\n\n## Agent session\n"
+    )
+
+    result = _check(repo)
+
+    assert result.returncode == 0, result.stderr
 
 
 def test_a_missing_manifest_fails(render_project) -> None:

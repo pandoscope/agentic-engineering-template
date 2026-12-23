@@ -30,12 +30,18 @@ def normalized(name: str) -> str:
     return re.sub(r"[\s_-]+", "", name).casefold()
 
 
-def heading(text: str) -> str:
-    """The text of the first Markdown heading, or "" when there is none."""
-    for line in text.splitlines():
-        if line.startswith("#"):
-            return line.lstrip("#").strip()
-    return ""
+def term_name(text: str) -> str:
+    """The name of the term that `text` defines, as disambiguate reads it.
+
+    That is the first H2, whatever headings stand above it. The pattern
+    mirrors `_H2_RE` in disambiguate's `src/disambiguate/parser.py`,
+    which is the authority.
+
+    Returns:
+        The heading's text, or "" when the file has no H2.
+    """
+    match = re.search(r"^##\s+(?P<name>.+?)\s*$", text, re.MULTILINE)
+    return match.group("name") if match else ""
 
 
 def owned_slug(path: Path, text: str, terms: dict[str, dict[str, str]]) -> str | None:
@@ -47,10 +53,10 @@ def owned_slug(path: Path, text: str, terms: dict[str, dict[str, str]]) -> str |
         terms: the manifest's terms, from slug to name and hash.
 
     Returns:
-        The term's slug, matched by the file's name or by its heading, or
+        The term's slug, matched by the file's name or by its first H2, or
         None when the term is the repository's own.
     """
-    defined = {normalized(path.stem), normalized(heading(text))}
+    defined = {normalized(path.stem), normalized(term_name(text))}
     for slug, term in terms.items():
         if defined & {normalized(slug), normalized(term["name"])}:
             return slug

@@ -2,6 +2,9 @@
 APPROVES the current head commit — or the PR is authored by one (#187),
 or it is a decision store's session PR (#446) whose commits all stay
 within the session flow (#449).
+
+The merge bot (`gate_merge.py`) asks the same question before it merges
+(#454), so the verdict stands apart from the job: `approval_problems`.
 """
 
 import json
@@ -164,12 +167,16 @@ def approvers_config():
     return approvers
 
 
-def run_approval():
-    token = os.environ["GH_TOKEN"]
-    repo = os.environ["GITHUB_REPOSITORY"]
-    with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as handle:
-        event = json.load(handle)
-    pr = live_pr(event["pull_request"], token)
+def approval_problems(repo, pr, token):
+    """Why `pr` may not merge without a further approval, one sentence
+    each; an empty list when a current approval covers its head, or when
+    it needs none.
+
+    `pr` is the pull request as `GET /pulls/{n}` returns it. The
+    approvers, the exempt branch prefix and the flow file come from
+    MERGE_APPROVERS, APPROVAL_EXEMPT_HEAD_PREFIX and SESSION_FLOW.
+    Prints why a pull request passes.
+    """
     # DECISION: an unset prefix exempts nothing. Only a decision store
     # renders it (ci-ok.yml), so a template repo and an evidence store
     # keep the approval on every branch without saying anything (#446).
@@ -184,7 +191,7 @@ def run_approval():
                 "no approving review; the merge bot merges it once it is no "
                 "draft and every other job succeeded (#446, #449)."
             )
-            return 0
+            return []
     reviews = paginate(f"/repos/{repo}/pulls/{pr['number']}/reviews", token)
     problems, escaped = approval_violations(
         reviews,
@@ -195,13 +202,22 @@ def run_approval():
     )
     if escaped:
         print("automated escape: bot-authored PR carries the automated label.")
-        return 0
+        return []
     if problems and outside_flow:
         problems.insert(
             0, f"this session pull request needs an approving review: {outside_flow}"
         )
-    for problem in problems:
-        print(f"::error::{problem}")
     if not problems:
         print("A current human approval covers this head.")
+    return problems
+
+
+def run_approval():
+    token = os.environ["GH_TOKEN"]
+    with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as handle:
+        event = json.load(handle)
+    pr = live_pr(event["pull_request"], token)
+    problems = approval_problems(os.environ["GITHUB_REPOSITORY"], pr, token)
+    for problem in problems:
+        print(f"::error::{problem}")
     return 1 if problems else 0

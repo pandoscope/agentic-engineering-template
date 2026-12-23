@@ -563,6 +563,8 @@ the commit kinds, how the subject of each reads,
 and which files a commit of each kind may add, change or delete.
 The recorder writes its commits from that file,
 and the `merge approval` check reads it from the default branch.
+The merge bot works out the same verdict itself before it merges,
+because a pull request can change the workflow that runs its own checks.
 The file is vendored from the template, so a change to it is a change there.
 
 The check exempts the pull request while all of these hold:

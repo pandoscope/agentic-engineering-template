@@ -57,7 +57,6 @@ def test_a_decision_store_exempts_its_session_branches(tmp_path: Path) -> None:
     assert approval_env(dst_path)["APPROVAL_EXEMPT_HEAD_PREFIX"] == "session/"
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_a_decision_store_judges_with_its_default_branch(tmp_path: Path) -> None:
     """#449: the flow file and the check come from the default branch, so
     a session cannot widen the list, or the check, that judges it."""

@@ -230,7 +230,6 @@ CONFIRMATION = ("pred-confirm: a\n\nAsked: Is it so?\nAnswer: yes\nSession: s", 
         ),
     ],
 )
-@pytest.mark.xfail(strict=True, reason="red")
 def test_a_session_pr_outside_the_flow_needs_the_review(
     monkeypatch, tmp_path, capsys, commits, named
 ):
@@ -259,7 +258,6 @@ def test_the_principals_approval_passes_a_session_pr_outside_the_flow(
     assert "::error::" not in capsys.readouterr().out
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_a_commit_list_the_api_cut_short_is_not_exempt(monkeypatch, tmp_path, capsys):
     """The API lists at most 250 commits of a pull request. What it left
     out was never judged."""
@@ -268,7 +266,6 @@ def test_a_commit_list_the_api_cut_short_is_not_exempt(monkeypatch, tmp_path, ca
     assert "1 of 251 commits" in capsys.readouterr().out
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_a_file_list_the_api_cut_short_is_not_exempt(monkeypatch, tmp_path, capsys):
     """The API lists at most 3000 files of a commit."""
     files = [("added", f"proposals/{index}.md") for index in range(3000)]
@@ -277,7 +274,6 @@ def test_a_file_list_the_api_cut_short_is_not_exempt(monkeypatch, tmp_path, caps
     assert "0000001" in capsys.readouterr().out
 
 
-@pytest.mark.xfail(strict=True, reason="red")
 def test_a_prefix_without_a_flow_file_fails(monkeypatch, tmp_path):
     monkeypatch.setitem(globals(), "FLOW_FILE", tmp_path / "missing.json")
     with pytest.raises(FileNotFoundError):

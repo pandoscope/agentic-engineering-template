@@ -1,13 +1,18 @@
 """The `approval` subcommand: an allowlisted human's latest review
 APPROVES the current head commit — or the PR is authored by one (#187),
-or it is a decision store's session PR (#446).
+or it is a decision store's session PR (#446) whose commits all stay
+within the session flow (#449).
 """
 
 import json
 import os
 
 from gate_api import paginate
+from gate_session import flow_violation
 from gate_ticket import live_pr
+
+# The most files the REST API lists for one commit.
+MAX_FILES = 3000
 
 
 def latest_reviews(reviews):
@@ -29,7 +34,10 @@ def latest_reviews(reviews):
 
 
 def session_exempt(pr, prefix):
-    """Does `prefix` exempt this PR from the approval (#446)?
+    """Is this PR one that `prefix` can exempt from the approval (#446)?
+
+    What its commits change decides whether it is exempt
+    (`session_violation`).
 
     Params:
     - pr: the pull request as the REST API returns it; read are
@@ -48,6 +56,44 @@ def session_exempt(pr, prefix):
         return False
     head_repo = pr["head"].get("repo") or {}
     return head_repo.get("full_name") == pr["base"]["repo"]["full_name"]
+
+
+def session_violation(repo, pr, token):
+    """Why the session PR `pr` is not exempt from the approval, or None.
+
+    Reads the PR's commits and each commit's files from the API, and the
+    flow file that SESSION_FLOW names, and judges the one against the
+    other (`gate_session.flow_violation`). A list that the API cut short
+    is a reason of its own: what it left out was never judged.
+
+    Raises KeyError when SESSION_FLOW is unset and FileNotFoundError
+    when it names no file: a store that exempts a branch must say what
+    the branch may change.
+    """
+    with open(os.environ["SESSION_FLOW"], encoding="utf-8") as handle:
+        flow = json.load(handle)
+    listed = paginate(f"/repos/{repo}/pulls/{pr['number']}/commits", token)
+    if len(listed) != pr["commits"]:
+        return (
+            f"the API lists {len(listed)} of {pr['commits']} commits of this "
+            "pull request, so the session flow cannot be checked"
+        )
+    commits = []
+    for entry in listed:
+        files = paginate(f"/repos/{repo}/commits/{entry['sha']}", token, "files")
+        if len(files) >= MAX_FILES:
+            return (
+                f"commit {entry['sha'][:7]} changes {len(files)} files or more, "
+                "past what the API lists, so the session flow cannot be checked"
+            )
+        commits.append(
+            {
+                "sha": entry["sha"],
+                "message": entry["commit"]["message"],
+                "files": files,
+            }
+        )
+    return flow_violation(commits, flow)
 
 
 def approval_violations(reviews, approvers, author, labels, head_sha):
@@ -128,13 +174,17 @@ def run_approval():
     # renders it (ci-ok.yml), so a template repo and an evidence store
     # keep the approval on every branch without saying anything (#446).
     prefix = os.environ.get("APPROVAL_EXEMPT_HEAD_PREFIX", "")
+    outside_flow = None
     if session_exempt(pr, prefix):
-        print(
-            f"{pr['head']['ref']} is a session branch of this decision store: "
-            "it needs no approving review; the merge bot merges it once it "
-            "is no draft and every other job succeeded (#446)."
-        )
-        return 0
+        outside_flow = session_violation(repo, pr, token)
+        if outside_flow is None:
+            print(
+                f"{pr['head']['ref']} is a session branch of this decision "
+                "store and its commits stay within the session flow: it needs "
+                "no approving review; the merge bot merges it once it is no "
+                "draft and every other job succeeded (#446, #449)."
+            )
+            return 0
     reviews = paginate(f"/repos/{repo}/pulls/{pr['number']}/reviews", token)
     problems, escaped = approval_violations(
         reviews,
@@ -146,6 +196,10 @@ def run_approval():
     if escaped:
         print("automated escape: bot-authored PR carries the automated label.")
         return 0
+    if problems and outside_flow:
+        problems.insert(
+            0, f"this session pull request needs an approving review: {outside_flow}"
+        )
     for problem in problems:
         print(f"::error::{problem}")
     if not problems:

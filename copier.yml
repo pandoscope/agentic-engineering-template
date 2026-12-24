@@ -95,8 +95,8 @@ agentic_disambiguate_roots:
   help: >-
     Extra arguments appended to the `disambiguate --lint` and `--drift` hook entries
     (e.g. "docs/glossary/ --roots docs/conventions.md 'docs/notes/*.md'").
-    Empty keeps disambiguate's default roots. The lint always starts from the
-    stamped AGENTS.md and CLAUDE.md as well. Kept as answer data so repos
+    Empty keeps disambiguate's default roots. The lint also starts from the
+    stamped AGENTS.md and CLAUDE.md where the repo has them. Kept as answer data so repos
     never patch the template-owned .pre-commit-config.yaml.
   default: ""
   when: "{{ agentic_subtemplate == 'template' }}"

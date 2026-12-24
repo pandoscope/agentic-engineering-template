@@ -2,7 +2,7 @@
 
 The prune keeps a term that any file links, and the stamped AGENTS.md
 and CLAUDE.md link shared terms. The lint counts a term as reachable
-only from its roots, so both documents are lint roots of every stamp:
+only from its roots, so each document is a lint root where the repo has it:
 a repository whose README links no shared term passes without an edit
 of its own.
 """
@@ -90,3 +90,38 @@ def test_a_roots_answer_keeps_the_agent_docs_as_lint_roots(
     result = _run_lint_hook(repo)
 
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("roots", ["", "--roots README.md --glossary docs/glossary"])
+@pytest.mark.parametrize(
+    "absent", [("CLAUDE.md",), ("AGENTS.md",), ("AGENTS.md", "CLAUDE.md")]
+)
+def test_a_repo_without_an_agent_doc_passes_the_lint(
+    tmp_path: Path, base_answers: dict[str, str], roots: str, absent: tuple[str, ...]
+) -> None:
+    """disambiguate fails on a root that does not exist, and no answer
+    removes a stamped root, so the hook names only the docs on disk."""
+    answers = {**base_answers, "agentic_disambiguate_roots": roots}
+    repo = _pruned_repo_without_shared_links(tmp_path, answers)
+    for name in absent:
+        (repo / name).unlink()
+    _git(repo, "commit", "-q", "-a", "-m", "chore: drop an agent doc")
+    pruned = _prune(repo)
+    assert pruned.returncode == 0, pruned.stderr
+
+    result = _run_lint_hook(repo)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_a_missing_root_of_the_repos_own_still_fails_the_lint(
+    tmp_path: Path, base_answers: dict[str, str]
+) -> None:
+    """Only the stamped docs may be absent: a typo in the answer has to show."""
+    answers = {**base_answers, "agentic_disambiguate_roots": "--roots docs/gone.md"}
+    repo = _pruned_repo_without_shared_links(tmp_path, answers)
+
+    result = _run_lint_hook(repo)
+
+    assert result.returncode != 0
+    assert "docs/gone.md" in result.stdout + result.stderr

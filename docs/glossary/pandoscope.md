@@ -12,6 +12,7 @@ implementing the software product it helps build works. It builds its
 own tool (available as `pandoscope`) with its own process, so by nature
 it also improves itself.
 
+Pandoscope is an instrument for agentic engineering.
 The `pandoscope` tool gives any [LLM agent](llm-agent.md) high-level
 commands to run a project as such a self-improving software factory.
 It sets up the project as a forge [org](org.md), stamps its templates,

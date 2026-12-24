@@ -17,6 +17,7 @@ from pathlib import Path
 
 import yaml
 
+from extensions.agentic import drop_absent_stamped_roots
 from tests.render_support import PROJECT_ROOT, check_file_contents, render_answers
 from tests.test_prune_glossary import _git, _pin
 
@@ -24,6 +25,8 @@ SOURCE = "uv run disambiguate"
 # The roots answer the tests give, and what the lint makes of it (#457).
 ROOTS = "docs/glossary/ --roots docs/conventions.md"
 LINT_ROOTS = "docs/glossary/ --roots AGENTS.md CLAUDE.md docs/conventions.md"
+# The lint entry's prefix, which leaves out a stamped root the repo lacks.
+DROP_ABSENT = drop_absent_stamped_roots()
 HOOKS = ("disambiguate-lint", "disambiguate-drift")
 
 
@@ -54,7 +57,7 @@ def test_the_disambiguate_stamp_runs_both_hooks_from_source(
     dst_path = render_answers(tmp_path, answers, "disambiguate")
 
     assert _hook_entries(dst_path) == {
-        "disambiguate-lint": f"{SOURCE} --lint --roots README.md AGENTS.md CLAUDE.md",
+        "disambiguate-lint": f"{DROP_ABSENT} {SOURCE} --lint --roots README.md AGENTS.md CLAUDE.md",
         "disambiguate-drift": f"{SOURCE} --drift",
     }
     check_file_contents(
@@ -78,7 +81,7 @@ def test_the_disambiguate_stamp_keeps_the_roots_answer(
     dst_path = render_answers(tmp_path, answers, "disambiguate-roots")
 
     assert _hook_entries(dst_path) == {
-        "disambiguate-lint": f"{SOURCE} --lint {LINT_ROOTS}",
+        "disambiguate-lint": f"{DROP_ABSENT} {SOURCE} --lint {LINT_ROOTS}",
         "disambiguate-drift": f"{SOURCE} --drift {ROOTS}",
     }
 
@@ -122,7 +125,7 @@ def test_any_other_slug_renders_the_released_hook_entries(
     dst_path = render_answers(tmp_path, answers, "other-slug")
 
     assert _hook_entries(dst_path) == {
-        "disambiguate-lint": f"uvx disambiguate=={_pin()} --lint {LINT_ROOTS}",
+        "disambiguate-lint": f"{DROP_ABSENT} uvx disambiguate=={_pin()} --lint {LINT_ROOTS}",
         "disambiguate-drift": f"uvx disambiguate=={_pin()} --drift {ROOTS}",
     }
     pin_file = dst_path / "scripts" / "ci" / "disambiguate-version"

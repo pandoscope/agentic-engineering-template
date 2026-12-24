@@ -419,7 +419,7 @@ def test_disambiguate_version_pins_hook_and_docs_commands(
         dst_path / ".pre-commit-config.yaml",
         [
             "disambiguate-lint",
-            "entry: uvx disambiguate==0.9.9 --lint",
+            " uvx disambiguate==0.9.9 --lint",
             "files: '^(docs/glossary/|README\\.md$|AGENTS\\.md$|CLAUDE\\.md$)'",
         ],
     )
@@ -437,7 +437,9 @@ def test_disambiguate_roots_default_adds_the_agent_docs_to_the_lint(
 
     precommit = (dst_path / ".pre-commit-config.yaml").read_text()
     entry_lines = [
-        line for line in precommit.splitlines() if "entry: uvx disambiguate" in line
+        line
+        for line in precommit.splitlines()
+        if "entry: " in line and "uvx disambiguate" in line
     ]
     assert len(entry_lines) == 2, f"Expected lint and drift entries: {entry_lines}"
     assert entry_lines[0].endswith("--lint --roots README.md AGENTS.md CLAUDE.md"), (
@@ -493,7 +495,7 @@ def test_disambiguate_drift_hook_renders_with_pin_and_roots(
         [
             "disambiguate-drift",
             f"entry: uvx disambiguate==0.9.9 --drift {roots}",
-            "entry: uvx disambiguate==0.9.9 --lint"
+            " uvx disambiguate==0.9.9 --lint"
             " docs/glossary/ --roots AGENTS.md CLAUDE.md docs/conventions.md",
         ],
     )

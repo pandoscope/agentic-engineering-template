@@ -110,6 +110,28 @@ def disambiguate_lint_args(roots: str) -> str:
     return f"{roots} --roots README.md {stamped}".lstrip()
 
 
+def drop_absent_stamped_roots() -> str:
+    """The shell prefix of the glossary lint hook (#457).
+
+    disambiguate fails on a root that does not exist, and a repo may
+    drop a stamped document. The hook decides this when it runs: at
+    render time copier cannot tell, since an update renders into a
+    temporary directory instead of the repo.
+
+    Returns:
+        A command that takes the lint command as its arguments and runs
+        it without the stamped documents missing from the working
+        directory. Every other root stays, so a wrong path in the roots
+        answer still fails the lint.
+    """
+    stamped = "|".join(_STAMPED_ROOTS)
+    return (
+        "bash -c 'for arg; do shift; "
+        f'case "$arg" in {stamped}) [ -f "$arg" ] || continue;; esac; '
+        'set -- "$@" "$arg"; done; exec "$@"\' --'
+    )
+
+
 def disambiguate_lint_files(roots: str) -> str:
     """The `files` filter of the glossary lint hook: the glossary and its roots.
 
@@ -245,6 +267,7 @@ class AgenticExtension(Extension):
         environment.globals["reference_keywords"] = reference_keywords
         environment.globals["shared_glossary_terms"] = shared_glossary_terms
         environment.globals["disambiguate_lint_args"] = disambiguate_lint_args
+        environment.globals["drop_absent_stamped_roots"] = drop_absent_stamped_roots
         environment.globals["disambiguate_lint_files"] = disambiguate_lint_files
         environment.globals["disambiguate_command"] = disambiguate_command
         environment.globals["disambiguate_pin"] = disambiguate_pin

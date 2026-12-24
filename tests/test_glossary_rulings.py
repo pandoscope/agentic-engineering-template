@@ -115,6 +115,7 @@ def test_the_pandoscope_entry_keeps_what_the_pandoscope_repository_said() -> Non
     body = (SOURCE_DIR / "pandoscope.md").read_text()
     prose = " ".join(body.split())
     for claim in (
+        "Pandoscope is an instrument for agentic engineering",
         "high-level commands",
         "any [LLM agent](llm-agent.md)",
         "self-improving software factory",

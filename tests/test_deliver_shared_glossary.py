@@ -73,6 +73,7 @@ def _terms(repo: Path) -> set[str]:
         ("docs/guide.md", "See [alpha](./glossary/alpha.md#alpha)."),
         ("docs/glossary/own.md", "## Own\n\nSee [alpha](alpha.md)."),
         ("README.md", "See [alpha][a].\n\n[a]: docs/glossary/alpha.md"),
+        ("docs/guide.md", "See [alpha](/docs/glossary/alpha.md)."),
     ],
 )
 def test_a_linked_term_comes_back_with_every_term_it_builds_on(
@@ -93,7 +94,8 @@ def test_a_linked_term_comes_back_with_every_term_it_builds_on(
 def test_an_unlinked_term_stays_removed(repo: Path, source: Path) -> None:
     (repo / "README.md").write_text(
         "No link: delta.md, [other](other/delta.md), "
-        "[web](https://example.com/docs/glossary/delta.md).\n"
+        "[web](https://example.com/docs/glossary/delta.md), "
+        "[host](//docs/glossary/delta.md).\n"
     )
 
     result = _deliver(repo, source)

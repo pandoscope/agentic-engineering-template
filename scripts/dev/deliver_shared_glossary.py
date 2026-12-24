@@ -41,7 +41,8 @@ def linked_terms(document: str, text: str) -> set[str]:
 
     Args:
         document: path of the Markdown file, relative to the repository's
-            root; its links resolve against its folder.
+            root; its links resolve against its folder, and a link with a
+            leading slash against the root.
         text: the file's content.
 
     Returns:
@@ -50,7 +51,11 @@ def linked_terms(document: str, text: str) -> set[str]:
     folder = os.path.dirname(document)
     slugs = set()
     for target in LINK.findall(text):
-        path = os.path.normpath(os.path.join(folder, target))
+        # Two leading slashes name a host, not the repository's root.
+        if target.startswith("/") and not target.startswith("//"):
+            path = os.path.normpath(target.removeprefix("/"))
+        else:
+            path = os.path.normpath(os.path.join(folder, target))
         if os.path.dirname(path) == GLOSSARY:
             slugs.add(os.path.basename(path).removesuffix(".md"))
     return slugs

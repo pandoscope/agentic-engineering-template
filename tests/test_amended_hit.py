@@ -45,7 +45,6 @@ def test_the_validator_passes_a_hit_with_an_amendment() -> None:
     assert dv.validate_record(record) == []
 
 
-@pytest.mark.xfail(strict=True, reason="#368")
 def test_an_amended_hit_counts_beside_the_other_outcomes() -> None:
     streams = record_confirm.session_hit_rates([pick(amendment="use --patch")])
     assert streams["preference-driven"] == {

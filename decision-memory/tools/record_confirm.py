@@ -51,16 +51,33 @@ def bump_preference_counter(
     return None
 
 
+def is_amended_hit(record: dict) -> bool:
+    """Did the decider pick the prediction and change what it entails?
+
+    Such a record keeps `outcome: "hit"` and carries an `amendment`
+    (docs/conventions.md, `outcome`). A null or empty `amendment` is no
+    amendment.
+    """
+    return record.get("outcome") == "hit" and bool(record.get("amendment"))
+
+
 def session_hit_rates(records: list[dict]) -> dict[str, dict[str, int]]:
-    streams: dict[str, dict[str, int]] = {
-        "preference-driven": {"hit": 0, "miss": 0, "near-tie": 0, "refined": 0},
-        "cold": {"hit": 0, "miss": 0, "near-tie": 0, "refined": 0},
+    """Count the records of each prediction stream by scored outcome.
+
+    Returns `{stream: {bucket: count}}`, with every bucket present in
+    both streams. `amended` holds the amended hits, which `hit` leaves
+    out; the other buckets are the record's `outcome`. A record with an
+    unknown stream or outcome is not counted.
+    """
+    buckets = ("hit", "miss", "near-tie", "refined", "amended")
+    streams = {
+        stream: dict.fromkeys(buckets, 0) for stream in ("preference-driven", "cold")
     }
     for record in records:
         stream = record.get("prediction_stream")
-        outcome = record.get("outcome")
-        if stream in streams and outcome in streams[stream]:
-            streams[stream][outcome] += 1
+        bucket = "amended" if is_amended_hit(record) else record.get("outcome")
+        if stream in streams and bucket in streams[stream]:
+            streams[stream][bucket] += 1
     return streams
 
 

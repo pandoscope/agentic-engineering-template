@@ -165,6 +165,8 @@ def build_pr_body(records: list[dict], streams: dict[str, dict[str, int]]) -> st
         counts = streams[stream]
         scored = counts["hit"] + counts["miss"]
         shown = f"{counts['hit']}/{scored} hits" if scored else "no scored"
+        if counts["amended"]:
+            shown += f", plus {counts['amended']} amended"
         extras = [
             f"{counts[bucket]} {bucket}"
             for bucket in ("refined", "near-tie")

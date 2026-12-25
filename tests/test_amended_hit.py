@@ -89,7 +89,6 @@ def test_an_amended_miss_still_confirms_the_chosen_options_rule() -> None:
     assert record_confirm.confirmations_for(record) == ([("other rule", True)], [])
 
 
-@pytest.mark.xfail(strict=True, reason="#368")
 def test_the_pr_body_shows_amended_hits_apart_from_hits_and_misses() -> None:
     records = [
         pick(),

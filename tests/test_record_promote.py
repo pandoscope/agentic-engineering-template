@@ -25,6 +25,8 @@ from tests.recorder_support import (
     rule,
 )
 
+pytestmark = pytest.mark.usefixtures("no_host_session")
+
 
 RULE = "Reuses a mechanism the project already runs before designing a new one."
 VERDICT = "Promote as recommended."

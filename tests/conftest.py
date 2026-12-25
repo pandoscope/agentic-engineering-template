@@ -8,6 +8,12 @@ import copier
 import pytest
 
 PROJECT_ROOT = Path(__file__).parent.parent
+# The variables a harness names its session by.
+SESSION_VARIABLES = (
+    "CLAUDE_CODE_REMOTE_SESSION_ID",
+    "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_SESSION_ID",
+)
 
 
 def load_module(name: str, path: Path) -> ModuleType:
@@ -21,6 +27,21 @@ def load_module(name: str, path: Path) -> ModuleType:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+@pytest.fixture
+def no_host_session(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Hide the session the tests run in from the code under test.
+
+    A session is named in ``$HOME/.claude/session.env`` and in the
+    harness variables. Returns the empty HOME that stands in.
+    """
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    for name in SESSION_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+    return home
 
 
 @pytest.fixture

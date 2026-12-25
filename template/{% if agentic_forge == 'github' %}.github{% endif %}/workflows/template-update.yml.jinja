@@ -167,9 +167,16 @@ jobs:
 
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39 # v8.2.0
         if: steps.dedupe.outputs.skip == 'false'
+        # uv's cache, tools and Pythons go into directories of the job's
+        # own. On a self-hosted runner their defaults are in HOME,
+        # which is shared between repositories.
+        env:
+          UV_PYTHON_INSTALL_DIR: {% raw %}${{ runner.temp }}/uv-python-dir{% endraw %}
         with:
           # The default, `auto`, caches on GitHub-hosted runners alone.
           enable-cache: true
+          cache-local-path: {% raw %}${{ runner.temp }}/setup-uv-cache{% endraw %}
+          tool-dir: {% raw %}${{ runner.temp }}/uv-tool-dir{% endraw %}
 
       - name: Run copier update against the latest template tag
         if: steps.dedupe.outputs.skip == 'false'

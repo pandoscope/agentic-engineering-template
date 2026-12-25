@@ -6,7 +6,6 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
-import pytest
 import yaml
 
 from tests.render_support import render_answers
@@ -178,7 +177,6 @@ def test_the_commitlint_job_caches_the_npm_downloads_of_its_install(
     assert keys["20"] != keys["21"]
 
 
-@pytest.mark.xfail(strict=True)
 def test_no_step_installs_into_a_directory_shared_between_repositories(
     tmp_path: Path,
     base_answers: dict[str, str],

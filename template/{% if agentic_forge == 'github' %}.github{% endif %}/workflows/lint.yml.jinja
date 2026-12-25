@@ -45,9 +45,16 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
 
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39 # v8.2.0
+        # uv's cache, tools and Pythons go into directories of the job's
+        # own. On a self-hosted runner their defaults are in HOME,
+        # which is shared between repositories.
+        env:
+          UV_PYTHON_INSTALL_DIR: {% raw %}${{ runner.temp }}/uv-python-dir{% endraw %}
         with:
           # The default, `auto`, caches on GitHub-hosted runners alone.
           enable-cache: true
+          cache-local-path: {% raw %}${{ runner.temp }}/setup-uv-cache{% endraw %}
+          tool-dir: {% raw %}${{ runner.temp }}/uv-tool-dir{% endraw %}
 
       - name: Recopy the stamped template version and diff
         run: |
@@ -170,9 +177,16 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
 
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39 # v8.2.0
+        # uv's cache, tools and Pythons go into directories of the job's
+        # own. On a self-hosted runner their defaults are in HOME,
+        # which is shared between repositories.
+        env:
+          UV_PYTHON_INSTALL_DIR: {% raw %}${{ runner.temp }}/uv-python-dir{% endraw %}
         with:
           # The default, `auto`, caches on GitHub-hosted runners alone.
           enable-cache: true
+          cache-local-path: {% raw %}${{ runner.temp }}/setup-uv-cache{% endraw %}
+          tool-dir: {% raw %}${{ runner.temp }}/uv-tool-dir{% endraw %}
 
       # DECISION:SCOPE — prek's directory is one of the job's own, not
       # the default ~/.cache/prek: a self-hosted runner's HOME is shared
@@ -190,5 +204,13 @@ jobs:
       - name: Run prek hooks
         env:
           PREK_HOME: {% raw %}${{ runner.temp }}/prek{% endraw %}
+          # Go builds some hooks, and would keep what it downloads and
+          # compiles in HOME. The cache above holds the built hooks, so
+          # these directories end with the job. Without -modcacherw Go
+          # writes its modules read-only, and the runner cannot delete
+          # them.
+          GOCACHE: {% raw %}${{ runner.temp }}/go-build{% endraw %}
+          GOMODCACHE: {% raw %}${{ runner.temp }}/go-mod{% endraw %}
+          GOFLAGS: -modcacherw
         run: uvx prek run --all-files --show-diff-on-failure
 {%- endif %}

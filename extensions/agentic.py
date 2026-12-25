@@ -7,6 +7,7 @@ import shlex
 import subprocess
 from pathlib import Path
 
+import yaml
 from jinja2.ext import Extension
 
 # The literal template-side dirname: resolved by copier at render time,
@@ -154,6 +155,28 @@ def disambiguate_pin(from_source: bool, version: str) -> str:
     return version
 
 
+# The labels that need no entry in actionlint's config.
+_ACTIONLINT_KNOWN_LABELS = frozenset({"self-hosted", "ubuntu-latest"})
+
+
+def actionlint_labels(runner: str) -> list[str]:
+    """The labels `.github/actionlint.yaml` declares for a runner answer.
+
+    Args:
+        runner: the agentic_actions_runner answer: one label, or a YAML
+            list of labels written as a string.
+
+    Returns:
+        The answer's labels that actionlint does not know by itself,
+        in the answer's order.
+    """
+    # BaseLoader keeps every label the string it was written as:
+    # the safe loader reads a label such as `on` or `1` as a bool or an int.
+    parsed = yaml.load(runner, Loader=yaml.BaseLoader)
+    labels = parsed if isinstance(parsed, list) else [parsed]
+    return [label for label in labels if label not in _ACTIONLINT_KNOWN_LABELS]
+
+
 def _git_remote_url() -> str | None:
     try:
         result = subprocess.run(
@@ -218,3 +241,4 @@ class AgenticExtension(Extension):
         environment.globals["disambiguate_lint_files"] = disambiguate_lint_files
         environment.globals["disambiguate_command"] = disambiguate_command
         environment.globals["disambiguate_pin"] = disambiguate_pin
+        environment.globals["actionlint_labels"] = actionlint_labels

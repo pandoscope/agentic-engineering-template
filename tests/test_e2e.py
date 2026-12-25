@@ -16,7 +16,6 @@ import yaml
 from tests.hook_support import assert_pre_commit_registered, fake_git_version
 
 PROJECT_ROOT = Path(__file__).parent.parent
-RED = pytest.mark.xfail(strict=True, raises=AssertionError, reason="red: #293")
 
 # Exact file set the template must produce (no orphans, no omissions).
 COMMON_FILES = frozenset(
@@ -183,7 +182,6 @@ def test_the_stamp_installs_a_fixed_skills_version_with_a_frozen_lock() -> None:
     )
 
 
-@RED
 def test_e2e_copy_defaults_renders_expected_tree(
     render_project: Callable[..., Path],
 ) -> None:
@@ -213,7 +211,6 @@ def test_e2e_copy_defaults_renders_expected_tree(
     assert doctor.stat().st_mode & 0o111, "doctor.sh must be executable after render"
 
 
-@RED
 def test_e2e_copy_precommit_none_renders_expected_tree(
     render_project: Callable[..., Path],
 ) -> None:
@@ -233,14 +230,13 @@ def test_e2e_copy_precommit_none_renders_expected_tree(
 @pytest.mark.parametrize(
     ("overrides", "slug", "repo_url"),
     [
-        pytest.param(
+        (
             {
                 "agentic_project_name": "My Cool App",
                 "agentic_project_slug": "my-cool-app",
             },
             "my-cool-app",
             "https://github.com/actions-user/my-cool-app",
-            marks=RED,
         ),
         (
             {
@@ -271,7 +267,6 @@ def test_e2e_copy_variants_render_clean_tree(
     assert (dst_path / "docs" / "glossary" / f"{slug}.md").exists()
 
 
-@RED
 def test_e2e_copy_docs_kind_omits_code_artifacts(
     render_project: Callable[..., Path],
 ) -> None:
@@ -281,7 +276,6 @@ def test_e2e_copy_docs_kind_omits_code_artifacts(
     _assert_tree(dst_path, frozenset(EXPECTED_WITH_PREK - {"docs/architecture.md"}))
 
 
-@RED
 def test_e2e_copy_non_english_omits_codespell(
     render_project: Callable[..., Path],
 ) -> None:
@@ -369,7 +363,6 @@ def test_e2e_prek_install_registers_git_hooks(
     assert_pre_commit_registered(dst_path)
 
 
-@RED
 def test_e2e_smoke_full_render_runs_tasks(
     tmp_path: Path,
     base_answers: dict[str, str],

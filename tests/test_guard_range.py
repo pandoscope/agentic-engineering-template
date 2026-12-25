@@ -173,3 +173,15 @@ def test_a_rewrite_on_main_needs_no_label_on_the_branch(store: Path) -> None:
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "rewrites existing preference rules" not in result.stdout
+
+
+@pytest.mark.xfail(strict=True)
+def test_without_base_a_head_that_is_no_merge_fails(store: Path) -> None:
+    """The first parent of a plain commit would leave out the branch's others."""
+    sha = _commit(store, "chore: one commit")
+
+    result = _run_script(store, ".github/store/preferences_guard.py")
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert f"HEAD ({sha[:9]}) has 1 parent(s)" in result.stderr
+    assert "--base <sha>" in result.stderr

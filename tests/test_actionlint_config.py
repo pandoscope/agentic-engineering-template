@@ -8,7 +8,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from tests.render_support import render_answers
+from tests.conftest import load_module
+from tests.render_support import PROJECT_ROOT, render_answers
 
 
 def _stamp(tmp_path: Path, base_answers: dict[str, str], runner: str) -> Path:
@@ -69,5 +70,26 @@ def test_a_fresh_stamp_passes_the_actionlint_hook(
     runner: str,
 ) -> None:
     result = _run_actionlint_hook(_stamp(tmp_path, base_answers, runner))
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_the_hook_knows_every_label_the_list_leaves_out(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    """The extension copies actionlint's label lists, so a bump of the hook's rev
+    can outdate them. One job per label, so that no two labels conflict.
+    """
+    extension = load_module("agentic_ext", PROJECT_ROOT / "extensions" / "agentic.py")
+    stamp = _stamp(tmp_path, base_answers, "ubuntu-latest")
+    jobs = {
+        f"job{index}": {"runs-on": label, "steps": [{"run": "true"}]}
+        for index, label in enumerate(sorted(extension.ACTIONLINT_KNOWN_LABELS))
+    }
+    workflow = stamp / ".github/workflows/every-label.yml"
+    workflow.write_text(yaml.safe_dump({"on": "push", "jobs": jobs}))
+
+    result = _run_actionlint_hook(stamp)
 
     assert result.returncode == 0, result.stdout + result.stderr

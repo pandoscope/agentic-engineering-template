@@ -227,6 +227,33 @@ def test_the_labels_job_installs_into_a_venv_of_the_jobs_own(
     assert repositories == {"consumer", "evidence-memory"}
 
 
+def test_the_session_store_runs_the_recorder_from_the_jobs_own_clone(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    """The store's workflows clone the thread-ledger skill and run it
+    with `node`. A clone in the host's /tmp could be rewritten by
+    another repository's job before it runs.
+    """
+    target = '"$RUNNER_TEMP/skills"'
+    cloning = set()
+    for repository, workflow, _job, steps in _rendered_jobs(tmp_path, base_answers):
+        if repository != "session-memory":
+            continue
+        runs = "\n".join(step.get("run", "") for step in steps)
+        commands = runs.replace("\\\n", " ").splitlines()
+        clones = [line.split()[-1] for line in commands if "git clone" in line]
+        if not clones:
+            continue
+        cloning.add(workflow)
+        assert clones == [target], workflow
+        recorders = re.findall(r"\S*/original/thread-ledger/ledger\.mjs\S*", runs)
+        assert recorders, workflow
+        for recorder in recorders:
+            assert recorder.startswith(target[:-1] + "/"), f"{workflow}: {recorder}"
+    assert cloning == {"close-loop.yml", "ledger-guard.yml", "render-ledger.yml"}
+
+
 def test_the_readme_names_the_hosts_of_the_cache_service() -> None:
     """A self-hosted runner behind an egress allow-list restores and
     saves nothing without them.

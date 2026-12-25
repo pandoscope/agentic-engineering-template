@@ -29,11 +29,14 @@ jobs:
           # The tool lives with the skill, not with the data — one
           # source, and this store never carries a second copy to
           # drift from it. `owner/skills` is the convention for
-          # where the thread-ledger skill lives.
+          # where the thread-ledger skill lives. The clone is in the
+          # job's own directory: in the host's /tmp another
+          # repository's job could rewrite the tool before `node` runs
+          # it.
           git clone --depth 1 --filter=blob:none --sparse \
             "https://x-access-token:${GH_TOKEN}@github.com/{% raw %}${{ github.repository_owner }}{% endraw %}/skills.git" \
-            /tmp/skills
-          git -C /tmp/skills sparse-checkout set original/thread-ledger
+            "$RUNNER_TEMP/skills"
+          git -C "$RUNNER_TEMP/skills" sparse-checkout set original/thread-ledger
 
       - name: Render
         run: |
@@ -41,7 +44,7 @@ jobs:
           # The identity comes from the store's own recorded URL, so this
           # names no session; the title carries the owner, not a baked-in
           # org name.
-          node /tmp/skills/original/thread-ledger/ledger.mjs \
+          node "$RUNNER_TEMP/skills/original/thread-ledger/ledger.mjs" \
             --root . \
             render --format md --out LEDGER.md \
             --title "{% raw %}${{ github.repository_owner }}{% endraw %} — thread ledger"
@@ -81,7 +84,7 @@ jobs:
             echo "main moved under the render (attempt $attempt) — re-syncing."
             git fetch origin main
             git reset --hard origin/main
-            node /tmp/skills/original/thread-ledger/ledger.mjs \
+            node "$RUNNER_TEMP/skills/original/thread-ledger/ledger.mjs" \
               --root . \
               render --format md --out LEDGER.md \
               --title "{% raw %}${{ github.repository_owner }}{% endraw %} — thread ledger"

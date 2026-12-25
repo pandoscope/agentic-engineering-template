@@ -103,3 +103,50 @@ def test_capture_refuses_a_checkout_the_variable_does_not_name(
     assert "other/evidence-memory" in result.stderr
     assert "acme/evidence-memory" in result.stderr
     assert _records(store) == []
+
+
+@pytest.mark.parametrize(
+    "origin_url",
+    [
+        "https://github.com/acme/evidence-memory",
+        # A managed environment rewrites the remote through a local proxy.
+        "http://127.0.0.1:41729/git/acme/evidence-memory",
+    ],
+    ids=["direct", "proxied"],
+)
+def test_capture_writes_into_the_checkout_the_variable_names(
+    tmp_path: Path, origin_url: str
+) -> None:
+    store = _make_evidence_store(tmp_path, origin_url)
+
+    result = _capture(store, url="https://github.com/acme/evidence-memory.git")
+
+    assert result.returncode == 0, result.stderr
+    assert len(_records(store)) == 1
+
+
+@pytest.mark.parametrize(
+    "url",
+    [None, "https://github.com/acme/evidence-memory"],
+    ids=["unset", "naming another repo"],
+)
+def test_capture_takes_an_explicit_store_as_it_is(
+    tmp_path: Path, url: str | None
+) -> None:
+    store = _make_evidence_store(tmp_path, "https://github.com/other/evidence-memory")
+
+    result = _capture(store, "--store", str(store), url=url)
+
+    assert result.returncode == 0, result.stderr
+    assert len(_records(store)) == 1
+
+
+def test_capture_refuses_a_checkout_without_an_origin(tmp_path: Path) -> None:
+    store = _make_evidence_store(tmp_path, "https://github.com/acme/evidence-memory")
+    git(store, "remote", "remove", "origin")
+
+    result = _capture(store, url="https://github.com/acme/evidence-memory")
+
+    assert result.returncode != 0
+    assert "nothing written" in result.stderr
+    assert _records(store) == []

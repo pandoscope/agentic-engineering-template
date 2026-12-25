@@ -96,7 +96,6 @@ def test_the_hook_knows_every_label_the_list_leaves_out(
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-@pytest.mark.xfail(strict=True, reason="red: #293")
 @pytest.mark.parametrize(
     "runner",
     ["", "[]", "{group: own-runners}", "[self-hosted, [my-label]]"],

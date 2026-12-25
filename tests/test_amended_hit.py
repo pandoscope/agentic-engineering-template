@@ -66,3 +66,25 @@ def test_a_hit_without_an_amendment_counts_as_a_plain_hit(fields: dict) -> None:
 def test_an_amendment_changes_no_outcome_but_a_hit(outcome: str) -> None:
     streams = record_confirm.session_hit_rates([pick(outcome, amendment="use --patch")])
     assert streams["preference-driven"][outcome] == 1
+
+
+@pytest.mark.xfail(strict=True, reason="#368")
+def test_an_amended_hit_confirms_none_of_the_predictions_rules() -> None:
+    confirmations, skipped = record_confirm.confirmations_for(
+        pick(amendment="use --patch")
+    )
+    assert confirmations == []
+    assert skipped == [("prefer small diffs", "amended")]
+
+
+def test_a_hit_without_an_amendment_confirms_the_predictions_rules() -> None:
+    assert record_confirm.confirmations_for(pick()) == (
+        [("prefer small diffs", False)],
+        [],
+    )
+
+
+def test_an_amended_miss_still_confirms_the_chosen_options_rule() -> None:
+    record = pick("miss", amendment="use --patch", chosen_slot=2)
+    record["options"].append({"slot": 2, "rules_cited": ["other rule"]})
+    assert record_confirm.confirmations_for(record) == ([("other rule", True)], [])

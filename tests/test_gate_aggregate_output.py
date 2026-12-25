@@ -104,7 +104,6 @@ def read_until(stream, marker: bytes, seconds: float) -> str:
     return received.decode()
 
 
-@pytest.mark.xfail(strict=True)
 def test_a_cancelled_gate_has_written_what_it_waited_for(tmp_path, api_url):
     waiting = "waiting: own run: job 'review answers' is in_progress\n"
     errors = tmp_path / "stderr"

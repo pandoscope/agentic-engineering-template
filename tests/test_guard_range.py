@@ -186,7 +186,6 @@ def test_without_base_a_head_that_is_no_merge_fails(store: Path) -> None:
     assert "--base <sha>" in result.stderr
 
 
-@pytest.mark.xfail(strict=True)
 def test_a_commit_on_main_is_not_linted_for_the_branch(store: Path) -> None:
     _commit(store, "chore: a type the store uses")
     git(store, "checkout", "--quiet", "main")

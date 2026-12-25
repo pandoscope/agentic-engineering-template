@@ -5,7 +5,8 @@ Copier-vendored from the agentic-engineering-template decision-memory subtemplat
 decision_validator.py, which lives next to this file). Stdlib only:
 the guard must keep working even if the template repo disappears.
 
-Checks, per PR (run with --base <base-sha> from a full checkout):
+Checks, per PR (run from a full checkout of the PR's merge ref; on any
+other checkout, `--base <sha>` names the commit the range starts from):
 
 1. Append-only: no modify/delete/rename under decisions/** or
    predictions/**; rewrites of existing preferences.json rules only
@@ -468,12 +469,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--base",
-        required=True,
-        help="base SHA of the PR (github.event.pull_request.base.sha)",
+        help="judge the commits from this one to HEAD, for a run outside CI "
+        "(default: the first parent of the merge ref at HEAD)",
     )
     args = parser.parse_args(argv)
 
-    errors = check_append_only(args.base) + check_commits(args.base) + check_corpus()
+    base = args.base or merge_ref_base()
+    errors = check_append_only(base) + check_commits(base) + check_corpus()
     for error in errors:
         print(f"GUARD FAIL: {error}")
     if not errors:

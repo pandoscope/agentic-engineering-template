@@ -431,10 +431,10 @@ PLACES = [
     pytest.param(module_docstring, SCRIPT, id="template-docstring"),
     red(allowlist_comment, PROJECT_ROOT / ALLOWLIST_NAME, name="root-allowlist"),
     red(hook_comment, PROJECT_ROOT / CONFIG_NAME, name="root-config"),
-    red(
+    pytest.param(
         module_docstring,
         PROJECT_ROOT / "scripts" / "check_file_length.py",
-        name="root-docstring",
+        id="root-docstring",
     ),
 ]
 

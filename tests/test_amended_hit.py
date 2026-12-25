@@ -87,3 +87,26 @@ def test_an_amended_miss_still_confirms_the_chosen_options_rule() -> None:
     record = pick("miss", amendment="use --patch", chosen_slot=2)
     record["options"].append({"slot": 2, "rules_cited": ["other rule"]})
     assert record_confirm.confirmations_for(record) == ([("other rule", True)], [])
+
+
+@pytest.mark.xfail(strict=True, reason="#368")
+def test_the_pr_body_shows_amended_hits_apart_from_hits_and_misses() -> None:
+    records = [
+        pick(),
+        pick("miss"),
+        pick("refined"),
+        pick(amendment="use --patch"),
+        pick(amendment="use --patch", prediction_stream="cold"),
+    ]
+    streams = record_confirm.session_hit_rates(records)
+    body = record_confirm.build_pr_body(records, streams)
+    assert "- preference-driven: 1/2 hits, plus 1 amended (1 refined)\n" in body
+    assert "- cold (control): no scored, plus 1 amended\n" in body
+
+
+def test_the_pr_body_names_no_amended_hits_when_there_are_none() -> None:
+    records = [pick(), pick("near-tie")]
+    streams = record_confirm.session_hit_rates(records)
+    body = record_confirm.build_pr_body(records, streams)
+    assert "- preference-driven: 1/1 hits (1 near-tie)\n" in body
+    assert "amended" not in body

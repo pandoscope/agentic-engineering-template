@@ -200,3 +200,23 @@ def test_the_template_repo_keeps_a_symlink_a_symlink(tmp_path: Path) -> None:
     """The template ships `.claude/skills` as a link (`_preserve_symlinks`)."""
     repo = template_repo(tmp_path)
     assert (repo / "template" / ".claude" / "skills").is_symlink()
+
+
+@pytest.mark.xfail(strict=True)
+def test_a_dirty_checkout_is_judged_as_it_stands(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    """Uncommitted and untracked files are rendered, and the update runs (#474)."""
+    _require_host_tools()
+    checkout = tmp_path / "checkout"
+    _git(tmp_path, "clone", "-q", str(PROJECT_ROOT), str(checkout))
+    edited = checkout / "template" / "AGENTS.md.jinja"
+    edited.write_text(edited.read_text() + "\nAn uncommitted line.\n")
+    (checkout / "template" / "untracked.txt").write_text("probe\n")
+    fixture = tmp_path / "fixture"
+
+    _assert_update_leaves_the_tree_clean(checkout, fixture, base_answers)
+
+    assert "An uncommitted line." in (fixture / "AGENTS.md").read_text()
+    assert (fixture / "untracked.txt").is_file()

@@ -10,6 +10,8 @@ import yaml
 
 from tests.render_support import render_answers
 
+RED = pytest.mark.xfail(strict=True, raises=AssertionError, reason="red: #293")
+
 
 def _stamp(tmp_path: Path, base_answers: dict[str, str], runner: str) -> Path:
     answers = {**base_answers, "agentic_actions_runner": runner}
@@ -35,6 +37,10 @@ def _run_actionlint_hook(stamp: Path) -> subprocess.CompletedProcess[str]:
         ("self-hosted", []),
         ("my-label", ["my-label"]),
         ("[self-hosted, my-label]", ["my-label"]),
+        pytest.param("windows-latest", [], marks=RED),
+        pytest.param("ubuntu-24.04-arm", [], marks=RED),
+        # GitHub gives a self-hosted runner these labels, in either case.
+        pytest.param("[self-hosted, Linux, X64, my-label]", ["my-label"], marks=RED),
     ],
 )
 def test_the_label_list_follows_the_answered_runner(

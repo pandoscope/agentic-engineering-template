@@ -59,6 +59,13 @@ Step 3 is not optional. The shared glossary terms live under
 terms only once stamped into this repo's own `docs/glossary/`. A stale stamp
 means the glossary being linted is not the glossary being shipped.
 
+### Self-application is verified at HEAD
+
+The self-application invariant is verified at HEAD.
+A per-commit walk of a branch therefore leaves `test_self_application` out:
+the root must match the render at HEAD,
+and may differ from it in the commits before the stamp.
+
 ## Pinned Skills
 
 `skills-lock.json` pins each skill at a commit of its source.

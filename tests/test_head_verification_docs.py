@@ -9,8 +9,6 @@ from __future__ import annotations
 
 import re
 
-import pytest
-
 from tests.render_support import PROJECT_ROOT
 
 SECTION = "Template-First Changes"
@@ -37,7 +35,6 @@ def _exemption() -> str:
     return " ".join(subsection.group(1).split())
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_conventions_state_that_self_application_is_verified_at_head() -> None:
     exemption = _exemption()
     assert "verified at HEAD" in exemption
@@ -45,7 +42,6 @@ def test_the_conventions_state_that_self_application_is_verified_at_head() -> No
     assert "`test_self_application`" in exemption
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_exemption_is_not_worded_as_a_skip() -> None:
     """The invariant holds and is checked once."""
     assert "skip" not in _exemption().lower()

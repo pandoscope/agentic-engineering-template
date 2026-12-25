@@ -83,3 +83,22 @@ def test_open_reads_session_url_before_the_harness_id(
     state = open_session(tmp_path, monkeypatch)
 
     assert state["session"] == "session_url1"
+
+
+@pytest.mark.xfail(strict=True)
+def test_open_reads_session_id_before_session_url(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    no_host_session: Path,
+) -> None:
+    write_session_env(
+        no_host_session,
+        "SESSION_ID=session_id1\nSESSION_URL=https://claude.ai/code/session_url1\n",
+    )
+
+    state = open_session(tmp_path, monkeypatch)
+
+    assert state["session"] == "session_id1"
+    said = f"(from SESSION_ID in {no_host_session / '.claude' / 'session.env'})"
+    assert said in capsys.readouterr().out

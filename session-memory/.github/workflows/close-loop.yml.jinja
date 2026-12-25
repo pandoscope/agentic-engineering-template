@@ -88,7 +88,9 @@ jobs:
           GH_TOKEN: {% raw %}${{ steps.app-token.outputs.token || github.token }}{% endraw %}
         run: |
           set -euo pipefail
-          node "$RUNNER_TEMP/skills/original/thread-ledger/ledger.mjs" --root . state > /tmp/state.json
+          # The sweep's files are in the job's own directory: in the
+          # host's /tmp another repository's job could overwrite them.
+          node "$RUNNER_TEMP/skills/original/thread-ledger/ledger.mjs" --root . state > "$RUNNER_TEMP/state.json"
 
           # One entry per ticket that a live thread references, carrying
           # every thread that references it: a ticket can be worked in
@@ -102,10 +104,10 @@ jobs:
             | .[]
             | { ticket: .[0].ticket,
                 threads: [ .[] | { thread, state } ] }
-          ' /tmp/state.json > /tmp/live.jsonl
+          ' "$RUNNER_TEMP/state.json" > "$RUNNER_TEMP/live.jsonl"
 
-          : > /tmp/plan.jsonl
-          : > /tmp/unreadable.txt
+          : > "$RUNNER_TEMP/plan.jsonl"
+          : > "$RUNNER_TEMP/unreadable.txt"
           while read -r row; do
             ticket=$(jq -r .ticket <<<"$row")
             repo=${ticket%#*}
@@ -113,7 +115,7 @@ jobs:
 
             if ! api=$(gh api "repos/${repo}/issues/${number}" \
                   --jq '{state: .state, reason: .state_reason}' 2>/dev/null); then
-              echo "${ticket}" >> /tmp/unreadable.txt
+              echo "${ticket}" >> "$RUNNER_TEMP/unreadable.txt"
               continue
             fi
 
@@ -128,8 +130,8 @@ jobs:
               terminal=completed
             fi
             jq -c --arg terminal "$terminal" '. + {terminal: $terminal}' <<<"$row" \
-              >> /tmp/plan.jsonl
-          done < /tmp/live.jsonl
+              >> "$RUNNER_TEMP/plan.jsonl"
+          done < "$RUNNER_TEMP/live.jsonl"
 
       - name: Append the terminal events and commit them
         env:
@@ -148,17 +150,17 @@ jobs:
           # fold — the dispatch-as-wake-up design makes that re-apply
           # safe, and nobody's history is ever rebased away.
           for attempt in 1 2 3; do
-            : > /tmp/appended.txt
+            : > "$RUNNER_TEMP/appended.txt"
             # Re-read the fold on every attempt: after a re-sync another
             # writer may already have closed some of these threads.
-            ledger state > /tmp/state.json
+            ledger state > "$RUNNER_TEMP/state.json"
             while read -r row; do
               ticket=$(jq -r .ticket <<<"$row")
               terminal=$(jq -r .terminal <<<"$row")
               while read -r item; do
                 thread=$(jq -r .thread <<<"$item")
                 state=$(jq -r --arg t "$thread" \
-                  '.[] | select(.thread == $t) | .state' /tmp/state.json)
+                  '.[] | select(.thread == $t) | .state' "$RUNNER_TEMP/state.json")
 
                 case "$state" in
                   "" | completed | dropped) continue ;;
@@ -180,9 +182,9 @@ jobs:
                 ledger append --ev "$terminal" --thread "$thread" --by bot --no-push \
                   --note "${ticket} closed; recorded by the close-loop workflow, not by a session."
 
-                echo "- \`${thread}\` -> ${terminal} (${ticket})" >> /tmp/appended.txt
+                echo "- \`${thread}\` -> ${terminal} (${ticket})" >> "$RUNNER_TEMP/appended.txt"
               done < <(jq -c '.threads[]' <<<"$row")
-            done < /tmp/plan.jsonl
+            done < "$RUNNER_TEMP/plan.jsonl"
 
             git add ledger/
             # Nothing staged is the ordinary outcome, not a failure: most
@@ -193,27 +195,27 @@ jobs:
             fi
 
             head="$(git rev-parse HEAD)"
-            printf '[]' > /tmp/additions.json
+            printf '[]' > "$RUNNER_TEMP/additions.json"
             while IFS=$'\t' read -r status path; do
               [ -z "$status" ] && continue
               jq --arg p "$path" --arg c "$(base64 -w0 "$path")" \
-                '. + [{path: $p, contents: $c}]' /tmp/additions.json \
-                > /tmp/a.json && mv /tmp/a.json /tmp/additions.json
+                '. + [{path: $p, contents: $c}]' "$RUNNER_TEMP/additions.json" \
+                > "$RUNNER_TEMP/a.json" && mv "$RUNNER_TEMP/a.json" "$RUNNER_TEMP/additions.json"
             done < <(git -c core.quotePath=false diff --cached --name-status)
 
             jq -n \
-              --slurpfile adds /tmp/additions.json \
+              --slurpfile adds "$RUNNER_TEMP/additions.json" \
               --arg repo "$GITHUB_REPOSITORY" \
               --arg head "$head" \
-              --rawfile body /tmp/appended.txt \
+              --rawfile body "$RUNNER_TEMP/appended.txt" \
               '{query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
                 variables: {input: {
                   branch: {repositoryNameWithOwner: $repo, branchName: "main"},
                   expectedHeadOid: $head,
                   message: {headline: "ledger(bot): close threads whose tickets closed", body: $body},
                   fileChanges: {additions: $adds[0]}}}}' \
-              > /tmp/graphql.json
-            if gh api graphql --input /tmp/graphql.json --silent; then
+              > "$RUNNER_TEMP/graphql.json"
+            if gh api graphql --input "$RUNNER_TEMP/graphql.json" --silent; then
               exit 0
             fi
             echo "main moved under the sweep (attempt $attempt) — re-syncing."
@@ -230,18 +232,18 @@ jobs:
           {
             echo "## Close-loop"
             echo
-            if [ -s /tmp/appended.txt ]; then
-              cat /tmp/appended.txt
+            if [ -s "$RUNNER_TEMP/appended.txt" ]; then
+              cat "$RUNNER_TEMP/appended.txt"
             else
               echo "No live thread had a closed ticket."
             fi
-            if [ -s /tmp/unreadable.txt ]; then
+            if [ -s "$RUNNER_TEMP/unreadable.txt" ]; then
               echo
               echo "### Tickets this run could not read"
               echo
               echo "Their threads were left alone. Give the release-bot app"
               echo "Issues read access on their repositories, and this repo its key."
               echo
-              sed 's/^/- /' /tmp/unreadable.txt
+              sed 's/^/- /' "$RUNNER_TEMP/unreadable.txt"
             fi
           } >> "$GITHUB_STEP_SUMMARY"

@@ -17,6 +17,18 @@ UV_ACTION = "astral-sh/setup-uv@"
 PYTHON_ACTION = "actions/setup-python@"
 STORES = ("decision-memory", "evidence-memory", "session-memory")
 JOB_TEMP = "${{ runner.temp }}/"
+# The same directory as a run script spells it.
+JOB_TEMP_IN_SHELL = '"$RUNNER_TEMP/'
+# Actions that put no program, package or cache on the runner. Any
+# other action has to say in `_install_dirs` where it puts them.
+NOTHING_INSTALLED = (
+    "actions/add-to-project@",
+    "actions/checkout@",
+    "actions/create-github-app-token@",
+)
+# The host's temporary directories and HOME, as a run script names them.
+SHARED_PATH = re.compile(r"/tmp\b|~/|\$\{?HOME\b")
+PIP_INSTALL = re.compile(r'(\S*\bpip3?"?) install\b')
 
 
 def _steps(dst_path: Path, workflow: str, job: str) -> list[dict]:
@@ -54,28 +66,48 @@ def _rendered_jobs(
                 yield repository, workflow.name, job, spec.get("steps", [])
 
 
+def _commands(run: str) -> list[str]:
+    """The lines of a run script as the shell reads them: continued
+    lines joined, comment lines left out.
+
+    Params:
+        run: the script of a step.
+
+    Returns: one string per command line.
+
+    Errors: none.
+    """
+    lines = run.replace("\\\n", " ").splitlines()
+    return [line.strip() for line in lines if not line.lstrip().startswith("#")]
+
+
 def _install_dirs(step: dict) -> dict[str, str | None]:
-    """The directories a step puts caches, tools and builds into.
+    """The directories a step puts caches, tools, packages and builds
+    into.
 
     Params:
         step: one step of a rendered job.
 
-    Returns: a map from the input or variable that names a directory to
-        its value, None where the step leaves the tool's own default.
-        Empty for a step that installs nothing.
+    Returns: a map from the input, variable or command that names a
+        directory to its value, None where the step leaves the tool's
+        own default. Empty for a step that installs nothing.
 
     Errors: none.
     """
     uses = step.get("uses", "")
     env = step.get("env", {})
-    run = step.get("run", "")
+    commands = _commands(step.get("run", ""))
+    run = "\n".join(commands)
     if uses.startswith(UV_ACTION):
         inputs = step.get("with", {})
         return {
             "cache-local-path": inputs.get("cache-local-path"),
             "tool-dir": inputs.get("tool-dir"),
+            "tool-bin-dir": inputs.get("tool-bin-dir"),
             "UV_PYTHON_INSTALL_DIR": env.get("UV_PYTHON_INSTALL_DIR"),
         }
+    if uses.startswith(PYTHON_ACTION):
+        return {"AGENT_TOOLSDIRECTORY": env.get("AGENT_TOOLSDIRECTORY")}
     if uses.startswith(CACHE_ACTION):
         return {"path": step["with"]["path"]}
     if "prek run" in run:
@@ -83,7 +115,17 @@ def _install_dirs(step: dict) -> dict[str, str | None]:
         return {name: env.get(name) for name in names}
     if "npm install" in run:
         return {"npm_config_cache": env.get("npm_config_cache")}
-    return {}
+    directories = {}
+    pips = PIP_INSTALL.findall(run)
+    if pips:
+        directories["PIP_CACHE_DIR"] = env.get("PIP_CACHE_DIR")
+        # The pip that runs says which environment receives the package.
+        for pip in pips:
+            directories[f"pip {pip}"] = pip
+    for command in commands:
+        if "git clone" in command:
+            directories[f"git clone {command.split()[-1]}"] = command.split()[-1]
+    return directories
 
 
 def _cache_step(steps: list[dict]) -> dict:
@@ -180,28 +222,46 @@ def test_the_commitlint_job_caches_the_npm_downloads_of_its_install(
     assert keys["20"] != keys["21"]
 
 
-def test_no_step_installs_into_a_directory_shared_between_repositories(
+def test_no_step_reads_or_writes_a_directory_shared_between_repositories(
     tmp_path: Path,
     base_answers: dict[str, str],
 ) -> None:
-    """A self-hosted runner's HOME serves every repository that runs on
-    it, so one job's tool could reach another's. Each directory that
-    receives packages, tools or builds is under the job's own temporary
-    directory.
+    """A self-hosted runner's HOME, its tool cache and the host's /tmp
+    serve every repository that runs on it, so one job's file or tool
+    could reach another's. Each directory that receives packages, tools
+    or builds is under the job's own temporary directory, and no script
+    names a shared one.
     """
     checked = set()
     for repository, workflow, job, steps in _rendered_jobs(tmp_path, base_answers):
         for step in steps:
             where = f"{repository}: {workflow}, job {job}"
-            for name, directory in _install_dirs(step).items():
+            for command in _commands(step.get("run", "")):
+                assert not SHARED_PATH.search(command), f"{where}: {command}"
+            directories = _install_dirs(step)
+            uses = step.get("uses", "")
+            if uses and not uses.startswith(NOTHING_INSTALLED):
+                assert directories, f"{where}: where does {uses} install?"
+            for name, directory in directories.items():
                 assert directory is not None, f"{where}: {name} is the default"
-                assert directory.startswith(JOB_TEMP), f"{where}: {name}"
-                checked.add(name)
+                in_job = directory.startswith((JOB_TEMP, JOB_TEMP_IN_SHELL))
+                assert in_job, f"{where}: {name}"
+                checked.add(name.split()[0])
             if "prek run" in step.get("run", ""):
                 # Go writes its module cache read-only, and the runner
                 # could not empty the temporary directory afterwards.
                 assert step["env"].get("GOFLAGS") == "-modcacherw", where
-    assert {"cache-local-path", "path", "PREK_HOME", "npm_config_cache"} <= checked
+    assert {
+        "AGENT_TOOLSDIRECTORY",
+        "PIP_CACHE_DIR",
+        "PREK_HOME",
+        "cache-local-path",
+        "git",
+        "npm_config_cache",
+        "path",
+        "pip",
+        "tool-bin-dir",
+    } <= checked
 
 
 def test_the_labels_job_installs_into_a_venv_of_the_jobs_own(

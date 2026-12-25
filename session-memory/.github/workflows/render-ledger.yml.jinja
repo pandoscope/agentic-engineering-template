@@ -77,8 +77,8 @@ jobs:
                   expectedHeadOid: $head,
                   message: {headline: "chore: render LEDGER.md"},
                   fileChanges: {additions: [{path: "LEDGER.md", contents: $c}]}}}}' \
-              > /tmp/graphql.json
-            if gh api graphql --input /tmp/graphql.json --silent; then
+              > "$RUNNER_TEMP/graphql.json"
+            if gh api graphql --input "$RUNNER_TEMP/graphql.json" --silent; then
               exit 0
             fi
             echo "main moved under the render (attempt $attempt) — re-syncing."

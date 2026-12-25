@@ -140,6 +140,5 @@ def test_agents_md_says_of_writing_skills_only_that_it_is_the_authority(
     assert _prose_naming_the_skill(dst_path / "AGENTS.md") == [AUTHORITY]
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_root_agents_md_carries_the_authority_sentence() -> None:
     assert _prose_naming_the_skill(PROJECT_ROOT / "AGENTS.md") == [AUTHORITY]

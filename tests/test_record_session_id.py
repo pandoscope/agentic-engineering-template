@@ -125,7 +125,6 @@ def test_open_says_that_nothing_names_the_session(
     assert said in capsys.readouterr().out
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize(
     ("session_env", "harness_id", "named"),
     [

@@ -17,6 +17,11 @@ import os
 import re
 from pathlib import Path
 
+from record_store import fail
+
+SESSION_ID_RE = re.compile(r"session_[A-Za-z0-9_]+")
+HARNESS_ID_RE = re.compile(r"cse_[A-Za-z0-9_]+")
+
 
 def read_session_env(path: Path, name: str) -> str:
     """The value the last ``name=`` line of the file at ``path`` gives.
@@ -43,8 +48,12 @@ def find_session() -> tuple[str | None, str]:
     ``CLAUDE_CODE_REMOTE_SESSION_ID`` (``cse_<id>`` is the session
     ``session_<id>``) and ``CLAUDE_SESSION_ID``. When none of them names
     the session, ``session`` is None and ``source`` names every source
-    read. Raises OSError when session.env exists and cannot be read.
+    read. Raises SystemExit, naming the source and its value, for a value
+    that is not of its source's form, and OSError when session.env exists
+    and cannot be read.
     """
+    # DECISION:SCOPE: such a value fails, as in `resolve-store.sh session`.
+    # It does not count as "nothing names the session".
     # DECISION:FALLBACK — missing: session.env or its lines,
     # then each harness variable in turn, and last all of them.
     # In its place: the next source.
@@ -61,9 +70,19 @@ def find_session() -> tuple[str | None, str]:
         value = read_session_env(env_file, name)
         if value:
             session = value.removesuffix("/").rsplit("/", 1)[-1]
+            if not SESSION_ID_RE.fullmatch(session):
+                raise fail(
+                    f"{name}={value!r} in {env_file} names no session: expected "
+                    "session_<id> or a URL that ends in it"
+                )
             return session, f"{name} in {env_file}"
     harness_id = os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID")
     if harness_id:
+        if not HARNESS_ID_RE.fullmatch(harness_id):
+            raise fail(
+                f"CLAUDE_CODE_REMOTE_SESSION_ID={harness_id!r} names no session: "
+                "expected cse_<id>"
+            )
         session = "session_" + harness_id.removeprefix("cse_")
         return session, "CLAUDE_CODE_REMOTE_SESSION_ID"
     local_id = os.environ.get("CLAUDE_SESSION_ID")

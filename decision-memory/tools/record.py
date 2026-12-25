@@ -18,7 +18,8 @@ Verbs:
            the first that these name:
            SESSION_ID, then SESSION_URL, in ~/.claude/session.env;
            CLAUDE_CODE_REMOTE_SESSION_ID=cse_<id>, as session_<id>;
-           CLAUDE_SESSION_ID. When none names the session, open says so
+           CLAUDE_SESSION_ID. A value not of its source's form fails.
+           When none names the session, open says so
            and names the sources it read, and the records hold
            "session": null
   record   mint + validate + write one decision record per input
@@ -238,6 +239,12 @@ def cmd_open(args: argparse.Namespace) -> int:
     now = dt.datetime.now(dt.timezone.utc)
     repo_dir = store_root()
     check_store_checkout(repo_dir, url)
+    # DECISION:IFACE — without --session,
+    # `open` reads the sources of record_session_id.py,
+    # and its output gains a "Session:" line.
+    session, session_source = args.session, "--session"
+    if not session:
+        session, session_source = find_session()
 
     # DECISION: the session branch is based on origin/<default>, never
     # on HEAD. A checkout parked on a previous session's unmerged
@@ -251,9 +258,6 @@ def cmd_open(args: argparse.Namespace) -> int:
     branch = "session/" + now.strftime("%Y%m%dT%H%M%SZ")
     run_git(repo_dir, "checkout", "--quiet", "-b", branch, base_ref)
 
-    session, session_source = args.session, "--session"
-    if not session:
-        session, session_source = find_session()
     # DECISION: session state lives inside the ephemeral clone
     # (untracked file, excluded from git status) — nothing persists
     # outside the temp dir, keeping sessions stateless across machines.

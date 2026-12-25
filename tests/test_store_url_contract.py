@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.recorder_support import git
+from tests.recorder_support import git, make_store
 
 PROJECT_ROOT = Path(__file__).parent.parent
 EVIDENCE_SOURCE = PROJECT_ROOT / "evidence-memory"
@@ -150,3 +150,39 @@ def test_capture_refuses_a_checkout_without_an_origin(tmp_path: Path) -> None:
     assert result.returncode != 0
     assert "nothing written" in result.stderr
     assert _records(store) == []
+
+
+def _snapshot(store: Path) -> tuple[str, str, str]:
+    """The branch, every ref and every uncommitted or ignored file."""
+    return (
+        git(store, "rev-parse", "--abbrev-ref", "HEAD"),
+        git(store, "for-each-ref"),
+        git(store, "status", "--porcelain", "--ignored"),
+    )
+
+
+@pytest.mark.parametrize("url", [None, ""], ids=["unset", "empty"])
+def test_record_open_without_the_variable_fails_and_writes_nothing(
+    tmp_path: Path, url: str | None
+) -> None:
+    store = make_store(tmp_path, [])
+    before = _snapshot(store)
+    env = {
+        key: value for key, value in os.environ.items() if key != "DECISION_MEMORY_URL"
+    }
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    if url is not None:
+        env["DECISION_MEMORY_URL"] = url
+
+    result = subprocess.run(
+        [sys.executable, str(store / "tools" / "record.py"), "open"],
+        cwd=store,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode != 0
+    assert "DECISION_MEMORY_URL is unset" in result.stderr
+    assert _snapshot(store) == before

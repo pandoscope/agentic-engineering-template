@@ -130,6 +130,11 @@ def test_the_conventions_say_how_an_amended_hit_is_recorded_and_counted() -> Non
     assert "confirms no rule" in amendment
 
 
+def test_the_counter_updates_credit_no_rule_on_an_amended_hit() -> None:
+    crediting = bullet(CONVENTIONS, "`submit` counts two kinds of confirmation")
+    assert "A `hit` without an `amendment` credits the rules" in crediting
+
+
 def test_the_extraction_prompt_mirrors_the_amendment_field() -> None:
     amendment = bullet(EXTRACTION_PROMPT, "amendment:")
     assert 'keep outcome "hit"' in amendment

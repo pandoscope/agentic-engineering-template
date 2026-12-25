@@ -351,7 +351,8 @@ and a retired entry that is dropped or changed.
   structurally (increment by exactly 1, rule text unchanged, other
   fields untouched).
 - `submit` counts two kinds of confirmation, and keeps them apart. A
-  `hit` credits the rules cited on the slot that won — the rule
+  `hit` without an `amendment` credits the rules
+  cited on the slot that won — the rule
   agreeing with the option it authored, which raises `confirmed`
   alone. The other kind is a rule cited on some option the rule did
   NOT propose, which the decider chose anyway; that raises

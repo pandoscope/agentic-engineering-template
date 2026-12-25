@@ -3,7 +3,8 @@
 
 One subcommand per job in ci-ok.yml:
 
-  ticket     the PR names its tickets in the canonical ALL-CAPS form
+  ticket     the PR names its tickets in the canonical ALL-CAPS form,
+             and no commit it adds carries a closing keyword (#366)
   reviews    every human review thread is answered with a verified
              commit URL or a line starting with the central file's
              `no_commit_marker`, or resolved by the reviewer

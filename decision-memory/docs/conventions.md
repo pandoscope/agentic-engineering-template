@@ -337,8 +337,10 @@ and a retired entry that is dropped or changed.
 ### Counter updates
 
 - Counter-field updates are the ONE sanctioned edit in this repo,
-  executed mechanically: `submit` bumps the JSON, re-renders, and
-  auto-generates `pref-confirm` commits; CI validates the math
+  executed mechanically: `submit` bumps the rules that the session's records cited,
+  and `python tools/record.py confirm-rule --id <id>` bumps a rule that an extraction pass confirms.
+  Both write `pref-confirm` commits that change `preferences.json` only,
+  because the render holds no counter; CI validates the math
   structurally (increment by exactly 1, rule text unchanged, other
   fields untouched).
 - `submit` counts two kinds of confirmation, and keeps them apart. A
@@ -365,16 +367,23 @@ Every other file of the store links here and says nothing more about it.
 - Agents write candidate rules to `proposals/<YYYY-MM-DD>-<slug>.md`, one rule per file.
   Merging a proposal file is NOT promotion.
 - An agent writes the `pref-promote` commit with `python tools/record.py promote`,
-  and the principal's approving review on its pull request is the promotion.
+  and the principal's verdict in the session is the promotion.
 - The verb refuses a rule that would push the rendered set over the store's token budget,
   and then writes, commits and pushes nothing.
-- The `merge approval` check verifies that review.
+- A promotion may change or delete the file of the promoted proposal.
+  Edit or delete the file, then pass its path with `--proposal <path>`:
+  the verb commits that change with the rule.
 - The commit lands on the session's pull request, beside the records the verdict came from.
 - A record that holds `"session": null` does not show which session wrote it,
   so on an older branch with such a record the verb refuses.
   `--override "<sentence>"` lets the promotion through.
   The sentence is the principal's own, passed word for word from chat, and an empty one is refused.
   The override does not cover a record that names another session.
+- `record.py submit` opens the session's pull request as a draft,
+  and the session marks it ready for review when its Promote step is through.
+  The merge bot then merges it once every check is green;
+  the pull request needs no approving review
+  while it stays within [the session flow](#the-session-flow).
 
 ## Ingestion gate
 
@@ -422,7 +431,7 @@ against.
   without a pass is picked up by the next one rather than lost; and the
   first pass on a corpus needs no special mode, because no
   `pref-extract:` commit means the whole corpus is in scope.
-  An empty pass commits too (`--allow-empty`) — see § Commit types.
+  An empty pass commits too — see § Commit types.
   Scope and evidence are separate: the pass ACTS on the records since
   the watermark and REASONS from the whole corpus, because
   cross-session repetition is the evidence one session cannot see.
@@ -463,12 +472,14 @@ This repo's own conventional-commit types, CI-linted on every PR
 commit:
 
 - `decision(<project>): <slug> — <chosen>`
+- `prediction(<project>): <slug> — <chosen>` (an autonomous run's own choice)
 - `pref-proposal: <rule>`
-- `pref-promote: <rule>` (written by an agent, approved by the principal)
+- `pref-promote: <rule>` (written by an agent, ruled by the principal in the session)
 - `pref-confirm: <rule> (n=<count>)` (counter bump)
 - `pref-compact: <summary>` (compaction of the active set)
 - `pref-drift: <summary>` (a rule the records contradict)
 - `pref-extract: <summary>` (an extraction pass — the watermark)
+- `pred-confirm: <prediction id>` (the principal confirmed one prediction)
 - `chore: ...` (structure, CI, docs)
 
 Three of these may REWRITE existing rules in the active set:
@@ -498,15 +509,34 @@ A promotion that needed the override of [§ Promotion](#promotion) ends with one
 Override: "<sentence>"
 ```
 
+`python tools/record.py propose` writes `pref-proposal`:
+a new file from the template for one rule,
+a new file with a text of its own (`--from <file>`),
+or the change made to an existing proposal (`--proposal <path>`).
+
 `pref-drift` adds a file to `proposals/` and never touches the active
-set: a rule the records contradict is conditionalized or retired by a
+set.
+`python tools/record.py drift` writes it: a rule the records contradict is conditionalized or retired by a
 human, never silently overwritten.
 
-`pref-extract` closes an extraction pass and is usually EMPTY
-(`--allow-empty`). Its position in history is the extraction
+`pref-extract` closes an extraction pass and is EMPTY.
+`python tools/record.py extract` writes it. Its position in history is the extraction
 watermark, so it is committed even when the pass found nothing — a
 watermark that only moved on findings would stall every time
 extraction legitimately had nothing to say.
+
+`pred-confirm` changes no file.
+`python tools/record.py confirm-prediction` writes it, with three lines in the body:
+the question put to the principal, the principal's reply word for word,
+and the session that asked.
+
+```text
+pred-confirm: 20261223T101500Z-retry-limit
+
+Asked: The run set the retry limit to three. Do you confirm that choice?
+Answer: Yes, agreed.
+Session: https://claude.ai/code/session_<id>
+```
 
 Examples:
 
@@ -534,6 +564,56 @@ pref-extract: 4 records — 1 proposal, 1 unexplained
   explicit human review.
 - The session-end PR description states prediction hit rates as two
   streams (preference-driven vs cold — the control group).
+
+## The session flow
+
+A session's pull request merges without an approving review
+only while its commits stay within the session-end flow.
+[`.github/session-flow.json`](../.github/session-flow.json) defines that flow:
+the commit kinds, how the subject of each reads,
+and which files a commit of each kind may add, change or delete.
+The recorder writes its commits from that file,
+and the `merge approval` check reads it from the default branch.
+The merge bot works out the same verdict itself before it merges,
+because a pull request can change the workflow that runs its own checks.
+The file is vendored from the template, so a change to it is a change there.
+
+The check exempts the pull request while all of these hold:
+
+- every commit is of a kind the file lists;
+- every commit changes only what its kind may change;
+- no commit is a merge commit, whatever its subject:
+  the forge lists only what it changes against its first parent;
+- every path the pull request changes as a whole, against the base branch,
+  is one that some kind may change;
+- every added prediction is named by a `pred-confirm` commit on the same pull request
+  whose `Asked:` and `Answer:` lines are filled.
+
+Otherwise the pull request needs the approving review, like any other.
+The check names the first commit that broke a rule, the path, and the rule.
+For a commit of no listed kind with one parent it names every path the commit changed.
+For a merge commit it names no path and says to rebase onto `main` instead.
+It also names every path of the pull request as a whole that no kind may change.
+To bring a session branch level with the default branch, rebase it, never merge.
+A commit type of [§ Commit types](#commit-types) that the file does not list,
+`pref-compact` or `chore`, is outside the flow.
+
+**Confirming a prediction.**
+An orchestrator session asks the principal explicitly about that one prediction.
+Once the principal has confirmed it,
+the orchestrator session runs `python tools/record.py confirm-prediction` on the session's branch.
+One commit confirms one prediction.
+
+**A blocked session.**
+A session whose pull request the check blocks changes nothing.
+It tells the principal which commit and path blocked, and waits.
+The principal approves the pull request as it is,
+or tells the session to move the change to a pull request of its own.
+A session never drops or rewrites a commit to get past the check.
+
+**Known limit.**
+A `pref-promote` commit writes its own `Verdict:` line.
+The check cannot tell whether the principal gave that verdict.
 
 ## CI guards
 

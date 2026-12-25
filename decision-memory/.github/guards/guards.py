@@ -23,7 +23,8 @@ Checks, per PR (run with --base <base-sha> from a full checkout):
    (`preference_ids.py`).
 5. Commit lint: every PR commit subject uses one of the repo's own
    types (decision/prediction/pref-proposal/pref-promote/
-   pref-confirm/pref-compact/pref-drift/pref-extract/chore).
+   pref-confirm/pref-compact/pref-drift/pref-extract/pred-confirm/
+   chore).
 """
 
 from __future__ import annotations
@@ -57,6 +58,7 @@ COMMIT_SUBJECT_RES = (
     re.compile(r"^pref-compact: .+$"),
     re.compile(r"^pref-drift: .+$"),
     re.compile(r"^pref-extract: .+$"),
+    re.compile(r"^pred-confirm: \S+$"),
     re.compile(r"^chore(\([\w-]+\))?: .+$"),
 )
 
@@ -84,7 +86,7 @@ def check_commit_subject(subject: str) -> str | None:
         "decision(<project>): <slug> — <chosen> | "
         "prediction(<project>): <slug> — <chosen> | pref-proposal: | "
         "pref-promote: | pref-confirm: ... (n=N) | pref-compact: | "
-        "pref-drift: | pref-extract: | chore:"
+        "pref-drift: | pref-extract: | pred-confirm: <prediction id> | chore:"
     )
 
 

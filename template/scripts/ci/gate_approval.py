@@ -1,12 +1,21 @@
 """The `approval` subcommand: an allowlisted human's latest review
-APPROVES the current head commit — or the PR is authored by one (#187).
+APPROVES the current head commit — or the PR is authored by one (#187),
+or it is a decision store's session PR (#446) whose commits and whose
+diff as a whole stay within the session flow (#449).
+
+The merge bot (`gate_merge.py`) asks the same question before it merges
+(#454), so the verdict stands apart from the job: `approval_problems`.
 """
 
 import json
 import os
 
 from gate_api import paginate
+from gate_session import diff_violation, flow_violation
 from gate_ticket import live_pr
+
+# The most files the REST API lists for one commit, or for one pull request.
+MAX_FILES = 3000
 
 
 def latest_reviews(reviews):
@@ -25,6 +34,80 @@ def latest_reviews(reviews):
         if user:
             current[user] = review
     return current
+
+
+def session_exempt(pr, prefix):
+    """Is this PR one that `prefix` can exempt from the approval (#446)?
+
+    What it changes decides whether it is exempt
+    (`session_violation`).
+
+    Params:
+    - pr: the pull request as the REST API returns it; read are
+      `head.ref`, `head.repo.full_name` and `base.repo.full_name`.
+    - prefix: the branch prefix of the PRs that need no approving
+      review, `session/` in a decision store; "" exempts nothing.
+
+    Returns True when `prefix` is non-empty, the head branch starts
+    with it, and the head branch lives in the base repository. Returns
+    False otherwise: a fork's branch is no session's branch, whatever
+    its name.
+    """
+    if not prefix:
+        return False
+    if not pr["head"]["ref"].startswith(prefix):
+        return False
+    head_repo = pr["head"].get("repo") or {}
+    return head_repo.get("full_name") == pr["base"]["repo"]["full_name"]
+
+
+def session_violation(repo, pr, token):
+    """Why the session PR `pr` is not exempt from the approval, or None.
+
+    Reads the PR's commits, each commit's files and the files of the PR's
+    diff to its base branch from the API, and the flow file that
+    SESSION_FLOW names. Judges the commits one by one
+    (`gate_session.flow_violation`) and the diff as a whole
+    (`gate_session.diff_violation`); the reason names what each found. A
+    list that the API cut short is a reason of its own: what it left out
+    was never judged.
+
+    Raises KeyError when SESSION_FLOW is unset and FileNotFoundError
+    when it names no file: a store that exempts a branch must say what
+    the branch may change.
+    """
+    with open(os.environ["SESSION_FLOW"], encoding="utf-8") as handle:
+        flow = json.load(handle)
+    listed = paginate(f"/repos/{repo}/pulls/{pr['number']}/commits", token)
+    if len(listed) != pr["commits"]:
+        return (
+            f"the API lists {len(listed)} of {pr['commits']} commits of this "
+            "pull request, so the session flow cannot be checked"
+        )
+    commits = []
+    for entry in listed:
+        files = paginate(f"/repos/{repo}/commits/{entry['sha']}", token, "files")
+        if len(files) >= MAX_FILES:
+            return (
+                f"commit {entry['sha'][:7]} changes {len(files)} files or more, "
+                "past what the API lists, so the session flow cannot be checked"
+            )
+        commits.append(
+            {
+                "sha": entry["sha"],
+                "message": entry["commit"]["message"],
+                "parents": entry["parents"],
+                "files": files,
+            }
+        )
+    diff = paginate(f"/repos/{repo}/pulls/{pr['number']}/files", token)
+    if len(diff) >= MAX_FILES:
+        return (
+            f"this pull request changes {len(diff)} files or more, past what "
+            "the API lists, so the session flow cannot be checked"
+        )
+    reasons = [flow_violation(commits, flow), diff_violation(diff, flow)]
+    return "; ".join(reason for reason in reasons if reason) or None
 
 
 def approval_violations(reviews, approvers, author, labels, head_sha):
@@ -95,12 +178,31 @@ def approvers_config():
     return approvers
 
 
-def run_approval():
-    token = os.environ["GH_TOKEN"]
-    repo = os.environ["GITHUB_REPOSITORY"]
-    with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as handle:
-        event = json.load(handle)
-    pr = live_pr(event["pull_request"], token)
+def approval_problems(repo, pr, token):
+    """Why `pr` may not merge without a further approval, one sentence
+    each; an empty list when a current approval covers its head, or when
+    it needs none.
+
+    `pr` is the pull request as `GET /pulls/{n}` returns it. The
+    approvers, the exempt branch prefix and the flow file come from
+    MERGE_APPROVERS, APPROVAL_EXEMPT_HEAD_PREFIX and SESSION_FLOW.
+    Prints why a pull request passes.
+    """
+    # DECISION: an unset prefix exempts nothing. Only a decision store
+    # renders it (ci-ok.yml), so a template repo and an evidence store
+    # keep the approval on every branch without saying anything (#446).
+    prefix = os.environ.get("APPROVAL_EXEMPT_HEAD_PREFIX", "")
+    outside_flow = None
+    if session_exempt(pr, prefix):
+        outside_flow = session_violation(repo, pr, token)
+        if outside_flow is None:
+            print(
+                f"{pr['head']['ref']} is a session branch of this decision "
+                "store and its changes stay within the session flow: it needs "
+                "no approving review; the merge bot merges it once it is no "
+                "draft and every other job succeeded (#446, #449)."
+            )
+            return []
     reviews = paginate(f"/repos/{repo}/pulls/{pr['number']}/reviews", token)
     problems, escaped = approval_violations(
         reviews,
@@ -111,9 +213,22 @@ def run_approval():
     )
     if escaped:
         print("automated escape: bot-authored PR carries the automated label.")
-        return 0
-    for problem in problems:
-        print(f"::error::{problem}")
+        return []
+    if problems and outside_flow:
+        problems.insert(
+            0, f"this session pull request needs an approving review: {outside_flow}"
+        )
     if not problems:
         print("A current human approval covers this head.")
+    return problems
+
+
+def run_approval():
+    token = os.environ["GH_TOKEN"]
+    with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as handle:
+        event = json.load(handle)
+    pr = live_pr(event["pull_request"], token)
+    problems = approval_problems(os.environ["GITHUB_REPOSITORY"], pr, token)
+    for problem in problems:
+        print(f"::error::{problem}")
     return 1 if problems else 0

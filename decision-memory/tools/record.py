@@ -28,9 +28,13 @@ Verbs:
            budget)
   submit   compute two-stream hit rates (refined and near-tie
            bucketed separately), auto-bump pref-confirm counters for
-           clean preference-driven hits, push, open the PR (or emit
-           the managed-environment handoff)
-  propose  write a preference-rule proposal file with its commit
+           clean preference-driven hits, push, open the PR as a
+           draft (or emit the managed-environment handoff)
+  propose  write a `pref-proposal:` commit whose subject holds --rule. By
+           default it adds a file made from a template for one rule. --from
+           <file> adds a file with that text instead, and --proposal
+           <path> commits the change you made to an existing proposal;
+           both need a session branch and push the commit
   promote  write one rule into the active set at a given position,
            with its id, render preferences.txt, and commit it as
            `pref-promote:` quoting the verdict and naming the session
@@ -40,7 +44,29 @@ Verbs:
            `open` made last, or on an older branch of the same session
            whose pull request is open. A branch with a record that names
            no session takes --override "<sentence>", the principal's own
-           sentence from chat; the commit body quotes it
+           sentence from chat; the commit body quotes it. When the
+           promotion changes or deletes the promoted proposal, edit or
+           delete that file first and pass --proposal <path>: the change
+           joins the commit
+
+  confirm-rule
+           raise the counter of one active rule, named by its id, and
+           commit and push it as `pref-confirm:`; for a rule that an
+           extraction pass confirms. `submit` bumps the rules that the
+           session's own records cited
+  drift    write a drift flag under proposals/ for one active rule that
+           the records contradict, and commit and push it as
+           `pref-drift:`; the active set stays as it is
+  extract  close an extraction pass: write and push its empty
+           `pref-extract:` commit, the watermark of the next pass
+  confirm-prediction
+           write and push the empty `pred-confirm:` commit of one
+           prediction, after an orchestrator session asked the
+           principal about that prediction and the principal confirmed
+           it. The body quotes the question, the reply word for word
+           and the session that asked. A session's pull request with an
+           unconfirmed prediction needs the approving review
+           (docs/conventions.md § The session flow)
 
 Configuration: DECISION_MEMORY_URL (full git URL of the data repo;
 never commit it anywhere public).
@@ -69,7 +95,6 @@ import argparse
 import datetime as dt
 import json
 import os
-import re
 import sys
 from pathlib import Path
 
@@ -77,12 +102,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import record_core  # noqa: E402  (path bootstrap above)
 
-from record_branch import promotion_branch  # noqa: E402
 from record_confirm import (  # noqa: E402
     build_pr_body,
     session_hit_rates,
 )
-from record_promote import promote  # noqa: E402
+from record_empty import add_empty_commit_verbs  # noqa: E402
+from record_flow import commit_record  # noqa: E402
+from record_pass import add_pass_verbs  # noqa: E402
+from record_promote import add_promote_verb  # noqa: E402
+from record_propose import add_propose_verb  # noqa: E402
 from record_submit import (  # noqa: E402
     confirm_preferences,
     open_pr,
@@ -91,14 +119,12 @@ from record_submit import (  # noqa: E402
 from record_store import (  # noqa: E402
     STATE_FILE,
     check_store_checkout,
-    commit_record,
     covered_closures,
     default_branch,
     fail,
     list_closed_unmerged_prs,
     load_corpus,
     load_state,
-    load_store_config,
     load_validator,
     push_session,
     read_drafts,
@@ -240,6 +266,9 @@ def cmd_open(args: argparse.Namespace) -> int:
     run_git(repo_dir, "fetch", "--quiet", "origin", base)
     base_ref = f"origin/{base}"
     base_commit = run_git(repo_dir, "rev-parse", base_ref).strip()
+    # The prefix mirrors APPROVAL_EXEMPT_HEAD_PREFIX in
+    # .github/workflows/ci-ok.yml, which exempts a session's PR from the
+    # approving review (#446); change both together.
     branch = "session/" + now.strftime("%Y%m%dT%H%M%SZ")
     run_git(repo_dir, "checkout", "--quiet", "-b", branch, base_ref)
 
@@ -339,9 +368,9 @@ def cmd_record(args: argparse.Namespace) -> int:
         )
         return 1
 
-    directory = "predictions" if getattr(args, "predict", False) else "decisions"
+    kind = "prediction" if getattr(args, "predict", False) else "decision"
     for record in records:
-        commit_record(repo_dir, record, directory)
+        commit_record(repo_dir, record, kind)
     return 0
 
 
@@ -442,66 +471,6 @@ def cmd_submit(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_propose(args: argparse.Namespace) -> int:
-    repo_dir = store_root()
-    today = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
-    rule = " ".join(args.rule.split())
-    slug = args.slug or re.sub(
-        r"-+", "-", re.sub(r"[^a-z0-9]+", "-", rule.lower())
-    ).strip("-")[:MAX_SLUG_LENGTH].rstrip("-")
-    if not SLUG_RE.match(slug):
-        raise fail(f"cannot derive a kebab-case slug from {rule!r}")
-
-    path = repo_dir / "proposals" / f"{today}-{slug}.md"
-    if path.exists():
-        raise fail(f"{path} already exists")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        f"# Preference proposal: {slug}\n\n"
-        f"- {rule} [confirmed: 0, last: {today}]\n\n"
-        "Promotion moves the rule into the active set "
-        "(preferences.json + its render): docs/conventions.md "
-        "§ Promotion. Merging this file is not promotion.\n",
-        encoding="utf-8",
-    )
-    run_git(repo_dir, "add", str(path))
-    run_git(repo_dir, "commit", "-m", f"pref-proposal: {rule}")
-    print(f"Proposed: {path.name}")
-    return 0
-
-
-def cmd_promote(args: argparse.Namespace) -> int:
-    """Promote one rule on a branch of this recording session.
-
-    The body is ``record_promote.promote``; this verb only binds it to
-    the checkout this recorder lives in, on the branch ``open`` made
-    last or on an older branch of the session with an open pull request
-    (``record_branch.promotion_branch``).
-    Raises SystemExit when no session is open or the checkout is on any
-    other branch.
-    """
-    repo_dir = store_root()
-    _, override = promotion_branch(repo_dir, load_state(repo_dir), args.override)
-    promote(
-        repo_dir,
-        load_validator(repo_dir),
-        dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d"),
-        rule=args.rule,
-        rule_id=args.rule_id,
-        position=args.position,
-        doc=args.doc,
-        verdict=args.verdict,
-        session_link=args.session_link,
-        override=override,
-        budget_tokens=int(load_store_config(repo_dir)["budget_tokens"]),
-    )
-    if args.override is not None and override is None:
-        # DECISION:SCOPE: the commit's field tells a reader that an override
-        # was used, so a sentence the branch did not need stays out of it.
-        print("--override was not needed on this branch and is not recorded")
-    return 0
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="record.py",
@@ -535,40 +504,13 @@ def main(argv: list[str] | None = None) -> int:
     p_check = sub.add_parser("check", help="validate the whole corpus")
     p_check.set_defaults(func=cmd_check)
 
-    p_submit = sub.add_parser("submit", help="push and open the session PR")
+    p_submit = sub.add_parser("submit", help="push and open the session PR as a draft")
     p_submit.set_defaults(func=cmd_submit)
 
-    p_propose = sub.add_parser("propose", help="propose a preference rule")
-    p_propose.add_argument("--rule", required=True, help="the rule text")
-    p_propose.add_argument("--slug", help="override the derived file slug")
-    p_propose.set_defaults(func=cmd_propose)
-
-    p_promote = sub.add_parser(
-        "promote", help="write a promoted rule into the active set"
-    )
-    p_promote.add_argument("--rule", required=True, help="the rule text")
-    p_promote.add_argument("--id", dest="rule_id", required=True, help="its id")
-    p_promote.add_argument(
-        "--position",
-        type=int,
-        help="1-based place in the active set (default: append at the end)",
-    )
-    p_promote.add_argument(
-        "--doc", help="the promotion doc's http(s) URL (default: doc null)"
-    )
-    p_promote.add_argument(
-        "--verdict", required=True, help="the principal's verdict, verbatim"
-    )
-    p_promote.add_argument(
-        "--session-link", required=True, help="link to the session that ruled"
-    )
-    p_promote.add_argument(
-        "--override",
-        metavar="SENTENCE",
-        help="promote on a branch with a record that names no session: the "
-        "principal's own sentence from chat, word for word",
-    )
-    p_promote.set_defaults(func=cmd_promote)
+    add_propose_verb(sub, store_root)
+    add_promote_verb(sub, store_root)
+    add_empty_commit_verbs(sub, store_root)
+    add_pass_verbs(sub, store_root)
 
     args = parser.parse_args(argv)
     return args.func(args)

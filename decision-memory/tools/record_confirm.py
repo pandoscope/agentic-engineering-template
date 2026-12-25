@@ -43,12 +43,20 @@ def bump_preference_counter(
     for entry in data.get("rules", []):
         if wanted not in _normalize(entry["rule"]):
             continue
-        entry[validator.COUNTER_KEY] += 1
-        entry[validator.DATE_KEY] = today
-        if independent:
-            entry[validator.INDEPENDENT_KEY] += 1
-        return entry[validator.COUNTER_KEY]
+        return bump_entry(entry, today, validator, independent=independent)
     return None
+
+
+def bump_entry(entry: dict, today: str, validator, *, independent: bool) -> int:
+    """Raise the counter of ``entry``, one rule of the parsed set, in
+    place; the other parameters are ``bump_preference_counter``'s.
+    Returns the new count.
+    """
+    entry[validator.COUNTER_KEY] += 1
+    entry[validator.DATE_KEY] = today
+    if independent:
+        entry[validator.INDEPENDENT_KEY] += 1
+    return entry[validator.COUNTER_KEY]
 
 
 def session_hit_rates(records: list[dict]) -> dict[str, dict[str, int]]:

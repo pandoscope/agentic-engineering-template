@@ -26,6 +26,7 @@ def test_gate_script_copies_are_byte_identical_template_first():
         "gate_payload.py",
         "gate_rerun.py",
         "gate_reviews.py",
+        "gate_session.py",
         "gate_ticket.py",
     ]
     for source in sources:

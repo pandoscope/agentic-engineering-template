@@ -21,6 +21,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from record_confirm import bump_preference_counter, confirmations_for  # noqa: E402
+from record_pass import commit_bump, read_active_set  # noqa: E402
 from record_store import fail, github_slug, run_git  # noqa: E402
 
 
@@ -55,20 +56,15 @@ def _bump_cited_rule(
     *,
     independent: bool,
 ) -> None:
-    """Bump one cited rule's counter and commit the render beside it."""
-    source_path = repo_dir / validator.PREFERENCES_SOURCE
-    rendered_path = repo_dir / validator.PREFERENCES_RENDERED
-    if not source_path.exists():
+    """Bump one cited rule's counter and commit it as ``pref-confirm``.
+
+    Raises SystemExit, with nothing written, where
+    ``record_pass.read_active_set`` refuses the active set.
+    """
+    if not (repo_dir / validator.PREFERENCES_SOURCE).exists():
         print(f"WARN: no {validator.PREFERENCES_SOURCE} — cannot bump {rule!r}")
         return
-    data, source_errors = validator.parse_preferences(
-        source_path.read_text(encoding="utf-8")
-    )
-    if source_errors:
-        raise fail(
-            f"{validator.PREFERENCES_SOURCE} is invalid — fix it before "
-            "submitting:\n" + "\n".join(source_errors)
-        )
+    data = read_active_set(repo_dir, validator)
     count = bump_preference_counter(
         data, rule, today, validator, independent=independent
     )
@@ -79,16 +75,7 @@ def _bump_cited_rule(
             "(proposal?)"
         )
         return
-    source_path.write_text(validator.serialize_preferences(data), encoding="utf-8")
-    rendered_path.write_text(validator.render_preferences(data), encoding="utf-8")
-    run_git(
-        repo_dir,
-        "add",
-        validator.PREFERENCES_SOURCE,
-        validator.PREFERENCES_RENDERED,
-    )
-    run_git(repo_dir, "commit", "-m", f"pref-confirm: {rule} (n={count})")
-    print(f"pref-confirm: {rule} (n={count})")
+    print(commit_bump(repo_dir, validator, data, rule, count))
 
 
 def confirm_preferences(
@@ -106,10 +93,15 @@ def confirm_preferences(
 
 
 def open_pr(branch: str, base: str, title: str, body: str) -> None:
-    """Open the session's PR from ``branch`` into ``base``.
+    """Open the session's PR from ``branch`` into ``base``, as a draft.
 
     Tries `gh pr create`, then the forge's REST interface through
     `gh api`. Prints the PR's URL, or the handoff when neither opens it.
+
+    The PR is a draft from its opening on: in a decision store the merge
+    bot merges a ready, green session PR without an approving review,
+    and the session marks it ready only when its session-end steps are
+    through (#446).
     """
     url = os.environ.get("DECISION_MEMORY_URL", "")
     slug = github_slug(url)
@@ -123,6 +115,7 @@ def open_pr(branch: str, base: str, title: str, body: str) -> None:
                 slug,
                 "--head",
                 branch,
+                "--draft",
                 "--title",
                 title,
                 "--body",
@@ -160,6 +153,9 @@ def open_pr(branch: str, base: str, title: str, body: str) -> None:
                 f"base={base}",
                 "-f",
                 f"body={body}",
+                # -F, not -f: GitHub wants a JSON boolean here.
+                "-F",
+                "draft=true",
                 "--jq",
                 ".html_url",
             ],
@@ -178,7 +174,7 @@ def open_pr(branch: str, base: str, title: str, body: str) -> None:
     print()
     print("── PR handoff (managed environment / no usable gh) ──")
     print("The branch is pushed; open the PR with the tooling your")
-    print("environment declares, using exactly this title and body:")
+    print("environment declares, as a draft, using exactly this title and body:")
     print()
     print(f"Title: {title}")
     print("Body:")

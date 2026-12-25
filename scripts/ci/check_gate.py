@@ -8,14 +8,17 @@ One subcommand per job in ci-ok.yml:
              commit URL or a line starting with the central file's
              `no_commit_marker`, or resolved by the reviewer
   approval   an allowlisted human's latest review APPROVES the current
-             head commit — or the PR is authored by one (#187)
+             head commit — or the PR is authored by one (#187), or it
+             is a decision store's session PR (#446) whose commits stay
+             within the session flow (#449)
   aggregate  every job of every pull_request-triggered workflow on
              this head SHA succeeded — the one required context
   rerun      stale non-green gate runs on this head SHA are re-run in
              place, so a superseded red stops blocking merge (#190) —
              gate-rerun.yml's job, not ci-ok.yml's
   merge      the release bot merges a private repo's PR once every job
-             of every PR workflow on its head succeeded (#260), then
+             of every PR workflow on its head succeeded (#260) and the
+             approval verdict, worked out anew, holds (#454), then
              closes the tickets its body closes (#386) —
              bot-merge.yml's job, not ci-ok.yml's
   leaks      no PUSH_BLOCKLIST value appears on any surface this PR

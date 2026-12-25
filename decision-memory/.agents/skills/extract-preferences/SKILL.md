@@ -122,15 +122,17 @@ Grammar and retired list: `docs/conventions.md` § Rule ids.
 
 ### 3. Classify — exactly one outcome each
 
-**a) Matches an existing rule → confirm.** Bump counter and date in
-`preferences.json`, re-render (`python
-.github/store/render_preferences.py render`), commit both files — one
-commit per rule:
+**a) Matches an existing rule → confirm.**
+The recorder raises the rule's counter and date,
+and commits and pushes the change, one commit per rule:
 
-```text
-pref-confirm: rejects new infrastructure dependencies (n=5)
+```bash
+python tools/record.py confirm-rule --id no-new-infra
 ```
 
+Add `--independent` when the rule did not cite itself into the slot that was chosen
+(`docs/conventions.md` § Active preference set, counter semantics).
+Never edit `preferences.json` by hand for a confirmation.
 CI validates the math: increment by exactly 1, rule text unchanged,
 render in sync.
 
@@ -140,24 +142,31 @@ the recommendation caused the choice it would be credited with
 predicting. Zero independent evidence.
 
 **b) Contradicts an existing rule → flag drift.** Never rewrite the
-rule. Write `proposals/<YYYY-MM-DD>-drift-<slug>.md` naming the rule
-by its id (`[[<id>]]`), the contradicting records, and a choice between conditionalizing it
+rule. Write down the contradicting records, and a choice between conditionalizing it
 (holds, but only under a condition the records now show) and retiring
 it (the principle changed).
+The recorder names the rule in the file's head, stores the text as
+`proposals/<YYYY-MM-DD>-drift-<slug>.md`, and commits and pushes it:
 
-```text
-pref-drift: infrastructure rule mispredicts solution shape (3 records)
+```bash
+python tools/record.py drift --id no-new-infra --slug solution-shape \
+  --summary "infrastructure rule mispredicts solution shape (3 records)" \
+  --from /tmp/drift.md
 ```
 
 The choice belongs to the human merging the PR. Present it as a
 decision, not a recommendation dressed as one.
 
-**c) Genuinely new → propose.** `proposals/<YYYY-MM-DD>-<slug>.md`, one
+**c) Genuinely new → propose.** One
 rule per file, conditional and falsifiable: a condition, an outcome,
 and a way to be wrong.
+Write the text to a file outside the store.
+The recorder stores it as `proposals/<YYYY-MM-DD>-<slug>.md`,
+and commits and pushes it:
 
-```text
-pref-proposal: prefers the simplest solution that solves the actual problem
+```bash
+python tools/record.py propose --rule "prefers the simplest solution that solves the actual problem" \
+  --slug simplest-solution --from /tmp/proposal.md
 ```
 
 If you cannot state what would falsify it, it is an observation, not a
@@ -168,16 +177,26 @@ one lowercase word or several joined by hyphens, at most 24 characters,
 neither active nor retired —
 and cite any rule it builds on as `[[<id>]]`.
 
+A pattern that adds evidence to a rule already waiting in `proposals/` changes that file.
+Edit it in place, then commit and push the change with the recorder:
+
+```bash
+python tools/record.py propose --rule "simplest-solution gains a third session" \
+  --proposal proposals/2026-07-25-simplest-solution.md
+```
+
 **d) A later rule keeps beating an earlier one → propose a reorder.**
 Rule order is priority — earlier wins. The batch's `conflict_tally`
 counts decided contests between current rules (the chosen option's
 cited rules beat the cited rules of options the decider declined). An
 entry with `order_violation: true` says the evidence disagrees with
-the order. Write `proposals/<YYYY-MM-DD>-reorder-<slug>.md` naming the
-pair by their ids, the counts, and the records behind them:
+the order.
+Write a proposal that names the pair by their ids, the counts, and the records behind them,
+and pass it to the recorder with a slug that starts with `reorder-`:
 
-```text
-pref-proposal: move machine-checks above simplest-shape (3 contests, 3 wins)
+```bash
+python tools/record.py propose --rule "move machine-checks above simplest-shape (3 contests, 3 wins)" \
+  --slug reorder-machine-checks --from /tmp/reorder.md
 ```
 
 A human reorders the set under the carve-out label; this pass never
@@ -189,13 +208,15 @@ The pass commit follows every record of the session and every
 proposal, drift flag and counter bump.
 The promotion session's marked records and its `pref-promote:` commits
 follow the pass commit.
-Commit the pass:
+Close the pass with the recorder,
+which writes the `pref-extract:` commit and pushes it:
 
 ```bash
-git commit --allow-empty -m "pref-extract: 4 records — 1 proposal, 1 unexplained"
+python tools/record.py extract --summary "4 records — 1 proposal, 1 unexplained" \
+  --body "<detail>"
 ```
 
-`--allow-empty` because a pass that found nothing must still move the
+The commit is empty, because a pass that found nothing must still move the
 watermark. Put the detail in the body — records covered, what was
 found, what was left unexplained. Nothing parses it; it is for whoever
 reads the log.

@@ -29,8 +29,9 @@ authoritative contract.
   they get no help and face the same guards.
 - The active set may only change via counter bumps (`pref-confirm`),
   promotion (`pref-promote`), or a gated compaction
-  (`pref-compact`, carve-out label + replay report) — always by
-  editing `preferences.json` and re-rendering `preferences.txt`
+  (`pref-compact`, carve-out label + replay report).
+  The recorder writes the first two.
+  A compaction edits `preferences.json` and re-renders `preferences.txt`
   (`python .github/store/render_preferences.py render`).
   Promotion: [docs/conventions.md § Promotion](docs/conventions.md#promotion).
 - Growing and shrinking the preference set are two manual skills, run
@@ -49,7 +50,10 @@ authoritative contract.
 - Commit types are this repo's own and are CI-linted — see
   [docs/conventions.md](docs/conventions.md) (`decision(...)`,
   `pref-proposal`, `pref-promote`, `pref-confirm`, `pref-compact`,
-  `pref-drift`, `pref-extract`, `chore`).
+  `pref-drift`, `pref-extract`, `pred-confirm`, `chore`).
+- What a session's PR may change without an approving review,
+  and what to do when the check blocks it:
+  [docs/conventions.md § The session flow](docs/conventions.md#the-session-flow).
 - In managed environments (e.g. Claude Code on the Web), ALWAYS use
   the tooling the environment itself declares for forge operations
   (PR creation etc.) — `gh`/`curl` are typically sabotaged there. The

@@ -99,7 +99,13 @@ jobs:
     runs-on: {{ agentic_actions_runner }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
-
+{% if agentic_subtemplate == 'decision-memory' %}        with:
+          # The default branch, not the pull request: a change to the
+          # flow file or the check does not judge itself (#449). A pull
+          # request can edit this job too, so the merge bot works out
+          # the verdict again from the default branch (#454).
+          ref: {% raw %}${{ github.event.repository.default_branch }}{% endraw %}
+{% endif %}
       # An allowlisted human's latest review must APPROVE the current
       # head commit (stale approvals name the commit gap), or the PR is
       # authored by an approver — authorship is approval by the same
@@ -110,7 +116,15 @@ jobs:
         env:
           GH_TOKEN: {% raw %}${{ github.token }}{% endraw %}
           MERGE_APPROVERS: .github/merge-approvers.json
-        run: python3 scripts/ci/check_gate.py approval
+{% if agentic_subtemplate == 'decision-memory' %}          # A session branch of this decision store needs no approving
+          # review while its commits stay within the session flow
+          # (#449): the merge bot merges its PR once the session marks
+          # it ready (#446). The prefix mirrors the branch name that
+          # `tools/record.py open` gives a session; change both
+          # together.
+          APPROVAL_EXEMPT_HEAD_PREFIX: session/
+          SESSION_FLOW: .github/session-flow.json
+{% endif %}        run: python3 scripts/ci/check_gate.py approval
 
 {% endif %}  ci-ok:
     name: "ci-ok"

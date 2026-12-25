@@ -420,44 +420,52 @@ def test_disambiguate_version_pins_hook_and_docs_commands(
         dst_path / ".pre-commit-config.yaml",
         [
             "disambiguate-lint",
-            "entry: uvx disambiguate==0.9.9 --lint",
-            "files: '^(docs/glossary/|README\\.md$)'",
+            " uvx disambiguate==0.9.9 --lint",
+            "files: '^(docs/glossary/|README\\.md$|AGENTS\\.md$|CLAUDE\\.md$)'",
         ],
     )
 
 
-def test_disambiguate_roots_default_renders_bare_lint(
+def test_disambiguate_roots_default_adds_the_agent_docs_to_the_lint(
     tmp_path: Path,
     base_answers: dict[str, str],
 ) -> None:
-    """Empty roots answer (default): hook entries stay bare `--lint` and `--drift`."""
+    """Empty roots answer (default): the lint also starts from the agent docs (#457).
+
+    The drift entry stays bare: its corpus is what README.md reaches.
+    """
     dst_path = render_answers(tmp_path, base_answers, "disambiguate-roots-default")
 
     precommit = (dst_path / ".pre-commit-config.yaml").read_text()
     entry_lines = [
-        line for line in precommit.splitlines() if "entry: uvx disambiguate" in line
+        line
+        for line in precommit.splitlines()
+        if "entry: " in line and "uvx disambiguate" in line
     ]
     assert len(entry_lines) == 2, f"Expected lint and drift entries: {entry_lines}"
-    assert entry_lines[0].endswith("--lint"), (
-        f"Default must render bare --lint, got: {entry_lines[0]!r}"
+    assert entry_lines[0].endswith("--lint --roots README.md AGENTS.md CLAUDE.md"), (
+        f"Default must lint from the agent docs too, got: {entry_lines[0]!r}"
     )
     assert entry_lines[1].endswith("--drift"), (
         f"Default must render bare --drift, got: {entry_lines[1]!r}"
     )
 
 
-def test_disambiguate_roots_answer_appends_lint_args(
+def test_disambiguate_roots_answer_joins_the_agent_docs(
     tmp_path: Path,
     base_answers: dict[str, str],
 ) -> None:
-    """A roots answer is appended verbatim to the hook's `--lint` entry."""
+    """A roots answer keeps its globs quoted and gains the agent docs (#457)."""
     roots = "docs/glossary/ --roots docs/conventions.md 'docs/notes/*.md'"
     answers = {**base_answers, "agentic_disambiguate_roots": roots}
     dst_path = render_answers(tmp_path, answers, "disambiguate-roots")
 
     check_file_contents(
         dst_path / ".pre-commit-config.yaml",
-        [f"--lint {roots}"],
+        [
+            "--lint docs/glossary/ --roots AGENTS.md CLAUDE.md"
+            " docs/conventions.md 'docs/notes/*.md'"
+        ],
     )
     # Roots survive `copier update` as data in the answers file.
     check_file_contents(
@@ -472,7 +480,7 @@ def test_disambiguate_drift_hook_renders_with_pin_and_roots(
 ) -> None:
     """The prek config carries a drift hook beside the lint hook (#267).
 
-    Same pin, same roots answer appended, triggered by markdown so a
+    Same pin, the roots answer appended as given, triggered by markdown so a
     prose edit anywhere reachable from the roots is judged.
     """
     roots = "docs/glossary/ --roots docs/conventions.md"
@@ -488,7 +496,8 @@ def test_disambiguate_drift_hook_renders_with_pin_and_roots(
         [
             "disambiguate-drift",
             f"entry: uvx disambiguate==0.9.9 --drift {roots}",
-            f"entry: uvx disambiguate==0.9.9 --lint {roots}",
+            " uvx disambiguate==0.9.9 --lint"
+            " docs/glossary/ --roots AGENTS.md CLAUDE.md docs/conventions.md",
         ],
     )
     check_file_contents(

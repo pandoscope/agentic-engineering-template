@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shlex
 import subprocess
 from pathlib import Path
@@ -81,15 +82,65 @@ def _glob_regex(glob: str) -> str:
     return "".join(out)
 
 
+# The stamped documents that link shared terms. The prune keeps a term
+# that any file links, so the lint has to start from these as well, or
+# it reports the kept terms as orphans in a repo whose README links none.
+_STAMPED_ROOTS = ("AGENTS.md", "CLAUDE.md")
+
+
+def disambiguate_lint_args(roots: str) -> str:
+    """The arguments of the glossary lint hook after `--lint` (#457).
+
+    Only the lint gets the stamped documents as roots. As drift roots
+    they would put their own prose, which the repo cannot edit, under
+    the repo's drift check.
+
+    Args:
+        roots: the agentic_disambiguate_roots answer.
+
+    Returns:
+        The answer with the stamped documents put first among the
+        `--roots` values. An answer without `--roots` gets the option at
+        its end, with README.md, disambiguate's default root, as well.
+    """
+    stamped = " ".join(_STAMPED_ROOTS)
+    joined, count = re.subn(r"(?<!\S)--roots[\s=]+", f"--roots {stamped} ", roots)
+    if count:
+        return joined
+    return f"{roots} --roots README.md {stamped}".lstrip()
+
+
+def drop_absent_stamped_roots() -> str:
+    """The shell prefix of the glossary lint hook (#457).
+
+    disambiguate fails on a root that does not exist, and a repo may
+    drop a stamped document. The hook decides this when it runs: at
+    render time copier cannot tell, since an update renders into a
+    temporary directory instead of the repo.
+
+    Returns:
+        A command that takes the lint command as its arguments and runs
+        it without the stamped documents missing from the working
+        directory. Every other root stays, so a wrong path in the roots
+        answer still fails the lint.
+    """
+    stamped = "|".join(_STAMPED_ROOTS)
+    return (
+        "bash -c 'for arg; do shift; "
+        f'case "$arg" in {stamped}) [ -f "$arg" ] || continue;; esac; '
+        'set -- "$@" "$arg"; done; exec "$@"\' --'
+    )
+
+
 def disambiguate_lint_files(roots: str) -> str:
     """The `files` filter of the glossary lint hook: the glossary and its roots.
 
     The lint judges reachability from its roots, so an edit to a root
     can orphan a term as surely as an edit to the glossary (#256). Every
     path in the roots answer counts (the `--roots` values, a `--glossary`
-    directory, a bare path), and README.md always does: it is
-    disambiguate's default root and the seeded README keeps the shared
-    terms reachable; a spurious run costs one lint. A path ending in `/`
+    directory, a bare path). The stamped documents always count, and so
+    does README.md: it is disambiguate's default root and the seeded
+    README keeps the shared terms reachable; a spurious run costs one lint. A path ending in `/`
     matches what lies under it, a glob matches as disambiguate expands
     it, anything else matches exactly.
     """
@@ -97,7 +148,7 @@ def disambiguate_lint_files(roots: str) -> str:
         tokens = shlex.split(roots or "")
     except ValueError:
         tokens = (roots or "").split()
-    paths = ["docs/glossary/", "README.md"]
+    paths = ["docs/glossary/", "README.md", *_STAMPED_ROOTS]
     for token in tokens:
         if token.startswith("-"):
             token = token.partition("=")[2]
@@ -215,6 +266,8 @@ class AgenticExtension(Extension):
         environment.globals["resolve_repo_owner"] = resolve_repo_owner
         environment.globals["reference_keywords"] = reference_keywords
         environment.globals["shared_glossary_terms"] = shared_glossary_terms
+        environment.globals["disambiguate_lint_args"] = disambiguate_lint_args
+        environment.globals["drop_absent_stamped_roots"] = drop_absent_stamped_roots
         environment.globals["disambiguate_lint_files"] = disambiguate_lint_files
         environment.globals["disambiguate_command"] = disambiguate_command
         environment.globals["disambiguate_pin"] = disambiguate_pin

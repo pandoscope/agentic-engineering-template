@@ -15,6 +15,8 @@ from tests.test_decision_validator import dv, valid_record
 
 PROJECT_ROOT = Path(__file__).parent.parent
 STORE = PROJECT_ROOT / "decision-memory"
+CONVENTIONS = STORE / "docs" / "conventions.md"
+EXTRACTION_PROMPT = STORE / "docs" / "extraction-prompt.md"
 
 record_confirm = load_module(
     "amended_record_confirm", STORE / "tools" / "record_confirm.py"
@@ -33,6 +35,16 @@ def pick(outcome: str = "hit", **fields: object) -> dict:
         ],
         **fields,
     }
+
+
+def bullet(path: Path, start: str) -> str:
+    """The one bullet of `path` that opens with `start`, on a single line.
+
+    Raises ValueError when not exactly one bullet opens so.
+    """
+    text = path.read_text(encoding="utf-8")
+    (rest,) = text.split(f"\n- {start}")[1:]
+    return " ".join(rest.split("\n- ")[0].split())
 
 
 def test_the_validator_passes_a_hit_with_an_amendment() -> None:
@@ -109,3 +121,17 @@ def test_the_pr_body_names_no_amended_hits_when_there_are_none() -> None:
     body = record_confirm.build_pr_body(records, streams)
     assert "- preference-driven: 1/1 hits (1 near-tie)\n" in body
     assert "amended" not in body
+
+
+@pytest.mark.xfail(strict=True, reason="#368")
+def test_the_conventions_say_how_an_amended_hit_is_recorded_and_counted() -> None:
+    amendment = bullet(CONVENTIONS, "`amendment`:")
+    assert "`outcome` stays `hit`" in amendment
+    assert "neither among the hits nor among the misses" in amendment
+    assert "confirms no rule" in amendment
+
+
+@pytest.mark.xfail(strict=True, reason="#368")
+def test_the_extraction_prompt_mirrors_the_amendment_field() -> None:
+    amendment = bullet(EXTRACTION_PROMPT, "amendment:")
+    assert 'keep outcome "hit"' in amendment

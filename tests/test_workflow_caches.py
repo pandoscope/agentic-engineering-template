@@ -6,7 +6,6 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
-import pytest
 import yaml
 
 from tests.render_support import PROJECT_ROOT, render_answers
@@ -202,7 +201,6 @@ def test_no_step_installs_into_a_directory_shared_between_repositories(
     assert {"cache-local-path", "path", "PREK_HOME", "npm_config_cache"} <= checked
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_readme_names_the_hosts_of_the_cache_service() -> None:
     """A self-hosted runner behind an egress allow-list restores and
     saves nothing without them.

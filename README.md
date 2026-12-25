@@ -131,6 +131,27 @@ The workflow authenticates with a GitHub App installation token (same pattern as
 
 Until these are configured, scheduled runs fail at the token-minting step and do nothing else.
 
+## Caches in the rendered workflows
+
+The rendered `lint.yml` and `template-update.yml` keep their downloads in GitHub's cache,
+whose entries belong to one repository and are scoped to its branches.
+`setup-uv` caches uv's packages,
+the `prek` job its hook environments
+and the `commitlint` job npm's downloads.
+The directories behind these caches, and those for uv's tools and Go's builds,
+are under the runner's temporary directory,
+since the home directory of a self-hosted runner is shared between repositories.
+A project's own builds are the project's to cache the same way:
+`actions/cache` in its own workflow, keyed on the runner's system and a hash of the build's inputs.
+
+A self-hosted runner behind an egress allow-list needs these hosts of the cache service:
+
+- `results-receiver.actions.githubusercontent.com`
+- `*.blob.core.windows.net`
+
+GitHub lists every host a runner needs in its
+[self-hosted runner reference](https://docs.github.com/en/actions/reference/runners/self-hosted-runners).
+
 ## Configuration
 
 Questions asked at generation time (all prefixed `agentic_`):

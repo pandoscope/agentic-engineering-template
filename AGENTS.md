@@ -114,6 +114,7 @@ Each table is sorted alphabetically by skill — keep it sorted when adding entr
 | `to-spec`                | Turning the current conversation into a spec/PRD and publishing it to the tracker                  |
 | `writing-adrs`           | Recording an architectural decision as an ADR in `docs/adr/`, or when another skill flags one      |
 | `writing-prose`          | Writing, rewriting or reviewing prose in files, comments, commits, tickets or PR bodies            |
+| `writing-skills`         | Writing or editing a skill, deriving a vendor skill, or reviewing a skill diff                     |
 
 Code-specific skills:
 

@@ -72,6 +72,20 @@ def serialize_record(record: dict) -> str:
     return json.dumps(record, ensure_ascii=False, indent=2) + "\n"
 
 
+def repo_url_tail(url: str) -> str:
+    """Normalize a git URL to its trailing owner/repo pair (lowercase).
+
+    Managed environments rewrite remotes through local proxies, so two
+    URLs for the same repo rarely match textually — the owner/repo
+    tail is the stable identity across https/ssh/proxy forms.
+    """
+    path = url.rstrip("/")
+    if path.endswith(".git"):
+        path = path[: -len(".git")]
+    parts = [p for p in path.replace(":", "/").split("/") if p]
+    return "/".join(parts[-2:]).lower()
+
+
 def resolve_batch_refs(drafts: list, now: dt.datetime) -> list:
     """Resolve batch-local slug references to minted IDs.
 

@@ -155,8 +155,56 @@ def disambiguate_pin(from_source: bool, version: str) -> str:
     return version
 
 
-# The labels that need no entry in actionlint's config.
-_ACTIONLINT_KNOWN_LABELS = frozenset({"self-hosted", "ubuntu-latest"})
+# The labels actionlint accepts with no config entry, in lowercase.
+# DECISION:ARCH — a copy of the lists in actionlint's rule_runner_label.go,
+# at the rev the stamped .pre-commit-config.yaml pins.
+# actionlint is the authoritative side, so a bump of that rev updates this set.
+# tests/test_actionlint_config.py fails on a label here that the hook rejects.
+# DECISION:SCOPE — #293 exempts "GitHub's own labels".
+# Those are the labels this rev knows:
+# a newer GitHub label gets an entry, which the hook needs.
+ACTIONLINT_KNOWN_LABELS = frozenset(
+    {
+        # GitHub-hosted runners.
+        "windows-latest",
+        "windows-latest-8-cores",
+        "windows-2025",
+        "windows-2022",
+        "windows-2019",
+        "ubuntu-latest",
+        "ubuntu-latest-4-cores",
+        "ubuntu-latest-8-cores",
+        "ubuntu-latest-16-cores",
+        "ubuntu-24.04",
+        "ubuntu-24.04-arm",
+        "ubuntu-22.04",
+        "ubuntu-22.04-arm",
+        "ubuntu-20.04",
+        "macos-latest",
+        "macos-latest-xl",
+        "macos-latest-xlarge",
+        "macos-latest-large",
+        "macos-15-xlarge",
+        "macos-15-large",
+        "macos-15",
+        "macos-14-xl",
+        "macos-14-xlarge",
+        "macos-14-large",
+        "macos-14",
+        "macos-13-xl",
+        "macos-13-xlarge",
+        "macos-13-large",
+        "macos-13",
+        # The labels GitHub gives a self-hosted runner.
+        "self-hosted",
+        "linux",
+        "macos",
+        "windows",
+        "x64",
+        "arm",
+        "arm64",
+    }
+)
 
 
 def actionlint_labels(runner: str) -> list[str]:
@@ -174,7 +222,7 @@ def actionlint_labels(runner: str) -> list[str]:
     # the safe loader reads a label such as `on` or `1` as a bool or an int.
     parsed = yaml.load(runner, Loader=yaml.BaseLoader)
     labels = parsed if isinstance(parsed, list) else [parsed]
-    return [label for label in labels if label not in _ACTIONLINT_KNOWN_LABELS]
+    return [label for label in labels if label.lower() not in ACTIONLINT_KNOWN_LABELS]
 
 
 def _git_remote_url() -> str | None:

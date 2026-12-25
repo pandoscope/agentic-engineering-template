@@ -30,6 +30,9 @@ def read_session_env(path: Path, name: str) -> str:
     or such a line is absent. Raises OSError when the file exists and
     cannot be read.
     """
+    # DECISION:SCOPE: an unreadable file fails here,
+    # while `resolve-store.sh session` goes on to the next source.
+    # The repository's rules forbid swallowing the error.
     try:
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:

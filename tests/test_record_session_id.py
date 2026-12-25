@@ -181,3 +181,14 @@ def test_open_takes_the_session_option_without_reading_the_sources(
 
     state = (store / ".recorder-session.json").read_text(encoding="utf-8")
     assert json.loads(state)["session"] == "session_given"
+
+
+def test_open_fails_on_a_session_env_it_cannot_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, no_host_session: Path
+) -> None:
+    """The harness id does not stand in for a file that fails to read."""
+    (no_host_session / ".claude" / "session.env").mkdir(parents=True)
+    monkeypatch.setenv("CLAUDE_CODE_REMOTE_SESSION_ID", "cse_cloud1")
+
+    with pytest.raises(OSError, match="session.env"):
+        open_session(tmp_path, monkeypatch)

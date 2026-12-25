@@ -194,3 +194,31 @@ def test_a_commit_on_main_is_not_linted_for_the_branch(store: Path) -> None:
     result = _run_guard_step(store, RECORD_GUARD, _check_out_merge_ref(store))
 
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.xfail(strict=True)
+def test_a_record_on_main_is_not_late_for_the_branch_pass(store: Path) -> None:
+    _add_record(store, "20261201T100000Z-on-branch")
+    _commit(store, "pref-extract: 1 record")
+    git(store, "checkout", "--quiet", "main")
+    _add_record(store, "20261202T100000Z-on-main")
+
+    result = _run_guard_step(store, PREFERENCE_GUARD, _check_out_merge_ref(store))
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "closes this PR's 1 added record(s)" in result.stdout
+
+
+@pytest.mark.xfail(strict=True)
+def test_a_record_after_the_branch_pass_is_late(store: Path) -> None:
+    _add_record(store, "20261201T100000Z-on-branch")
+    _commit(store, "pref-extract: 1 record")
+    _add_record(store, "20261203T100000Z-late")
+    git(store, "checkout", "--quiet", "main")
+    _add_record(store, "20261202T100000Z-on-main")
+
+    result = _run_guard_step(store, PREFERENCE_GUARD, _check_out_merge_ref(store))
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "GUARD FAIL: 1 record(s) were added after" in result.stdout
+    assert "20261203T100000Z-late —" in result.stdout

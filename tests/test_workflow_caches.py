@@ -201,6 +201,32 @@ def test_no_step_installs_into_a_directory_shared_between_repositories(
     assert {"cache-local-path", "path", "PREK_HOME", "npm_config_cache"} <= checked
 
 
+def test_the_labels_job_installs_into_a_venv_of_the_jobs_own(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    """`pip install` into the `setup-python` interpreter puts `labels`
+    into the runner's tool cache, which repositories on one runner share,
+    and the step then runs it with `LABELS_TOKEN`. pip's download cache
+    is in HOME by default.
+    """
+    repositories = set()
+    for repository, workflow, _job, steps in _rendered_jobs(tmp_path, base_answers):
+        if workflow != "labels.yml":
+            continue
+        step = _run_step(steps, "pip install")
+        venv = "$RUNNER_TEMP/labels-venv"
+        lines = [line.strip() for line in step["run"].splitlines()]
+        assert f'python -m venv "{venv}"' in lines, repository
+        assert f'"{venv}/bin/pip" install labels' in lines, repository
+        syncs = [line for line in lines if "-f .github/labels.toml" in line]
+        assert len(syncs) == 1, repository
+        assert any(line.startswith(f'"{venv}/bin/labels" ') for line in lines)
+        assert step["env"]["PIP_CACHE_DIR"].startswith(JOB_TEMP), repository
+        repositories.add(repository)
+    assert repositories == {"consumer", "evidence-memory"}
+
+
 def test_the_readme_names_the_hosts_of_the_cache_service() -> None:
     """A self-hosted runner behind an egress allow-list restores and
     saves nothing without them.

@@ -40,14 +40,20 @@ jobs:
           # Needs a PAT with `repo` scope: the default GITHUB_TOKEN cannot
           # manage labels across an org from a shared config.
           LABELS_TOKEN: {% raw %}${{ secrets.LABELS_TOKEN }}{% endraw %}
+          PIP_CACHE_DIR: {% raw %}${{ runner.temp }}/pip-cache{% endraw %}
         run: |
           set -euo pipefail
           if [ -z "${LABELS_TOKEN:-}" ]; then
             echo "::error::LABELS_SYNC_ENABLED is true but LABELS_TOKEN is unset."
             exit 1
           fi
-          pip install labels
-          labels -u "{% raw %}${{ github.repository_owner }}{% endraw %}" -t "$LABELS_TOKEN" \
+          # A venv and a download cache of the job's own: a plain
+          # `pip install` puts the package into the runner's tool cache,
+          # which repositories on a self-hosted runner share, and the
+          # job then runs it with LABELS_TOKEN.
+          python -m venv "$RUNNER_TEMP/labels-venv"
+          "$RUNNER_TEMP/labels-venv/bin/pip" install labels
+          "$RUNNER_TEMP/labels-venv/bin/labels" -u "{% raw %}${{ github.repository_owner }}{% endraw %}" -t "$LABELS_TOKEN" \
             sync -o "{% raw %}${{ github.repository_owner }}{% endraw %}" \
                  -r "{% raw %}${{ github.event.repository.name }}{% endraw %}" \
                  -f .github/labels.toml

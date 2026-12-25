@@ -426,9 +426,9 @@ def red(*values: object, name: str):
 
 
 PLACES = [
-    red(allowlist_comment, TEMPLATE_ALLOWLIST, name="template-allowlist"),
-    red(hook_comment, TEMPLATE_CONFIG, name="template-config"),
-    red(module_docstring, SCRIPT, name="template-docstring"),
+    pytest.param(allowlist_comment, TEMPLATE_ALLOWLIST, id="template-allowlist"),
+    pytest.param(hook_comment, TEMPLATE_CONFIG, id="template-config"),
+    pytest.param(module_docstring, SCRIPT, id="template-docstring"),
     red(allowlist_comment, PROJECT_ROOT / ALLOWLIST_NAME, name="root-allowlist"),
     red(hook_comment, PROJECT_ROOT / CONFIG_NAME, name="root-config"),
     red(

@@ -7,12 +7,56 @@ than in whichever suite happened to need them first.
 
 from __future__ import annotations
 
+import shutil
+import subprocess
 from collections.abc import Sequence
 from pathlib import Path
 
 import copier
 
 PROJECT_ROOT = Path(__file__).parent.parent
+GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+GIT += ["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"]
+
+
+def run_git(repo: Path, *args: str) -> None:
+    subprocess.run([*GIT, *args], cwd=repo, check=True, capture_output=True)
+
+
+def template_repo(tmp_path: Path) -> Path:
+    """This checkout's working tree as a template repo of its own.
+
+    `copier update` needs two tagged versions; tagging this clone would
+    leak into every render that resolves the latest tag, so the tags
+    live in a throwaway copy of the files as they are, edits included.
+
+    Args:
+        tmp_path: directory the repo is made in.
+
+    Returns:
+        The repo's path, with one commit, tagged `v1.0.0`.
+
+    Raises:
+        subprocess.CalledProcessError: a git command failed.
+    """
+    listed = subprocess.run(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        cwd=PROJECT_ROOT,
+        check=True,
+        capture_output=True,
+    ).stdout.decode()
+    repo = tmp_path / "template-repo"
+    for name in filter(None, listed.split("\0")):
+        src = PROJECT_ROOT / name
+        if not src.is_file() or src.is_symlink():
+            continue
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, repo / name)
+    run_git(repo, "init", "-q", "-b", "main")
+    run_git(repo, "add", "-A")
+    run_git(repo, "commit", "-q", "-m", "chore: template")
+    run_git(repo, "tag", "v1.0.0")
+    return repo
 
 
 def check_file_contents(

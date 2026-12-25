@@ -158,13 +158,7 @@ def test_a_bump_on_main_does_not_touch_the_set_of_the_branch(
 
 @pytest.mark.parametrize(
     "script",
-    [
-        pytest.param(
-            ".github/guards/guards.py",
-            marks=pytest.mark.xfail(strict=True),
-        ),
-        ".github/store/preferences_guard.py",
-    ],
+    [".github/guards/guards.py", ".github/store/preferences_guard.py"],
 )
 def test_merge_ref_on_a_head_that_is_no_merge_fails(
     store: StoreRepo, script: str
@@ -190,7 +184,6 @@ def test_a_record_on_main_is_not_late_for_the_branch_pass(store: StoreRepo) -> N
     assert "this PR's 1 added record(s)" in result.stdout
 
 
-@pytest.mark.xfail(strict=True)
 def test_a_commit_on_main_is_not_linted_for_the_branch(store: StoreRepo) -> None:
     store.on("pr").commit("chore: unrelated")
     store.on("main").commit("fix: repair by hand")

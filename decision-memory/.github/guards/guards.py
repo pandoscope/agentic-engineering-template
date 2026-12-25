@@ -5,7 +5,8 @@ Copier-vendored from the agentic-engineering-template decision-memory subtemplat
 decision_validator.py, which lives next to this file). Stdlib only:
 the guard must keep working even if the template repo disappears.
 
-Checks, per PR (run with --base <base-sha> from a full checkout):
+Checks, per PR (run from a full checkout: ``--merge-ref`` on the forge's
+merge ref of the PR, ``--base <sha>`` on a checkout of the branch):
 
 1. Append-only: no modify/delete/rename under decisions/** or
    predictions/**; rewrites of existing preferences.json rules only
@@ -311,7 +312,7 @@ APPEND_ONLY_DIRS = (
 )
 
 
-def check_append_only(base: str) -> list[str]:
+def check_append_only(base: str, head: str = "HEAD") -> list[str]:
     """No modify/delete/rename ever touches a recorded ruling.
 
     Predictions are covered too: an agent's recorded choice is the
@@ -319,7 +320,7 @@ def check_append_only(base: str) -> list[str]:
     quietly rewritten cannot support one.
     """
     errors: list[str] = []
-    diff = _git("diff", "--name-status", "--find-renames", f"{base}...HEAD")
+    diff = _git("diff", "--name-status", "--find-renames", f"{base}...{head}")
     for line in diff.splitlines():
         parts = line.split("\t")
         status = parts[0]
@@ -342,10 +343,10 @@ def show_file(ref: str) -> str | None:
     return result.stdout if result.returncode == 0 else None
 
 
-def check_commits(base: str) -> list[str]:
+def check_commits(base: str, head: str = "HEAD") -> list[str]:
     """Commit lint + preference-set edit discipline, per commit."""
     errors: list[str] = []
-    shas = _git("rev-list", "--no-merges", "--reverse", f"{base}..HEAD").split()
+    shas = _git("rev-list", "--no-merges", "--reverse", f"{base}..{head}").split()
     for sha in shas:
         subject = _git("log", "-1", "--format=%s", sha).strip()
         subject_error = check_commit_subject(subject)
@@ -477,14 +478,11 @@ def check_corpus(root: str = ".") -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--base",
-        required=True,
-        help="base SHA of the PR (github.event.pull_request.base.sha)",
-    )
+    add_range_arguments(parser)
     args = parser.parse_args(argv)
 
-    errors = check_append_only(args.base) + check_commits(args.base) + check_corpus()
+    base, head = pr_range(args.base)
+    errors = check_append_only(base, head) + check_commits(base, head) + check_corpus()
     for error in errors:
         print(f"GUARD FAIL: {error}")
     if not errors:

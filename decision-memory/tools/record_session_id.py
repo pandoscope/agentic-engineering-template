@@ -38,18 +38,19 @@ def read_session_env(path: Path, name: str) -> str:
 def find_session() -> tuple[str | None, str | None]:
     """This session's id and the source that named it.
 
-    Returns ``(session, source)``, the first of ``SESSION_URL`` in
-    ``~/.claude/session.env`` (the URL's last segment),
+    Returns ``(session, source)``, the first of ``SESSION_ID``, then
+    ``SESSION_URL``, in ``~/.claude/session.env`` (a URL's last segment),
     ``CLAUDE_CODE_REMOTE_SESSION_ID`` (``cse_<id>`` is the session
     ``session_<id>``) and ``CLAUDE_SESSION_ID``. Both are None when
     none of them is set. Raises OSError when session.env exists and
     cannot be read.
     """
     env_file = Path.home() / ".claude" / "session.env"
-    url = read_session_env(env_file, "SESSION_URL")
-    if url:
-        session = url.removesuffix("/").rsplit("/", 1)[-1]
-        return session, f"SESSION_URL in {env_file}"
+    for name in ("SESSION_ID", "SESSION_URL"):
+        value = read_session_env(env_file, name)
+        if value:
+            session = value.removesuffix("/").rsplit("/", 1)[-1]
+            return session, f"{name} in {env_file}"
     harness_id = os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID")
     if harness_id:
         session = "session_" + harness_id.removeprefix("cse_")

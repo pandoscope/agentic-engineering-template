@@ -85,7 +85,6 @@ def test_open_reads_session_url_before_the_harness_id(
     assert state["session"] == "session_url1"
 
 
-@pytest.mark.xfail(strict=True)
 def test_open_reads_session_id_before_session_url(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

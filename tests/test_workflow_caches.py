@@ -321,6 +321,27 @@ def test_setup_uv_and_setup_python_take_their_programs_from_the_jobs_own_directo
     }
 
 
+def test_the_update_job_writes_its_files_in_the_jobs_own_directory(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    """Jobs on one self-hosted host share /tmp. Under fixed names there,
+    one repository's update job can overwrite the files another one is
+    about to commit.
+    """
+    names = ("additions.json", "deletions.json", "graphql.json", "pr-body.md")
+    repositories = set()
+    for repository, workflow, job, steps in _rendered_jobs(tmp_path, base_answers):
+        if (workflow, job) != ("template-update.yml", "update"):
+            continue
+        runs = "\n".join(step.get("run", "") for step in steps)
+        assert "/tmp/" not in runs, repository
+        for name in names:
+            assert f'"$RUNNER_TEMP/{name}"' in runs, f"{repository}: {name}"
+        repositories.add(repository)
+    assert repositories == {"consumer", *STORES}
+
+
 def test_the_readme_names_the_hosts_of_the_cache_service() -> None:
     """A self-hosted runner behind an egress allow-list restores and
     saves nothing without them.

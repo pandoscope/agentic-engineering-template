@@ -15,18 +15,7 @@ from pathlib import Path
 import pytest
 
 from tests.conftest import load_module
-from tests.recorder_support import make_store
-
-
-def git(cwd: Path, *args: str) -> str:
-    """Run git in `cwd`, failing loudly with its stderr."""
-    result = subprocess.run(
-        ["git", "-C", str(cwd), *args],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    return result.stdout
+from tests.recorder_support import git, make_store
 
 
 @pytest.fixture

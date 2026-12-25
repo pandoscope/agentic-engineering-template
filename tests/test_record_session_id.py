@@ -123,3 +123,34 @@ def test_open_says_that_nothing_names_the_session(
         "no CLAUDE_CODE_REMOTE_SESSION_ID, no CLAUDE_SESSION_ID)"
     )
     assert said in capsys.readouterr().out
+
+
+@pytest.mark.xfail(strict=True)
+@pytest.mark.parametrize(
+    ("session_env", "harness_id", "named"),
+    [
+        ("SESSION_ID=cse_x\n", "", "SESSION_ID='cse_x'"),
+        ("SESSION_URL=https://claude.ai/code/\n", "", "SESSION_URL="),
+        ("", "session_x", "CLAUDE_CODE_REMOTE_SESSION_ID='session_x'"),
+    ],
+    ids=["session-id", "session-url", "harness-id"],
+)
+def test_open_refuses_a_value_that_names_no_session(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    no_host_session: Path,
+    session_env: str,
+    harness_id: str,
+    named: str,
+) -> None:
+    """A broken source fails before `open` makes anything."""
+    write_session_env(no_host_session, session_env)
+    monkeypatch.setenv("CLAUDE_CODE_REMOTE_SESSION_ID", harness_id)
+
+    with pytest.raises(SystemExit) as refusal:
+        open_session(tmp_path, monkeypatch)
+
+    assert named in str(refusal.value)
+    store = tmp_path / "decision-memory"
+    assert git(store, "rev-parse", "--abbrev-ref", "HEAD").strip() == "main"
+    assert not (store / ".recorder-session.json").exists()

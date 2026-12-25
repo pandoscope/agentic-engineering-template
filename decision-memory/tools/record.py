@@ -13,7 +13,11 @@ Verbs:
            it is the store (origin matched against DECISION_MEMORY_URL
            by owner/repo tail, since managed environments rewrite
            remotes), capture the preference-set SHA, create the
-           session branch, run the stateless closed-unmerged-PR sweep
+           session branch, name the session, run the stateless
+           closed-unmerged-PR sweep. Without --session the session is
+           the first that these name:
+           CLAUDE_CODE_REMOTE_SESSION_ID=cse_<id>, as session_<id>;
+           CLAUDE_SESSION_ID
   record   mint + validate + write one decision record per input
            draft (stdin JSON object/array, or --from drafts.json),
            one commit per record, each pushed as it lands so the
@@ -83,6 +87,7 @@ from record_confirm import (  # noqa: E402
     session_hit_rates,
 )
 from record_promote import promote  # noqa: E402
+from record_session_id import find_session  # noqa: E402
 from record_submit import (  # noqa: E402
     confirm_preferences,
     open_pr,
@@ -243,7 +248,9 @@ def cmd_open(args: argparse.Namespace) -> int:
     branch = "session/" + now.strftime("%Y%m%dT%H%M%SZ")
     run_git(repo_dir, "checkout", "--quiet", "-b", branch, base_ref)
 
-    session = args.session or os.environ.get("CLAUDE_SESSION_ID")
+    session, session_source = args.session, "--session"
+    if not session:
+        session, session_source = find_session()
     # DECISION: session state lives inside the ephemeral clone
     # (untracked file, excluded from git status) — nothing persists
     # outside the temp dir, keeping sessions stateless across machines.
@@ -266,6 +273,8 @@ def cmd_open(args: argparse.Namespace) -> int:
 
     print(f"Store checkout: {repo_dir}")
     print(f"Session branch: {branch}")
+    if session:
+        print(f"Session: {session} (from {session_source})")
     print(f"preference_set.commit for this session: {base_commit}")
     print()
     if closed_prs is None:
@@ -513,7 +522,7 @@ def main(argv: list[str] | None = None) -> int:
     p_open = sub.add_parser("open", help="start a recording session")
     p_open.add_argument(
         "--session",
-        help="opaque session grouping key (default: $CLAUDE_SESSION_ID)",
+        help="opaque session grouping key (default: this session's id)",
     )
     p_open.set_defaults(func=cmd_open)
 

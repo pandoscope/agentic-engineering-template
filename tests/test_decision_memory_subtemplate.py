@@ -11,7 +11,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import copier
-import pytest
 
 from tests.conftest import load_module
 
@@ -117,7 +116,6 @@ def _render_store(tmp_path: Path) -> Path:
     return dst_path
 
 
-@pytest.mark.xfail(strict=True)
 def test_store_render_produces_exactly_the_store_files(tmp_path: Path) -> None:
     dst_path = _render_store(tmp_path)
     rendered = {

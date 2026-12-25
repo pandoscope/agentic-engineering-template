@@ -30,6 +30,12 @@ def open_session(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
     return json.loads(state.read_text(encoding="utf-8"))
 
 
+def write_session_env(home: Path, text: str) -> None:
+    """Put ``text`` into ``<home>/.claude/session.env``."""
+    (home / ".claude").mkdir()
+    (home / ".claude" / "session.env").write_text(text, encoding="utf-8")
+
+
 def test_open_reads_claude_session_id_when_it_alone_names_the_session(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -54,3 +60,27 @@ def test_open_reads_the_harness_id_before_the_claude_session_id(
     assert state["session"] == "session_cloud1"
     said = "Session: session_cloud1 (from CLAUDE_CODE_REMOTE_SESSION_ID)"
     assert said in capsys.readouterr().out
+
+
+@pytest.mark.xfail(strict=True)
+@pytest.mark.parametrize(
+    "session_env",
+    [
+        "SESSION_ROOT=/x\nSESSION_URL=https://claude.ai/code/session_url1\n",
+        'export SESSION_URL="https://claude.ai/code/session_url1/"\n',
+        "SESSION_URL=session_stale\nSESSION_URL=session_url1\n",
+    ],
+    ids=["plain", "exported-quoted-slash", "last-line-wins"],
+)
+def test_open_reads_session_url_before_the_harness_id(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    no_host_session: Path,
+    session_env: str,
+) -> None:
+    write_session_env(no_host_session, session_env)
+    monkeypatch.setenv("CLAUDE_CODE_REMOTE_SESSION_ID", "cse_cloud1")
+
+    state = open_session(tmp_path, monkeypatch)
+
+    assert state["session"] == "session_url1"

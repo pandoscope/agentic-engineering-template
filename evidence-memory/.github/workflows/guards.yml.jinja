@@ -5,7 +5,9 @@ name: Guards
 # full contract validation. Stdlib Python only — no dependencies to
 # install.
 #
-# Evidence records auto-merge on green, so this workflow is the review.
+# Tier-1 evidence records merge on green without a human
+# (agentic-engineering-template#410), so for them this workflow is the
+# review.
 
 on:
   pull_request:

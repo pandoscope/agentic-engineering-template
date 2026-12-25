@@ -98,6 +98,24 @@ URL to find the real detail. The public ticket exists so the work is
 visibility, so public tracking with private detail is the only shape
 available.
 
+## Merge lanes
+
+The `merge approval` job of the CI gate sends every pull request down one of two lanes,
+and its log names the lane it took.
+
+- **Record lane.**
+  A pull request takes it when every changed path is an added file under `records/`
+  and every added record is tier 1.
+  Once the guard (`guards`) and the leak scans (`leaks`) are green on its head,
+  `merge approval` passes without a review,
+  and the merge bot merges it on green, as it merges every other pull request.
+  For a tier-1 record, the guard is the review.
+- **Human lane.**
+  Every other pull request waits for an allowlisted human to approve its head:
+  one that adds a tier-2 record, edits, deletes or renames a record,
+  or touches the tools, the schema, the workflows or the docs.
+  A pull request fit for the record lane whose guard or leak scan is red waits here too.
+
 ## Tier 2: the filing order
 
 Filing a tier-2 ticket is the one step in this store that is not
@@ -105,7 +123,8 @@ reversible, so it is the one step a human gates.
 
 1. Capture mints the record with `"ticket": null` and opens a PR.
 2. A human reviews the capsule — this is the gate, and it is
-   mechanical: a tier-2 record in the diff withholds auto-merge.
+   mechanical: a tier-2 record in the diff sends the PR down the
+   human lane (see [Merge lanes](#merge-lanes)).
 3. On approval, the ticket is filed with whatever detail the
    derivation rule above permits.
 4. The ticket URL is amended into the record **in the same PR**. This

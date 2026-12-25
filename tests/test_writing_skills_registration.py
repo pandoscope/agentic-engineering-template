@@ -87,7 +87,6 @@ def _general_skill_rows(agents_md: Path) -> list[list[str]]:
     ]
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize("kind", ["code", "docs"])
 def test_the_general_skill_table_says_when_writing_skills_fires(
     tmp_path: Path,

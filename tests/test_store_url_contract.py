@@ -74,7 +74,6 @@ def _records(store: Path) -> list[Path]:
     return sorted(store.glob("records/*.json"))
 
 
-@pytest.mark.xfail(strict=True, reason="red: capture.py never reads the variable")
 @pytest.mark.parametrize("url", [None, ""], ids=["unset", "empty"])
 def test_capture_without_a_named_store_fails_and_writes_nothing(
     tmp_path: Path, url: str | None

@@ -38,6 +38,7 @@ import record_core  # noqa: E402  (path bootstrap above)
 RECORD_TYPE = "evidence"
 RECORDS_DIR = "records"
 VALIDATOR_RELPATH = Path(".github") / "guards" / "evidence_validator.py"
+URL_VARIABLE = "EVIDENCE_MEMORY_URL"
 
 # Envelope, then the detection itself, then where it was filed, then
 # the links. A reader scanning a record top-to-bottom meets the
@@ -81,6 +82,28 @@ def draft_to_record(draft: dict, now: dt.datetime) -> dict:
     merged["date"] = now.astimezone(dt.timezone.utc).strftime("%Y-%m-%d")
     merged.update(payload)
     return record_core.order_fields(merged, FIELD_ORDER)
+
+
+def resolve_store_root(declared: str | None) -> Path:
+    """The root of the store the caller named.
+
+    ``declared`` is ``--store``, an explicit path taken as it is.
+    Without it, EVIDENCE_MEMORY_URL names the store
+    and the current directory is returned.
+
+    Raises SystemExit when neither names a store.
+    """
+    if declared:
+        return Path(declared).resolve()
+    if not os.environ.get(URL_VARIABLE):
+        raise SystemExit(
+            f"{URL_VARIABLE} is unset and no --store is given — nothing written. "
+            "Pass --store <store root>, or set the variable to the full git URL "
+            "of your evidence-memory repo: local sessions → shell profile or "
+            "user-level agent settings; remote or cloud sessions → the "
+            "environment's configuration; CI → a repository secret."
+        )
+    return Path.cwd()
 
 
 def load_validator(store_root: Path):
@@ -137,12 +160,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--store",
-        default=".",
-        help="the evidence store's root (default: current directory)",
+        help=f"the evidence store's root; without it, {URL_VARIABLE} names the "
+        "store and the current directory is taken as its checkout",
     )
     args = parser.parse_args(argv)
 
-    store_root = Path(args.store).resolve()
+    store_root = resolve_store_root(args.store)
     draft = read_draft(args.draft)
 
     try:

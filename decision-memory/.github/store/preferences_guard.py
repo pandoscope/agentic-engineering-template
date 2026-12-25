@@ -286,12 +286,12 @@ def collect_commits(base: str, head: str) -> list[dict]:
     return commits
 
 
-def _extraction_note(base: str, root: str) -> str | None:
-    """Human-facing summary of the pass this PR carries, if any."""
-    added = extraction.added_since(base, root, three_dot=True)
+def _extraction_note(base: str, head: str, root: str) -> str | None:
+    """Human-facing summary of the pass `base..head` carries, if any."""
+    added = extraction.added_since(base, root, three_dot=True, head=head)
     if not added:
         return None
-    sha = extraction.last_extraction_commit(f"{base}..HEAD", root)
+    sha = extraction.last_extraction_commit(f"{base}..{head}", root)
     if sha is None:
         return None
     return (
@@ -300,10 +300,11 @@ def _extraction_note(base: str, root: str) -> str | None:
     )
 
 
-def preferences_touched(base: str) -> bool:
+def preferences_touched(base: str, head: str) -> bool:
+    """True when `base...head` changes the preference set or its render."""
     changed = [
         name.strip()
-        for name in _git("diff", "--name-only", f"{base}...HEAD").split("\n")
+        for name in _git("diff", "--name-only", f"{base}...{head}").split("\n")
     ]
     return guards.PREFERENCES_SOURCE in changed or PREFERENCES_FILENAME in changed
 
@@ -333,10 +334,10 @@ def main(argv: list[str] | None = None) -> int:
         labels=[name.strip() for name in args.labels.split(",") if name.strip()],
         body=body,
         head_preferences=store_budget.read_preferences(args.root),
-        preferences_touched=preferences_touched(base),
+        preferences_touched=preferences_touched(base, head),
         config=config,
-        extraction_errors=extraction.check_pass(base, args.root),
-        extraction_note=_extraction_note(base, args.root),
+        extraction_errors=extraction.check_pass(base, args.root, head),
+        extraction_note=_extraction_note(base, head, args.root),
     )
     for note in notes:
         print(f"note: {note}")

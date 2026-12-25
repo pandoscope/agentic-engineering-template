@@ -364,7 +364,7 @@ def build_batch(
     }
 
 
-def check_pass(base: str, root: str = ".") -> list[str]:
+def check_pass(base: str, root: str = ".", head: str = "HEAD") -> list[str]:
     """Guard check: a PR adding records must close with a pass.
 
     Purely positional — the extraction commit's PLACE in history is its
@@ -383,12 +383,16 @@ def check_pass(base: str, root: str = ".") -> list[str]:
 
     A branch that adds no records needs no pass and is not checked —
     running extraction there is allowed, just never required.
+
+    The PR's commits are `base..head`, read in `root`.
+    On the forge's merge ref `head` is the PR head,
+    so that no record of the base branch counts as the PR's.
     """
-    added = added_since(base, root, three_dot=True)
+    added = added_since(base, root, three_dot=True, head=head)
     if not added:
         return []
 
-    pass_sha = last_extraction_commit(f"{base}..HEAD", root)
+    pass_sha = last_extraction_commit(f"{base}..{head}", root)
     if pass_sha is None:
         return [
             f"this PR adds {len(added)} decision record(s) but contains no "
@@ -400,7 +404,7 @@ def check_pass(base: str, root: str = ".") -> list[str]:
 
     late = {
         record_id
-        for record_id in added_since(pass_sha, root)
+        for record_id in added_since(pass_sha, root, head=head)
         if not is_promotion_record(f"{DECISIONS_DIR}/{record_id}.json", root)
     }
     if late:
@@ -473,9 +477,11 @@ def last_extraction_commit(rev_range: str = "HEAD", root: str = ".") -> str | No
 
 
 def added_since(
-    since: str | None, root: str = ".", three_dot: bool = False
+    since: str | None, root: str = ".", three_dot: bool = False, head: str = "HEAD"
 ) -> set[str]:
-    """Record IDs added after `since`, or the whole corpus when None.
+    """Record IDs added after `since` up to `head`, or the whole corpus when None.
+
+    With `since` None the corpus is read from the working tree, whatever `head`.
 
     The IDs are filename stems, which the record contract pins equal to
     the `id` field — so this needs no file reads and stays correct for a
@@ -504,7 +510,7 @@ def added_since(
         "diff",
         "--name-only",
         "--diff-filter=A",
-        f"{since}{separator}HEAD",
+        f"{since}{separator}{head}",
         "--",
         f"{DECISIONS_DIR}/",
     )

@@ -171,7 +171,6 @@ def test_merge_ref_on_a_head_that_is_no_merge_fails(
     assert "is not a merge of two commits" in result.stderr
 
 
-@pytest.mark.xfail(strict=True)
 def test_a_record_on_main_is_not_late_for_the_branch_pass(store: StoreRepo) -> None:
     store.on("pr").add_record("20260801T000000Z-own")
     store.commit("pref-extract: nothing to add")

@@ -52,7 +52,6 @@ def test_every_project_kind_locks_writing_skills_at_a_commit(
     assert list(skills) == sorted(skills), "the lock is not in alphabetical order"
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_root_lock_carries_the_rendered_writing_skills_entry(
     tmp_path: Path,
     base_answers: dict[str, str],

@@ -128,7 +128,6 @@ def test_base_ranges_a_checkout_of_the_branch(
     assert finding in result.stdout
 
 
-@pytest.mark.xfail(strict=True)
 def test_a_rewrite_on_main_needs_no_label_on_the_branch(store: StoreRepo) -> None:
     store.on("pr").commit("chore: unrelated")
     store.on("main").write_rule("Rejects every new dependency.")
@@ -140,7 +139,6 @@ def test_a_rewrite_on_main_needs_no_label_on_the_branch(store: StoreRepo) -> Non
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-@pytest.mark.xfail(strict=True)
 def test_a_bump_on_main_does_not_touch_the_set_of_the_branch(
     store: StoreRepo,
 ) -> None:
@@ -158,7 +156,6 @@ def test_a_bump_on_main_does_not_touch_the_set_of_the_branch(
     assert "does not touch the preference set" in result.stdout
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize(
     "script",
     [".github/store/preferences_guard.py"],

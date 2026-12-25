@@ -42,7 +42,10 @@ functions so they are testable without a fixture repo.
 Stdlib only. Usage (see .github/workflows/preferences-guard.yml):
 
     python .github/store/preferences_guard.py \
-        --base <sha> --labels "a,b" --body-file body.md
+        --merge-ref --labels "a,b" --body-file body.md
+
+``--merge-ref`` is for a checkout of the forge's merge ref of the PR, as in CI.
+On a checkout of the branch itself, ``--base <sha>`` judges ``<sha>..HEAD``.
 """
 
 from __future__ import annotations
@@ -268,10 +271,10 @@ def _git(*args: str) -> str:
     return result.stdout
 
 
-def collect_commits(base: str) -> list[dict]:
-    """Every non-merge PR commit with its before/after `preferences.json`."""
+def collect_commits(base: str, head: str) -> list[dict]:
+    """Every non-merge commit of `base..head` with its before/after `preferences.json`."""
     commits: list[dict] = []
-    for sha in _git("rev-list", "--no-merges", "--reverse", f"{base}..HEAD").split():
+    for sha in _git("rev-list", "--no-merges", "--reverse", f"{base}..{head}").split():
         commits.append(
             {
                 "sha": sha,
@@ -307,7 +310,7 @@ def preferences_touched(base: str) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base", required=True, help="base SHA of the PR")
+    guards.add_range_arguments(parser)
     parser.add_argument("--labels", default="", help="comma-separated PR label names")
     parser.add_argument("--body-file", help="file holding the PR description")
     parser.add_argument("--root", default=".", help="repo root (default: cwd)")
@@ -324,15 +327,16 @@ def main(argv: list[str] | None = None) -> int:
         with open(args.body_file, encoding="utf-8") as handle:
             body = handle.read()
 
+    base, head = guards.pr_range(args.base)
     errors, notes = evaluate(
-        commits=collect_commits(args.base),
+        commits=collect_commits(base, head),
         labels=[name.strip() for name in args.labels.split(",") if name.strip()],
         body=body,
         head_preferences=store_budget.read_preferences(args.root),
-        preferences_touched=preferences_touched(args.base),
+        preferences_touched=preferences_touched(base),
         config=config,
-        extraction_errors=extraction.check_pass(args.base, args.root),
-        extraction_note=_extraction_note(args.base, args.root),
+        extraction_errors=extraction.check_pass(base, args.root),
+        extraction_note=_extraction_note(base, args.root),
     )
     for note in notes:
         print(f"note: {note}")

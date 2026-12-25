@@ -38,10 +38,9 @@ jobs:
           # attacker-controlled text.
           PR_BODY: {% raw %}${{ github.event.pull_request.body }}{% endraw %}
           PR_LABELS: {% raw %}${{ join(github.event.pull_request.labels.*.name, ',') }}{% endraw %}
-          BASE_SHA: {% raw %}${{ github.event.pull_request.base.sha }}{% endraw %}
         run: |
           printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
           python .github/store/preferences_guard.py \
-            --base "$BASE_SHA" \
+            --merge-ref \
             --labels "$PR_LABELS" \
             --body-file "$RUNNER_TEMP/pr-body.md"

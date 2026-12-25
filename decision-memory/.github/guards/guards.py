@@ -268,6 +268,43 @@ def _git(*args: str) -> str:
     return result.stdout
 
 
+# DECISION:IFACE — the caller says it runs on the forge's merge ref
+# (`--merge-ref`), and the guard does not guess that from HEAD's parents:
+# a branch tip that merged main has two parents too, main's being the second.
+def add_range_arguments(parser: argparse.ArgumentParser) -> None:
+    """Give `parser` the two ways to name the PR's commits, one required."""
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument(
+        "--merge-ref",
+        action="store_true",
+        help="CI: HEAD is the forge's merge ref of the PR; judge HEAD^1..HEAD^2",
+    )
+    source.add_argument("--base", help="local run: judge <base>..HEAD")
+
+
+def pr_range(base: str | None) -> tuple[str, str]:
+    """The (base, head) commits that bound the PR's own commits.
+
+    A ``base`` is a local run: ``(base, "HEAD")``.
+    None reads HEAD as the merge ref, whose first parent is the tip of the
+    PR's base branch and whose second is the PR head: ``("HEAD^1", "HEAD^2")``.
+    The event's ``base.sha`` does not serve there: it can stay behind that tip,
+    and ``base.sha..HEAD`` then holds the base branch's commits too.
+
+    Raises SystemExit when ``base`` is None and HEAD does not have two parents.
+    """
+    if base is not None:
+        return base, "HEAD"
+    head_sha, *parents = _git("rev-list", "--parents", "-n", "1", "HEAD").split()
+    if len(parents) != 2:
+        raise SystemExit(
+            f"--merge-ref: HEAD {head_sha} is not a merge of two commits "
+            f"(parents: {parents}), so it is no merge ref of a PR. "
+            "On a checkout of the branch, pass --base <sha> instead."
+        )
+    return "HEAD^1", "HEAD^2"
+
+
 APPEND_ONLY_DIRS = (
     f"{decision_validator.STORE_DIR}/",
     f"{decision_validator.PREDICTIONS_DIR}/",

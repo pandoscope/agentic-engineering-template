@@ -63,7 +63,6 @@ def test_decision_memory_url_env_var_contract(
     )
 
 
-@pytest.mark.xfail(strict=True, reason="red: both still say grilling skips recording")
 def test_an_unset_decision_memory_url_is_described_as_grilling_acts(
     tmp_path: Path,
     base_answers: dict[str, str],

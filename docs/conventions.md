@@ -66,6 +66,14 @@ A per-commit walk of a branch therefore leaves `test_self_application` out:
 the root must match the render at HEAD,
 and may differ from it in the commits before the stamp.
 
+No commit order keeps every commit green.
+The stamp cannot come before the template change,
+because the template has nothing new to render until then.
+If the stamp follows the template change,
+every commit from that change until the stamp is red.
+One commit cannot hold both,
+because the `self-application-route` check rejects it.
+
 ## Pinned Skills
 
 `skills-lock.json` pins each skill at a commit of its source.

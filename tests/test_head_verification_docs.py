@@ -9,8 +9,6 @@ from __future__ import annotations
 
 import re
 
-import pytest
-
 from tests.render_support import PROJECT_ROOT
 
 SECTION = "Template-First Changes"
@@ -49,7 +47,6 @@ def test_the_exemption_is_not_worded_as_a_skip() -> None:
     assert "skip" not in _exemption().lower()
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_conventions_say_why_no_commit_order_avoids_the_red() -> None:
     """The stamp cannot come first, leaves red behind when it follows, and
     cannot share the commit of the template change."""

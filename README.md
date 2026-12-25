@@ -141,6 +141,12 @@ and the `commitlint` job npm's downloads.
 The directories behind these caches, and those for uv's tools and Go's builds,
 are under the runner's temporary directory,
 since the home directory of a self-hosted runner is shared between repositories.
+The runner's tool cache is shared too,
+so `setup-uv` and `setup-python` put uv and Python under the temporary directory,
+and each job that needs one downloads it.
+Behind an egress allow-list,
+uv comes from `releases.astral.sh`, its version list from `raw.githubusercontent.com`,
+and Python from `release-assets.githubusercontent.com`.
 A project's own builds are the project's to cache the same way:
 `actions/cache` in its own workflow, keyed on the runner's system and a hash of the build's inputs.
 

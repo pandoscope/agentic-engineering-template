@@ -167,16 +167,25 @@ jobs:
 
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39 # v8.2.0
         if: steps.dedupe.outputs.skip == 'false'
-        # uv's cache, tools and Pythons go into directories of the job's
-        # own. On a self-hosted runner their defaults are in HOME,
-        # which is shared between repositories.
+        # uv, its cache, its tools and its Pythons go into directories
+        # of the job's own. On a self-hosted runner their defaults are
+        # in HOME or in the runner's tool cache, which repositories
+        # share.
         env:
           UV_PYTHON_INSTALL_DIR: {% raw %}${{ runner.temp }}/uv-python-dir{% endraw %}
+          # The action looks for uv in the runner's tool cache and has
+          # no input for another one, and the runner overwrites a
+          # step's RUNNER_TOOL_CACHE. So Node sets it in the action's
+          # own process, before the action runs.
+          NODE_OPTIONS: >-
+            --import "data:text/javascript,process.env.RUNNER_TOOL_CACHE=process.env.RUNNER_TEMP+'/tool-cache'"
         with:
           # The default, `auto`, caches on GitHub-hosted runners alone.
           enable-cache: true
           cache-local-path: {% raw %}${{ runner.temp }}/setup-uv-cache{% endraw %}
           tool-dir: {% raw %}${{ runner.temp }}/uv-tool-dir{% endraw %}
+          # Unset, the action puts ~/.local/bin on PATH.
+          tool-bin-dir: {% raw %}${{ runner.temp }}/uv-tool-bin-dir{% endraw %}
 
       - name: Run copier update against the latest template tag
         if: steps.dedupe.outputs.skip == 'false'

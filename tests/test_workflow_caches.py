@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import re
+import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -12,6 +14,7 @@ from tests.render_support import PROJECT_ROOT, render_answers
 
 CACHE_ACTION = "actions/cache@"
 UV_ACTION = "astral-sh/setup-uv@"
+PYTHON_ACTION = "actions/setup-python@"
 STORES = ("decision-memory", "evidence-memory", "session-memory")
 JOB_TEMP = "${{ runner.temp }}/"
 
@@ -252,6 +255,70 @@ def test_the_session_store_runs_the_recorder_from_the_jobs_own_clone(
         for recorder in recorders:
             assert recorder.startswith(target[:-1] + "/"), f"{workflow}: {recorder}"
     assert cloning == {"close-loop.yml", "ledger-guard.yml", "render-ledger.yml"}
+
+
+def _tool_cache_in_node(node_options: str, runner_temp: Path) -> str:
+    """The tool cache a Node action finds under these NODE_OPTIONS.
+
+    Params:
+        node_options: the value a step gives NODE_OPTIONS, or "".
+        runner_temp: the job's temporary directory.
+
+    Returns: RUNNER_TOOL_CACHE as the `node` process reads it, started
+        with the runner's own, shared value, which the runner sets on
+        every step over whatever the step's `env` says.
+
+    Errors: CalledProcessError when `node` refuses the options;
+        FileNotFoundError when there is no `node`.
+    """
+    env = {
+        "PATH": os.environ["PATH"],
+        "RUNNER_TOOL_CACHE": "/opt/hostedtoolcache",
+        "RUNNER_TEMP": str(runner_temp),
+        "NODE_OPTIONS": node_options,
+    }
+    script = "process.stdout.write(process.env.RUNNER_TOOL_CACHE)"
+    result = subprocess.run(
+        ["node", "-e", script], env=env, capture_output=True, text=True, check=True
+    )
+    return result.stdout
+
+
+def test_setup_uv_and_setup_python_take_their_programs_from_the_jobs_own_directory(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    """Both actions run a program they find in the runner's tool cache,
+    which repositories on a self-hosted runner share. `setup-python`
+    reads AGENT_TOOLSDIRECTORY for another one. `setup-uv` has no input
+    for it, and the runner overwrites a step's RUNNER_TOOL_CACHE, so
+    Node sets the variable before the action runs.
+    """
+    job_temp = tmp_path / "job-temp"
+    covered = set()
+    for repository, workflow, job, steps in _rendered_jobs(tmp_path, base_answers):
+        for step in steps:
+            uses = step.get("uses", "")
+            env = step.get("env", {})
+            where = f"{repository}: {workflow}, job {job}"
+            if uses.startswith(PYTHON_ACTION):
+                directory = env.get("AGENT_TOOLSDIRECTORY")
+                assert directory == f"{JOB_TEMP}tool-cache", where
+                covered.add((repository, PYTHON_ACTION))
+            if uses.startswith(UV_ACTION):
+                tool_cache = _tool_cache_in_node(env.get("NODE_OPTIONS", ""), job_temp)
+                assert tool_cache == f"{job_temp}/tool-cache", where
+                # Unset, the action puts ~/.local/bin on PATH.
+                tool_bin = step.get("with", {}).get("tool-bin-dir", "")
+                assert tool_bin.startswith(JOB_TEMP), where
+                covered.add((repository, UV_ACTION))
+    assert covered == {
+        *((repository, UV_ACTION) for repository in ("consumer", *STORES)),
+        *(
+            (repository, PYTHON_ACTION)
+            for repository in ("consumer", "decision-memory", "evidence-memory")
+        ),
+    }
 
 
 def test_the_readme_names_the_hosts_of_the_cache_service() -> None:

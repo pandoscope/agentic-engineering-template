@@ -147,7 +147,6 @@ def test_copy_then_update_at_the_same_ref_leaves_the_tree_clean(
     )
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize("kind", ["code", "docs"])
 def test_a_fresh_render_installs_writing_skills_and_stays_clean(
     tmp_path: Path,

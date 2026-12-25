@@ -31,7 +31,6 @@ def _locked_skills(lock_path: Path) -> dict[str, dict[str, str]]:
     return json.loads(lock_path.read_text())["skills"]
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize("kind", ["code", "docs"])
 def test_every_project_kind_locks_writing_skills_at_a_commit(
     tmp_path: Path,

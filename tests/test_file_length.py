@@ -421,16 +421,12 @@ def module_docstring(path: Path) -> str:
     return as_prose(ast.get_docstring(ast.parse(path.read_text())) or "")
 
 
-def red(*values: object, name: str):
-    return pytest.param(*values, id=name, marks=pytest.mark.xfail(strict=True))
-
-
 PLACES = [
     pytest.param(allowlist_comment, TEMPLATE_ALLOWLIST, id="template-allowlist"),
     pytest.param(hook_comment, TEMPLATE_CONFIG, id="template-config"),
     pytest.param(module_docstring, SCRIPT, id="template-docstring"),
-    red(allowlist_comment, PROJECT_ROOT / ALLOWLIST_NAME, name="root-allowlist"),
-    red(hook_comment, PROJECT_ROOT / CONFIG_NAME, name="root-config"),
+    pytest.param(allowlist_comment, PROJECT_ROOT / ALLOWLIST_NAME, id="root-allowlist"),
+    pytest.param(hook_comment, PROJECT_ROOT / CONFIG_NAME, id="root-config"),
     pytest.param(
         module_docstring,
         PROJECT_ROOT / "scripts" / "check_file_length.py",

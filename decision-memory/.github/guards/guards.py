@@ -5,7 +5,8 @@ Copier-vendored from the agentic-engineering-template decision-memory subtemplat
 decision_validator.py, which lives next to this file). Stdlib only:
 the guard must keep working even if the template repo disappears.
 
-Checks, per PR (run with --base <base-sha> from a full checkout):
+Checks, per PR (run from a full checkout of the PR's merge ref; on any
+other checkout, `--base <sha>` names the commit the range starts from):
 
 1. Append-only: no modify/delete/rename under decisions/** or
    predictions/**; rewrites of existing preferences.json rules only
@@ -268,6 +269,32 @@ def _git(*args: str) -> str:
     return result.stdout
 
 
+# DECISION:IFACE — both guards read the range from HEAD when they get no
+# `--base`; before, the flag was required. A workflow that passes nothing
+# cannot pass a stale base, and a local run still names its own.
+def merge_ref_base() -> str:
+    """The commit the pull request's own changes start from, read from HEAD.
+
+    A pull request's workflow checks out the merge ref: its first parent
+    is the tip of the base branch, its second the head of the pull
+    request. The range from the first parent to HEAD holds the pull
+    request's own commits and the merge commit. The event's `base.sha`
+    can be older than the first parent, and a range from it holds the
+    base branch's commits too.
+
+    Exits with an error when HEAD has not exactly two parents: the first
+    parent of a plain commit would leave out every commit before it.
+    """
+    head, *parents = _git("rev-list", "--parents", "-n", "1", "HEAD").split()
+    if len(parents) != 2:
+        raise SystemExit(
+            f"cannot derive the pull request's range: HEAD ({head[:9]}) has "
+            f"{len(parents)} parent(s), and a merge ref has 2. Check out the "
+            "merge ref, or name the start of the range with --base <sha>."
+        )
+    return parents[0]
+
+
 APPEND_ONLY_DIRS = (
     f"{decision_validator.STORE_DIR}/",
     f"{decision_validator.PREDICTIONS_DIR}/",
@@ -442,12 +469,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--base",
-        required=True,
-        help="base SHA of the PR (github.event.pull_request.base.sha)",
+        help="judge the commits from this one to HEAD, for a run outside CI "
+        "(default: the first parent of the merge ref at HEAD)",
     )
     args = parser.parse_args(argv)
 
-    errors = check_append_only(args.base) + check_commits(args.base) + check_corpus()
+    base = args.base or merge_ref_base()
+    errors = check_append_only(base) + check_commits(base) + check_corpus()
     for error in errors:
         print(f"GUARD FAIL: {error}")
     if not errors:

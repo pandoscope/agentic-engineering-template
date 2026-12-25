@@ -42,7 +42,10 @@ functions so they are testable without a fixture repo.
 Stdlib only. Usage (see .github/workflows/preferences-guard.yml):
 
     python .github/store/preferences_guard.py \
-        --base <sha> --labels "a,b" --body-file body.md
+        --labels "a,b" --body-file body.md
+
+That call judges a checkout of the pull request's merge ref. On any
+other checkout, `--base <sha>` names the commit the range starts from.
 """
 
 from __future__ import annotations
@@ -307,7 +310,11 @@ def preferences_touched(base: str) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base", required=True, help="base SHA of the PR")
+    parser.add_argument(
+        "--base",
+        help="judge the commits from this one to HEAD, for a run outside CI "
+        "(default: the first parent of the merge ref at HEAD)",
+    )
     parser.add_argument("--labels", default="", help="comma-separated PR label names")
     parser.add_argument("--body-file", help="file holding the PR description")
     parser.add_argument("--root", default=".", help="repo root (default: cwd)")
@@ -324,15 +331,16 @@ def main(argv: list[str] | None = None) -> int:
         with open(args.body_file, encoding="utf-8") as handle:
             body = handle.read()
 
+    base = args.base or guards.merge_ref_base()
     errors, notes = evaluate(
-        commits=collect_commits(args.base),
+        commits=collect_commits(base),
         labels=[name.strip() for name in args.labels.split(",") if name.strip()],
         body=body,
         head_preferences=store_budget.read_preferences(args.root),
-        preferences_touched=preferences_touched(args.base),
+        preferences_touched=preferences_touched(base),
         config=config,
-        extraction_errors=extraction.check_pass(args.base, args.root),
-        extraction_note=_extraction_note(args.base, args.root),
+        extraction_errors=extraction.check_pass(base, args.root),
+        extraction_note=_extraction_note(base, args.root),
     )
     for note in notes:
         print(f"note: {note}")

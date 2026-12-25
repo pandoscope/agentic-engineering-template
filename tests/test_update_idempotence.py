@@ -22,6 +22,8 @@ import copier
 import pytest
 from copier.errors import TaskError
 
+from tests.render_support import template_repo
+
 PROJECT_ROOT = Path(__file__).parent.parent
 ANSWERS_FILE = ".copier-answers.agentic.yml"
 # Host tools the post-render `_tasks` invoke.
@@ -192,3 +194,10 @@ def test_a_hash_that_does_not_match_its_ref_fails_the_copy(
     template = _template_with_grilling_at(tmp_path, OLDER_GRILLING_REF, "0" * 64)
     with pytest.raises(TaskError):
         _copy(template, tmp_path / "fixture", base_answers)
+
+
+@pytest.mark.xfail(strict=True)
+def test_the_template_repo_keeps_a_symlink_a_symlink(tmp_path: Path) -> None:
+    """The template ships `.claude/skills` as a link (`_preserve_symlinks`)."""
+    repo = template_repo(tmp_path)
+    assert (repo / "template" / ".claude" / "skills").is_symlink()

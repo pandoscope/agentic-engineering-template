@@ -39,10 +39,14 @@ Then the three rules the compaction flow needs:
 The git-facing parts are thin adapters; the decisions live in pure
 functions so they are testable without a fixture repo.
 
-Stdlib only. Usage (see .github/workflows/preferences-guard.yml):
+Stdlib only. Usage (see .github/workflows/preferences-guard.yml), from
+a checkout of the merge ref:
 
     python .github/store/preferences_guard.py \
-        --base <sha> --labels "a,b" --body-file body.md
+        --labels "a,b" --body-file body.md
+
+Off the merge ref, `--base <sha>` names the commit the branch starts
+from (`guards.pull_request_base`).
 """
 
 from __future__ import annotations
@@ -307,7 +311,10 @@ def preferences_touched(base: str) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base", required=True, help="base SHA of the PR")
+    parser.add_argument(
+        "--base",
+        help="commit the branch starts from, for a run off the merge ref",
+    )
     parser.add_argument("--labels", default="", help="comma-separated PR label names")
     parser.add_argument("--body-file", help="file holding the PR description")
     parser.add_argument("--root", default=".", help="repo root (default: cwd)")
@@ -319,20 +326,22 @@ def main(argv: list[str] | None = None) -> int:
         print(f"GUARD FAIL: {exc}")
         return 1
 
+    base = guards.pull_request_base(args.base)
+
     body = ""
     if args.body_file and os.path.isfile(args.body_file):
         with open(args.body_file, encoding="utf-8") as handle:
             body = handle.read()
 
     errors, notes = evaluate(
-        commits=collect_commits(args.base),
+        commits=collect_commits(base),
         labels=[name.strip() for name in args.labels.split(",") if name.strip()],
         body=body,
         head_preferences=store_budget.read_preferences(args.root),
-        preferences_touched=preferences_touched(args.base),
+        preferences_touched=preferences_touched(base),
         config=config,
-        extraction_errors=extraction.check_pass(args.base, args.root),
-        extraction_note=_extraction_note(args.base, args.root),
+        extraction_errors=extraction.check_pass(base, args.root),
+        extraction_note=_extraction_note(base, args.root),
     )
     for note in notes:
         print(f"note: {note}")

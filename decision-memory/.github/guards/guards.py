@@ -5,7 +5,9 @@ Copier-vendored from the agentic-engineering-template decision-memory subtemplat
 decision_validator.py, which lives next to this file). Stdlib only:
 the guard must keep working even if the template repo disappears.
 
-Checks, per PR (run with --base <base-sha> from a full checkout):
+Checks, per PR, from a full checkout of the merge ref, or of the branch
+with `--base <sha>` naming the commit it starts from
+(`pull_request_base`):
 
 1. Append-only: no modify/delete/rename under decisions/** or
    predictions/**; rewrites of existing preferences.json rules only
@@ -279,10 +281,31 @@ class NoMergeRefError(RuntimeError):
 
 
 def pull_request_base(base: str | None) -> str:
-    """Stub: the commit the pull request's own changes start from."""
+    """The commit a pull request's own changes start from.
+
+    CI checks out the merge ref, whose first parent is the base
+    branch's tip and whose second is the pull request's head: from the
+    first parent, `..HEAD` holds the pull request's commits and nothing
+    of the base branch. The event's `base.sha` is no such start. It is
+    the base branch as it was when the pull request last moved, so on a
+    branch that is behind, a range from there holds every commit the
+    base branch gained since.
+
+    ``base`` is the `--base` of a run off the merge ref and is returned
+    as given. Without it, returns the first parent of `HEAD`.
+    Raises ``NoMergeRefError`` when there is no ``base`` and `HEAD` does
+    not have exactly two parents.
+    """
     if base:
         return base
-    raise NotImplementedError("pull_request_base without --base")
+    head, *parents = _git("rev-list", "--parents", "-n", "1", "HEAD").split()
+    if len(parents) != 2:
+        raise NoMergeRefError(
+            f"HEAD {head} has {len(parents)} parent(s) {parents}, so it is not "
+            "a pull request's merge ref: check out the merge ref, or name the "
+            "commit the branch starts from with --base"
+        )
+    return parents[0]
 
 
 def check_append_only(base: str) -> list[str]:
@@ -453,12 +476,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--base",
-        required=True,
-        help="base SHA of the PR (github.event.pull_request.base.sha)",
+        help="commit the branch starts from, for a run off the merge ref",
     )
     args = parser.parse_args(argv)
 
-    errors = check_append_only(args.base) + check_commits(args.base) + check_corpus()
+    base = pull_request_base(args.base)
+    errors = check_append_only(base) + check_commits(base) + check_corpus()
     for error in errors:
         print(f"GUARD FAIL: {error}")
     if not errors:

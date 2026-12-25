@@ -156,3 +156,19 @@ def test_a_bump_on_main_does_not_touch_the_set_of_the_branch(
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "does not touch the preference set" in result.stdout
+
+
+@pytest.mark.xfail(strict=True)
+@pytest.mark.parametrize(
+    "script",
+    [".github/store/preferences_guard.py"],
+)
+def test_merge_ref_on_a_head_that_is_no_merge_fails(
+    store: StoreRepo, script: str
+) -> None:
+    store.on("pr").commit("chore: unrelated")
+
+    result = store.run_script(script, "--merge-ref")
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "is not a merge of two commits" in result.stderr

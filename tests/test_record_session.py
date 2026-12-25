@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -162,3 +163,26 @@ def test_each_record_reaches_the_remote_as_it_lands(
         f"{branch} is absent from origin — the record never left the clone"
     )
     assert advertised.split()[0] == local
+
+
+@pytest.mark.xfail(strict=True)
+def test_the_parked_store_runs_the_recorder_in_a_fresh_interpreter(
+    parked_store: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The fixture carries every module the recorder imports from it.
+
+    A fresh interpreter holds nothing an earlier test imported, so a
+    file the fixture lacks fails here in every test order.
+    """
+    origin_url = git(parked_store, "config", "--get", "remote.origin.url").strip()
+    monkeypatch.setenv("DECISION_MEMORY_URL", origin_url)
+    drafts = tmp_path / "drafts.json"
+    drafts.write_text(json.dumps([DRAFT]))
+    recorder = str(parked_store / "tools" / "record.py")
+
+    # `record` loads the store's validator, `check` its config reader.
+    for verb in (["open"], ["record", "--from", str(drafts)], ["check"]):
+        result = subprocess.run(
+            [sys.executable, recorder, *verb], capture_output=True, text=True
+        )
+        assert result.returncode == 0, f"record.py {verb} failed:\n{result.stderr}"

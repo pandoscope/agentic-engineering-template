@@ -23,7 +23,8 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
         with:
           # Full history: the guard inspects every PR commit's
-          # preference-set change individually.
+          # preference-set change individually. The checkout is the merge
+          # ref, and the guard reads the PR's range from its parents.
           fetch-depth: 0
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
         with:
@@ -38,10 +39,8 @@ jobs:
           # attacker-controlled text.
           PR_BODY: {% raw %}${{ github.event.pull_request.body }}{% endraw %}
           PR_LABELS: {% raw %}${{ join(github.event.pull_request.labels.*.name, ',') }}{% endraw %}
-          BASE_SHA: {% raw %}${{ github.event.pull_request.base.sha }}{% endraw %}
         run: |
           printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
           python .github/store/preferences_guard.py \
-            --base "$BASE_SHA" \
             --labels "$PR_LABELS" \
             --body-file "$RUNNER_TEMP/pr-body.md"

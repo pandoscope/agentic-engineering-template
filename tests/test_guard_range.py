@@ -163,7 +163,6 @@ def test_base_sets_the_range_of_a_local_run(store: Path, script: str) -> None:
     assert left_out.returncode == 0, left_out.stdout + left_out.stderr
 
 
-@pytest.mark.xfail(strict=True)
 def test_a_rewrite_on_main_needs_no_label_on_the_branch(store: Path) -> None:
     _commit(store, "chore: touches no preference")
     git(store, "checkout", "--quiet", "main")

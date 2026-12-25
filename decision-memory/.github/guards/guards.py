@@ -268,6 +268,22 @@ def _git(*args: str) -> str:
     return result.stdout
 
 
+# DECISION:IFACE — both guards read the range from HEAD when they get no
+# `--base`; before, the flag was required. A workflow that passes nothing
+# cannot pass a stale base, and a local run still names its own.
+def merge_ref_base() -> str:
+    """The commit the pull request's own changes start from, read from HEAD.
+
+    A pull request's workflow checks out the merge ref: its first parent
+    is the tip of the base branch, its second the head of the pull
+    request. The range from the first parent to HEAD holds the pull
+    request's own commits and the merge commit. The event's `base.sha`
+    can be older than the first parent, and a range from it holds the
+    base branch's commits too.
+    """
+    return _git("rev-parse", "HEAD^1").strip()
+
+
 APPEND_ONLY_DIRS = (
     f"{decision_validator.STORE_DIR}/",
     f"{decision_validator.PREDICTIONS_DIR}/",

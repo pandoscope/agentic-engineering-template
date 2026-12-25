@@ -123,7 +123,6 @@ def test_the_pr_body_names_no_amended_hits_when_there_are_none() -> None:
     assert "amended" not in body
 
 
-@pytest.mark.xfail(strict=True, reason="#368")
 def test_the_conventions_say_how_an_amended_hit_is_recorded_and_counted() -> None:
     amendment = bullet(CONVENTIONS, "`amendment`:")
     assert "`outcome` stays `hit`" in amendment
@@ -131,7 +130,6 @@ def test_the_conventions_say_how_an_amended_hit_is_recorded_and_counted() -> Non
     assert "confirms no rule" in amendment
 
 
-@pytest.mark.xfail(strict=True, reason="#368")
 def test_the_extraction_prompt_mirrors_the_amendment_field() -> None:
     amendment = bullet(EXTRACTION_PROMPT, "amendment:")
     assert 'keep outcome "hit"' in amendment

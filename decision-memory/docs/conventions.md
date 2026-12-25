@@ -177,6 +177,15 @@ everywhere — new optional fields need no migration.
   bucketed separately in hit rates, never counted as a miss, and
   never auto-bumping preference counters (only clean hits confirm
   rules).
+- `amendment`: optional. What the decider changed about the listed option they picked
+  ("A1, but use `--patch`"), as a non-empty string;
+  `chosen` names the option with its amendment.
+  On the prediction slot the pick is an amended hit:
+  the `outcome` stays `hit`, and the `amendment` tells it apart from a plain hit.
+  `submit` counts amended hits per stream as `amended`,
+  neither among the hits nor among the misses,
+  and an amended hit confirms no rule.
+  Any other `outcome` counts the same with an `amendment` as without one.
 - `drill_down_of`: ID of the parent record when this record is a
   drill-down follow-up question (drill-downs are themselves
   prediction-scored MC events with their own records); else null.

@@ -95,6 +95,11 @@ ingestion tool mints them):
   extension or qualification (right but incomplete — do not score
   these as misses), "miss" if the prediction was actually wrong,
   "near-tie" when the decider declared it too close to score.
+- amendment: only when the decider picked a listed option and changed
+  what it entails ("option 1, but use --patch"): the change, in the
+  decider's words. Keep the picked option's slot as chosen_slot, and
+  name the option with its change in chosen. When the picked option is
+  the prediction, keep outcome "hit".
 - In-batch references — name OTHER DRAFTS IN THIS BATCH by slug;
   the ingestion tool resolves them to minted IDs. Use these — never
   prose in notes: supersedes_slug (this ruling replaces that one),

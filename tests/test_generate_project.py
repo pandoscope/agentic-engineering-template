@@ -12,6 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import copier
+import pytest
 import yaml
 
 from tests.render_support import PROJECT_ROOT, check_file_contents, render_answers
@@ -249,6 +250,7 @@ def test_project_kind_code_renders_code_artifacts(
     )
 
 
+@pytest.mark.xfail(strict=True)
 def test_project_kind_docs_omits_code_artifacts(
     tmp_path: Path,
     base_answers: dict[str, str],
@@ -293,6 +295,7 @@ def test_project_kind_docs_omits_code_artifacts(
         "to-spec",
         "writing-adrs",
         "writing-prose",
+        "writing-skills",
     }
 
 

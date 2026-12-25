@@ -26,10 +26,10 @@ Verbs:
   check    validate both record corpora + dangling refs + the
            preference-set pair (schema, mirror, the store's token
            budget)
-  submit   compute two-stream hit rates (refined and near-tie
-           bucketed separately), auto-bump pref-confirm counters for
-           clean preference-driven hits, push, open the PR (or emit
-           the managed-environment handoff)
+  submit   compute two-stream hit rates (refined, near-tie and
+           amended hits bucketed separately), auto-bump pref-confirm
+           counters for clean preference-driven hits, push, open the
+           PR (or emit the managed-environment handoff)
   propose  write a preference-rule proposal file with its commit
   promote  write one rule into the active set at a given position,
            with its id, render preferences.txt, and commit it as

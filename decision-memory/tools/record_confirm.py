@@ -51,16 +51,33 @@ def bump_preference_counter(
     return None
 
 
+def is_amended_hit(record: dict) -> bool:
+    """Did the decider pick the prediction and change what it entails?
+
+    Such a record keeps `outcome: "hit"` and carries an `amendment`
+    (docs/conventions.md, `outcome`). A null or empty `amendment` is no
+    amendment.
+    """
+    return record.get("outcome") == "hit" and bool(record.get("amendment"))
+
+
 def session_hit_rates(records: list[dict]) -> dict[str, dict[str, int]]:
-    streams: dict[str, dict[str, int]] = {
-        "preference-driven": {"hit": 0, "miss": 0, "near-tie": 0, "refined": 0},
-        "cold": {"hit": 0, "miss": 0, "near-tie": 0, "refined": 0},
+    """Count the records of each prediction stream by scored outcome.
+
+    Returns `{stream: {bucket: count}}`, with every bucket present in
+    both streams. `amended` holds the amended hits, which `hit` leaves
+    out; the other buckets are the record's `outcome`. A record with an
+    unknown stream or outcome is not counted.
+    """
+    buckets = ("hit", "miss", "near-tie", "refined", "amended")
+    streams = {
+        stream: dict.fromkeys(buckets, 0) for stream in ("preference-driven", "cold")
     }
     for record in records:
         stream = record.get("prediction_stream")
-        outcome = record.get("outcome")
-        if stream in streams and outcome in streams[stream]:
-            streams[stream][outcome] += 1
+        bucket = "amended" if is_amended_hit(record) else record.get("outcome")
+        if stream in streams and bucket in streams[stream]:
+            streams[stream][bucket] += 1
     return streams
 
 
@@ -115,11 +132,12 @@ def confirmations_for(
     chose an option that cited it without that rule having proposed it;
     that one is independent.
 
-    Two ways a citation earns nothing (AET#227). A rule listed in
+    Three ways a citation earns nothing (AET#227, AET#368). A rule listed in
     `rules_disconfirmed` was set aside by the decider: neither win nor
     loss. A record with `correction: true` had its reason replaced, so
     the rules it cites did not drive the ruling and none auto-bumps;
-    a rule that did drive it is credited by hand.
+    a rule that did drive it is credited by hand. An amended hit found
+    the prediction incomplete, so the rules behind it do not auto-bump.
     """
     if record.get("outcome") == "hit":
         candidates = [(rule, False) for rule in prediction_rules(record)]
@@ -135,6 +153,8 @@ def confirmations_for(
             skipped.append((rule, "disconfirmed"))
         elif record.get("correction") is True:
             skipped.append((rule, "correction"))
+        elif is_amended_hit(record):
+            skipped.append((rule, "amended"))
         else:
             confirmations.append((rule, independent))
     return confirmations, skipped
@@ -145,6 +165,8 @@ def build_pr_body(records: list[dict], streams: dict[str, dict[str, int]]) -> st
         counts = streams[stream]
         scored = counts["hit"] + counts["miss"]
         shown = f"{counts['hit']}/{scored} hits" if scored else "no scored"
+        if counts["amended"]:
+            shown += f", plus {counts['amended']} amended"
         extras = [
             f"{counts[bucket]} {bucket}"
             for bucket in ("refined", "near-tie")

@@ -205,7 +205,13 @@ def test_session_hit_rates_bucket_refined_separately() -> None:
         {"prediction_stream": "preference-driven", "outcome": "refined"},
     ]
     streams = record_confirm.session_hit_rates(records)
-    assert streams["cold"] == {"hit": 1, "miss": 1, "near-tie": 0, "refined": 1}
+    assert streams["cold"] == {
+        "hit": 1,
+        "miss": 1,
+        "near-tie": 0,
+        "refined": 1,
+        "amended": 0,
+    }
     assert streams["preference-driven"]["refined"] == 1
 
 

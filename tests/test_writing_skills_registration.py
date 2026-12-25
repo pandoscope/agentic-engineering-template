@@ -63,3 +63,45 @@ def test_the_root_lock_carries_the_rendered_writing_skills_entry(
 
     assert root.get(SKILL) is not None
     assert root[SKILL] == rendered[SKILL]
+
+
+def _general_skill_rows(agents_md: Path) -> list[list[str]]:
+    """The cells of each row of the skill table every repository gets.
+
+    Args:
+        agents_md: an `AGENTS.md`.
+
+    Returns:
+        One `[skill, trigger]` pair per row of the first skill table, in order.
+    """
+    skills_section = agents_md.read_text().split("## Skills")[1]
+    table = next(
+        block
+        for block in skills_section.split("\n\n")
+        if block.lstrip().startswith("| Skill")
+    )
+    return [
+        [cell.strip() for cell in line.strip().strip("|").split("|")]
+        for line in table.splitlines()
+        if line.startswith("| `")
+    ]
+
+
+@pytest.mark.xfail(strict=True)
+@pytest.mark.parametrize("kind", ["code", "docs"])
+def test_the_general_skill_table_says_when_writing_skills_fires(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+    kind: str,
+) -> None:
+    answers = {**base_answers, "agentic_project_kind": kind}
+    dst_path = render_answers(tmp_path, answers, f"writing-skills-row-{kind}")
+
+    rows = _general_skill_rows(dst_path / "AGENTS.md")
+
+    names = [name for name, _ in rows]
+    assert "`writing-skills`" in names
+    assert names == sorted(names), "the table is not in alphabetical order"
+    assert dict(rows)["`writing-skills`"] == (
+        "Writing or editing a skill, deriving a vendor skill, or reviewing a skill diff"
+    )

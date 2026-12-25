@@ -1,0 +1,92 @@
+"""A store writer with no store named fails and writes nothing (#127).
+
+Each writer runs as a process against a real store checkout, so the exit
+status and the files are what a session would see.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from tests.recorder_support import git
+
+PROJECT_ROOT = Path(__file__).parent.parent
+EVIDENCE_SOURCE = PROJECT_ROOT / "evidence-memory"
+URL_VARIABLE = "EVIDENCE_MEMORY_URL"
+
+DRAFT = {
+    "slug": "store-url-unset",
+    "symptom": "the writer files a record into the directory it stands in",
+    "triage": "code-bug",
+    "tier": 1,
+    "rung": "capsule",
+    "ticket": "https://github.com/acme/widget/issues/1",
+    "environment": "python 3.13, repo@abc1234",
+    "expected": "a writer with no store named exits non-zero",
+    "observed": "it writes a record",
+}
+
+
+def _make_evidence_store(tmp_path: Path, origin_url: str) -> Path:
+    """A checkout the writer accepts, its origin set to `origin_url`."""
+    store = tmp_path / "checkout"
+    for directory in ("tools", ".github/guards"):
+        shutil.copytree(
+            EVIDENCE_SOURCE / directory,
+            store / directory,
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
+    subprocess.run(["git", "init", "--quiet", str(store)], check=True)
+    git(store, "remote", "add", "origin", origin_url)
+    return store
+
+
+def _capture(
+    store: Path, *args: str, url: str | None = None
+) -> subprocess.CompletedProcess[str]:
+    """Run the store's writer from the store's root, `url` as the variable.
+
+    `url=None` leaves the variable unset.
+    """
+    env = {key: value for key, value in os.environ.items() if key != URL_VARIABLE}
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    if url is not None:
+        env[URL_VARIABLE] = url
+    return subprocess.run(
+        [sys.executable, str(store / "tools" / "capture.py"), "--draft", "-", *args],
+        cwd=store,
+        env=env,
+        input=json.dumps(DRAFT),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def _records(store: Path) -> list[Path]:
+    return sorted(store.glob("records/*.json"))
+
+
+@pytest.mark.xfail(strict=True, reason="red: capture.py never reads the variable")
+@pytest.mark.parametrize("url", [None, ""], ids=["unset", "empty"])
+def test_capture_without_a_named_store_fails_and_writes_nothing(
+    tmp_path: Path, url: str | None
+) -> None:
+    store = _make_evidence_store(tmp_path, "https://github.com/acme/evidence-memory")
+
+    result = _capture(store, url=url)
+
+    assert result.returncode != 0
+    assert URL_VARIABLE in result.stderr
+    assert "--store" in result.stderr
+    # Where the variable is set, per environment.
+    for environment in ("shell profile", "environment's configuration", "secret"):
+        assert environment in result.stderr
+    assert _records(store) == []

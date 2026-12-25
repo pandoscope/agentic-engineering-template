@@ -3,18 +3,52 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 from pathlib import Path
 
+import pytest
 import yaml
 
 from tests.render_support import render_answers
 
 CACHE_ACTION = "actions/cache@"
+UV_ACTION = "astral-sh/setup-uv@"
+STORES = ("decision-memory", "evidence-memory", "session-memory")
 
 
 def _steps(dst_path: Path, workflow: str, job: str) -> list[dict]:
     path = dst_path / ".github" / "workflows" / workflow
     return yaml.safe_load(path.read_text())["jobs"][job]["steps"]
+
+
+def _rendered_jobs(
+    tmp_path: Path, base_answers: dict[str, str]
+) -> Iterator[tuple[str, str, str, list[dict]]]:
+    """Every job of every workflow the template renders, in a consumer
+    repository and in each store.
+
+    Params:
+        tmp_path: an empty directory the renders go into.
+        base_answers: the answers of the consumer repository.
+
+    Returns: an iterator of (repository, workflow file, job, steps).
+
+    Errors: AssertionError when a render has no workflow.
+    """
+    renders = {"consumer": render_answers(tmp_path, base_answers, "consumer")}
+    for store in STORES:
+        answers = {
+            "agentic_subtemplate": store,
+            "agentic_merge_approvers": "actions-user",
+        }
+        renders[store] = render_answers(tmp_path, answers, store)
+    for repository, dst_path in renders.items():
+        workflows = sorted((dst_path / ".github" / "workflows").glob("*.yml"))
+        assert workflows, f"{repository} rendered no workflow"
+        for workflow in workflows:
+            jobs = yaml.safe_load(workflow.read_text())["jobs"]
+            for job, spec in jobs.items():
+                yield repository, workflow.name, job, spec.get("steps", [])
 
 
 def _cache_step(steps: list[dict]) -> dict:
@@ -53,3 +87,26 @@ def test_the_prek_job_restores_and_saves_the_prek_home(
     assert "${{ " + hashed + " }}" in key
     # A restore key would answer a changed configuration with an old cache.
     assert "restore-keys" not in cache["with"]
+
+
+@pytest.mark.xfail(strict=True)
+def test_every_setup_uv_step_turns_the_cache_on(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    """The action's `enable-cache` defaults to `auto`, which caches on
+    GitHub-hosted runners alone. The default dependency glob of the
+    pinned action names `**/uv.lock`, so the key follows a lock.
+    """
+    repositories = set()
+    for repository, workflow, job, steps in _rendered_jobs(tmp_path, base_answers):
+        for step in steps:
+            if not step.get("uses", "").startswith(UV_ACTION):
+                continue
+            where = f"{repository}: {workflow}, job {job}"
+            inputs = step.get("with", {})
+            assert inputs.get("enable-cache") is True, where
+            glob = inputs.get("cache-dependency-glob")
+            assert glob is None or "**/uv.lock" in glob, where
+            repositories.add(repository)
+    assert repositories == {"consumer", *STORES}

@@ -104,3 +104,43 @@ def test_the_general_skill_table_says_when_writing_skills_fires(
     assert dict(rows)["`writing-skills`"] == (
         "Writing or editing a skill, deriving a vendor skill, or reviewing a skill diff"
     )
+
+
+AUTHORITY = (
+    "**Writing skills:** the `writing-skills` skill is the authority on writing skills."
+)
+
+
+def _prose_naming_the_skill(agents_md: Path) -> list[str]:
+    """The paragraphs outside the skill tables that name `writing-skills`.
+
+    Args:
+        agents_md: an `AGENTS.md`.
+
+    Returns:
+        The paragraphs, in the order the file has them.
+    """
+    return [
+        paragraph.strip()
+        for paragraph in agents_md.read_text().split("\n\n")
+        if f"`{SKILL}`" in paragraph and not paragraph.lstrip().startswith("| Skill")
+    ]
+
+
+@pytest.mark.xfail(strict=True)
+@pytest.mark.parametrize("kind", ["code", "docs"])
+def test_agents_md_says_of_writing_skills_only_that_it_is_the_authority(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+    kind: str,
+) -> None:
+    """One sentence, so none of the skill's rules has a second home here (#85)."""
+    answers = {**base_answers, "agentic_project_kind": kind}
+    dst_path = render_answers(tmp_path, answers, f"writing-skills-authority-{kind}")
+
+    assert _prose_naming_the_skill(dst_path / "AGENTS.md") == [AUTHORITY]
+
+
+@pytest.mark.xfail(strict=True)
+def test_the_root_agents_md_carries_the_authority_sentence() -> None:
+    assert _prose_naming_the_skill(PROJECT_ROOT / "AGENTS.md") == [AUTHORITY]

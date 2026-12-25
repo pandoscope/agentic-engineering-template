@@ -138,3 +138,21 @@ def test_a_rewrite_on_main_needs_no_label_on_the_branch(store: StoreRepo) -> Non
     result = store.run_guard(PREFERENCE_GUARD)
 
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.xfail(strict=True)
+def test_a_bump_on_main_does_not_touch_the_set_of_the_branch(
+    store: StoreRepo,
+) -> None:
+    store.write("store.config.json", '{"budget_tokens": 1}')
+    store.commit("chore: lower the budget")
+    store.cut_branch()
+    store.on("pr").commit("chore: unrelated")
+    store.on("main").write_rule("Rejects new dependencies.", confirmed=2)
+    store.commit("pref-confirm: Rejects new dependencies. (n=2)")
+    store.check_out_merge_ref()
+
+    result = store.run_guard(PREFERENCE_GUARD)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "does not touch the preference set" in result.stdout

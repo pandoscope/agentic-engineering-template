@@ -76,4 +76,4 @@ def test_the_join_path_feeds_the_existing_body_to_the_composer() -> None:
     assert 'gh pr view "$EXISTING_PR" --json body' in workflow
     assert "scripts/ci/template-update-body.sh" in workflow
     # The join edit posts the composed body, not the release section.
-    assert "--body-file /tmp/pr-body.md" in workflow
+    assert '--body-file "$RUNNER_TEMP/pr-body.md"' in workflow

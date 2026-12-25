@@ -45,6 +45,27 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
 
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39 # v8.2.0
+        # uv, its cache, its tools and its Pythons go into directories
+        # of the job's own. On a self-hosted runner their defaults are
+        # in HOME or in the runner's tool cache, which repositories
+        # share.
+        env:
+          UV_PYTHON_INSTALL_DIR: {% raw %}${{ runner.temp }}/uv-python-dir{% endraw %}
+          # DECISION:NOVEL — the action looks for uv in the runner's
+          # tool cache and has no input for another one, and the
+          # runner overwrites a step's RUNNER_TOOL_CACHE. So Node sets
+          # it in the action's own process, before the action runs.
+          # This holds while the action is a Node action that reads
+          # the variable.
+          NODE_OPTIONS: >-
+            --import "data:text/javascript,process.env.RUNNER_TOOL_CACHE=process.env.RUNNER_TEMP+'/tool-cache'"
+        with:
+          # The default, `auto`, caches on GitHub-hosted runners alone.
+          enable-cache: true
+          cache-local-path: {% raw %}${{ runner.temp }}/setup-uv-cache{% endraw %}
+          tool-dir: {% raw %}${{ runner.temp }}/uv-tool-dir{% endraw %}
+          # Unset, the action puts ~/.local/bin on PATH.
+          tool-bin-dir: {% raw %}${{ runner.temp }}/uv-tool-bin-dir{% endraw %}
 
       - name: Recopy the stamped template version and diff
         run: |
@@ -114,6 +135,14 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
         with:
           fetch-depth: 0
+{%- set commitlint_packages = ["@commitlint/cli@" ~ agentic_commitlint_major, "@commitlint/config-conventional@" ~ agentic_commitlint_major] %}
+
+      # npm's downloads, in a directory of the job's own: ~/.npm on a
+      # self-hosted runner is shared between repositories.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: {% raw %}${{ runner.temp }}/npm{% endraw %}
+          key: {% raw %}commitlint-${{ runner.os }}-{% endraw %}{{ commitlint_packages | join("-") }}
 
       # Installed into the checkout, not only npx's cache: commitlint
       # resolves the config's `extends` preset from the REPO directory,
@@ -123,8 +152,10 @@ jobs:
       # major is the commitlint hook's, so CI and the hook judge a
       # message with the same rules.
       - name: Lint every commit on this PR
+        env:
+          npm_config_cache: {% raw %}${{ runner.temp }}/npm{% endraw %}
         run: |
-          npm install --no-save --no-audit --no-fund @commitlint/cli@{{ agentic_commitlint_major }} @commitlint/config-conventional@{{ agentic_commitlint_major }}
+          npm install --no-save --no-audit --no-fund {{ commitlint_packages | join(" ") }}
           npx --no-install commitlint --config commitlint.config.mjs --from {% raw %}${{ github.event.pull_request.base.sha }}{% endraw %} --to {% raw %}${{ github.event.pull_request.head.sha }}{% endraw %}
 
   # Linear history (skills#147): a working branch is rebased onto
@@ -157,9 +188,49 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
 
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39 # v8.2.0
+        # uv, its cache, its tools and its Pythons go into directories
+        # of the job's own. On a self-hosted runner their defaults are
+        # in HOME or in the runner's tool cache, which repositories
+        # share.
+        env:
+          UV_PYTHON_INSTALL_DIR: {% raw %}${{ runner.temp }}/uv-python-dir{% endraw %}
+          # The action looks for uv in the runner's tool cache and has
+          # no input for another one, and the runner overwrites a
+          # step's RUNNER_TOOL_CACHE. So Node sets it in the action's
+          # own process, before the action runs.
+          NODE_OPTIONS: >-
+            --import "data:text/javascript,process.env.RUNNER_TOOL_CACHE=process.env.RUNNER_TEMP+'/tool-cache'"
+        with:
+          # The default, `auto`, caches on GitHub-hosted runners alone.
+          enable-cache: true
+          cache-local-path: {% raw %}${{ runner.temp }}/setup-uv-cache{% endraw %}
+          tool-dir: {% raw %}${{ runner.temp }}/uv-tool-dir{% endraw %}
+          # Unset, the action puts ~/.local/bin on PATH.
+          tool-bin-dir: {% raw %}${{ runner.temp }}/uv-tool-bin-dir{% endraw %}
+
+      # DECISION:SCOPE — prek's directory is one of the job's own, not
+      # the default ~/.cache/prek: a self-hosted runner's HOME is shared
+      # between repositories. GitHub's cache is the repository's own and
+      # carries the directory from job to job. The hook environments
+      # hold absolute paths, so a runner whose temporary directory
+      # differs fills a cache of its own.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: {% raw %}${{ runner.temp }}/prek{% endraw %}
+          key: {% raw %}prek-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.pre-commit-config.yaml', '.pre-commit-config.local.yaml') }}{% endraw %}
 
       # prek bootstraps hook runtimes (node for markdownlint/commitlint,
       # go for actionlint) itself; uvx provides prek.
       - name: Run prek hooks
+        env:
+          PREK_HOME: {% raw %}${{ runner.temp }}/prek{% endraw %}
+          # Go builds some hooks, and would keep what it downloads and
+          # compiles in HOME. The cache above holds the built hooks, so
+          # these directories end with the job. Without -modcacherw Go
+          # writes its modules read-only, and the runner cannot delete
+          # them.
+          GOCACHE: {% raw %}${{ runner.temp }}/go-build{% endraw %}
+          GOMODCACHE: {% raw %}${{ runner.temp }}/go-mod{% endraw %}
+          GOFLAGS: -modcacherw
         run: uvx prek run --all-files --show-diff-on-failure
 {%- endif %}

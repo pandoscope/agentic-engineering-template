@@ -68,7 +68,6 @@ def test_an_amendment_changes_no_outcome_but_a_hit(outcome: str) -> None:
     assert streams["preference-driven"][outcome] == 1
 
 
-@pytest.mark.xfail(strict=True, reason="#368")
 def test_an_amended_hit_confirms_none_of_the_predictions_rules() -> None:
     confirmations, skipped = record_confirm.confirmations_for(
         pick(amendment="use --patch")

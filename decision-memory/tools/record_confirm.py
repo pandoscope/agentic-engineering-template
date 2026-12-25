@@ -132,11 +132,12 @@ def confirmations_for(
     chose an option that cited it without that rule having proposed it;
     that one is independent.
 
-    Two ways a citation earns nothing (AET#227). A rule listed in
+    Three ways a citation earns nothing (AET#227, AET#368). A rule listed in
     `rules_disconfirmed` was set aside by the decider: neither win nor
     loss. A record with `correction: true` had its reason replaced, so
     the rules it cites did not drive the ruling and none auto-bumps;
-    a rule that did drive it is credited by hand.
+    a rule that did drive it is credited by hand. An amended hit found
+    the prediction incomplete, so the rules behind it do not auto-bump.
     """
     if record.get("outcome") == "hit":
         candidates = [(rule, False) for rule in prediction_rules(record)]
@@ -152,6 +153,8 @@ def confirmations_for(
             skipped.append((rule, "disconfirmed"))
         elif record.get("correction") is True:
             skipped.append((rule, "correction"))
+        elif is_amended_hit(record):
+            skipped.append((rule, "amended"))
         else:
             confirmations.append((rule, independent))
     return confirmations, skipped

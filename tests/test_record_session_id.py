@@ -38,3 +38,20 @@ def test_open_reads_claude_session_id_when_it_alone_names_the_session(
     state = open_session(tmp_path, monkeypatch)
 
     assert state["session"] == "local-1"
+
+
+@pytest.mark.xfail(strict=True)
+def test_open_reads_the_harness_id_before_the_claude_session_id(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The harness id ``cse_<id>`` names the session ``session_<id>``."""
+    monkeypatch.setenv("CLAUDE_CODE_REMOTE_SESSION_ID", "cse_cloud1")
+    monkeypatch.setenv("CLAUDE_SESSION_ID", "local-1")
+
+    state = open_session(tmp_path, monkeypatch)
+
+    assert state["session"] == "session_cloud1"
+    said = "Session: session_cloud1 (from CLAUDE_CODE_REMOTE_SESSION_ID)"
+    assert said in capsys.readouterr().out

@@ -23,15 +23,17 @@ def run_git(repo: Path, *args: str) -> None:
     subprocess.run([*GIT, *args], cwd=repo, check=True, capture_output=True)
 
 
-def template_repo(tmp_path: Path) -> Path:
-    """This checkout's working tree as a template repo of its own.
+def template_repo(tmp_path: Path, checkout: Path = PROJECT_ROOT) -> Path:
+    """A checkout's working tree as a template repo of its own.
 
-    `copier update` needs two tagged versions; tagging this clone would
+    `copier update` checks out commits and tags. Tagging the checkout would
     leak into every render that resolves the latest tag, so the tags
     live in a throwaway copy of the files as they are, edits included.
 
     Args:
         tmp_path: directory the repo is made in.
+        checkout: work tree whose tracked and untracked files are copied;
+            ignored files are left out.
 
     Returns:
         The repo's path, with one commit, tagged `v1.0.0`.
@@ -41,13 +43,13 @@ def template_repo(tmp_path: Path) -> Path:
     """
     listed = subprocess.run(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-        cwd=PROJECT_ROOT,
+        cwd=checkout,
         check=True,
         capture_output=True,
     ).stdout.decode()
     repo = tmp_path / "template-repo"
     for name in filter(None, listed.split("\0")):
-        src = PROJECT_ROOT / name
+        src = checkout / name
         # A deleted file is still listed, and so is a nested repo's directory.
         if not (src.is_file() or src.is_symlink()):
             continue

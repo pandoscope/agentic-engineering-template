@@ -9,7 +9,8 @@ the template's older one: measured on #421 and again on #436.
 Each lock entry now names a commit, and the copy installs with
 `--frozen-lockfile`. These tests run that path in the suite, tasks
 included: the template's own lock, a lock pinned behind its source's
-default branch, and a hash that does not match its commit. Needs the network.
+default branch, a hash that does not match its commit, and a dirty
+checkout. Needs the network.
 """
 
 from __future__ import annotations
@@ -106,12 +107,18 @@ def _copy(template: Path, dst_path: Path, answers: dict[str, str]) -> None:
 
 
 def _assert_update_leaves_the_tree_clean(
-    template: Path, dst_path: Path, answers: dict[str, str]
+    checkout: Path, dst_path: Path, answers: dict[str, str]
 ) -> None:
     """Copy, commit, update at the same ref; only the answers file may change.
 
     The answers file records the resolved commit.
     """
+    # DECISION:SCOPE — a dirty checkout is judged on its files as they stand,
+    # rather than reported as dirty or judged at HEAD: a run before a commit
+    # then tests the edit to be committed. copier commits a dirty checkout only
+    # in a temporary clone of its own, and the update cannot check that commit
+    # out (#474).
+    template = template_repo(dst_path.parent, checkout)
     _copy(template, dst_path, answers)
     _git(dst_path, "add", "-A")
     # The stamp's own hooks are not under test here.
@@ -202,7 +209,6 @@ def test_the_template_repo_keeps_a_symlink_a_symlink(tmp_path: Path) -> None:
     assert (repo / "template" / ".claude" / "skills").is_symlink()
 
 
-@pytest.mark.xfail(strict=True)
 def test_a_dirty_checkout_is_judged_as_it_stands(
     tmp_path: Path,
     base_answers: dict[str, str],

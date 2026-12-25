@@ -24,7 +24,8 @@ Verbs:
            choices under the active preference set, with no decider
            present — replay material, never preference input
   check    validate both record corpora + dangling refs + the
-           preference-set pair (schema, mirror, token budget)
+           preference-set pair (schema, mirror, the store's token
+           budget)
   submit   compute two-stream hit rates (refined and near-tie
            bucketed separately), auto-bump pref-confirm counters for
            clean preference-driven hits, push, open the PR (or emit
@@ -345,8 +346,14 @@ def cmd_record(args: argparse.Namespace) -> int:
 
 
 def cmd_check(args: argparse.Namespace) -> int:
+    """Validate the store as it stands, holding it to its own budget.
+
+    Returns 0 when the store is valid, 1 after printing every finding.
+    Raises SystemExit when the store config or its reader is unusable.
+    """
     repo_dir = store_root()
     validator = load_validator(repo_dir)
+    budget_tokens = int(load_store_config(repo_dir)["budget_tokens"])
 
     errors: list[str] = []
     records: dict[str, dict] = {}
@@ -403,7 +410,7 @@ def cmd_check(args: argparse.Namespace) -> int:
                     f"{validator.PREFERENCES_SOURCE} — run "
                     "`python .github/store/render_preferences.py render`"
                 )
-            errors.extend(validator.check_preferences_budget(rendered))
+            errors.extend(validator.check_preferences_budget(rendered, budget_tokens))
 
     for error in errors:
         print(f"CHECK FAIL: {error}", file=sys.stderr)

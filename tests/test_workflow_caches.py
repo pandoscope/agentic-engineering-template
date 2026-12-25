@@ -6,7 +6,6 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
-import pytest
 import yaml
 
 from tests.render_support import render_answers
@@ -111,7 +110,6 @@ def test_every_setup_uv_step_turns_the_cache_on(
     assert repositories == {"consumer", *STORES}
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_commitlint_job_caches_the_npm_downloads_of_its_install(
     tmp_path: Path,
     base_answers: dict[str, str],

@@ -16,6 +16,7 @@ Verbs:
            session branch, name the session, run the stateless
            closed-unmerged-PR sweep. Without --session the session is
            the first that these name:
+           SESSION_URL in ~/.claude/session.env;
            CLAUDE_CODE_REMOTE_SESSION_ID=cse_<id>, as session_<id>;
            CLAUDE_SESSION_ID
   record   mint + validate + write one decision record per input

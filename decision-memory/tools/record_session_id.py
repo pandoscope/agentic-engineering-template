@@ -14,16 +14,42 @@ pandoscope/meta#302 replaces both.
 from __future__ import annotations
 
 import os
+import re
+from pathlib import Path
+
+
+def read_session_env(path: Path, name: str) -> str:
+    """The value the last ``name=`` line of the file at ``path`` gives.
+
+    Returns it without whitespace and double quotes, or "" when the file
+    or such a line is absent. Raises OSError when the file exists and
+    cannot be read.
+    """
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return ""
+    values = re.findall(rf"^(?:export )?{name}=(.*)$", text, re.MULTILINE)
+    if not values:
+        return ""
+    return re.sub(r'[\s"]', "", values[-1])
 
 
 def find_session() -> tuple[str | None, str | None]:
     """This session's id and the source that named it.
 
-    Returns ``(session, source)``, the first of
+    Returns ``(session, source)``, the first of ``SESSION_URL`` in
+    ``~/.claude/session.env`` (the URL's last segment),
     ``CLAUDE_CODE_REMOTE_SESSION_ID`` (``cse_<id>`` is the session
     ``session_<id>``) and ``CLAUDE_SESSION_ID``. Both are None when
-    neither is set.
+    none of them is set. Raises OSError when session.env exists and
+    cannot be read.
     """
+    env_file = Path.home() / ".claude" / "session.env"
+    url = read_session_env(env_file, "SESSION_URL")
+    if url:
+        session = url.removesuffix("/").rsplit("/", 1)[-1]
+        return session, f"SESSION_URL in {env_file}"
     harness_id = os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID")
     if harness_id:
         session = "session_" + harness_id.removeprefix("cse_")

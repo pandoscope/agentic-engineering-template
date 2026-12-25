@@ -62,7 +62,6 @@ def test_open_reads_the_harness_id_before_the_claude_session_id(
     assert said in capsys.readouterr().out
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize(
     "session_env",
     [

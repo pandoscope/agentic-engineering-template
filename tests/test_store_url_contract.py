@@ -89,3 +89,18 @@ def test_capture_without_a_named_store_fails_and_writes_nothing(
     for environment in ("shell profile", "environment's configuration", "secret"):
         assert environment in result.stderr
     assert _records(store) == []
+
+
+@pytest.mark.xfail(strict=True, reason="red: the variable is only checked for presence")
+def test_capture_refuses_a_checkout_the_variable_does_not_name(
+    tmp_path: Path,
+) -> None:
+    """Standing in another store's checkout is no way to name it."""
+    store = _make_evidence_store(tmp_path, "https://github.com/other/evidence-memory")
+
+    result = _capture(store, url="https://github.com/acme/evidence-memory.git")
+
+    assert result.returncode != 0
+    assert "other/evidence-memory" in result.stderr
+    assert "acme/evidence-memory" in result.stderr
+    assert _records(store) == []

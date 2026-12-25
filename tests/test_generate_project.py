@@ -293,6 +293,7 @@ def test_project_kind_docs_omits_code_artifacts(
         "to-spec",
         "writing-adrs",
         "writing-prose",
+        "writing-skills",
     }
 
 

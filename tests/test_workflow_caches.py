@@ -6,7 +6,6 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
-import pytest
 import yaml
 
 from tests.render_support import render_answers
@@ -89,7 +88,6 @@ def test_the_prek_job_restores_and_saves_the_prek_home(
     assert "restore-keys" not in cache["with"]
 
 
-@pytest.mark.xfail(strict=True)
 def test_every_setup_uv_step_turns_the_cache_on(
     tmp_path: Path,
     base_answers: dict[str, str],

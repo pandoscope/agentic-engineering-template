@@ -48,10 +48,11 @@ def template_repo(tmp_path: Path) -> Path:
     repo = tmp_path / "template-repo"
     for name in filter(None, listed.split("\0")):
         src = PROJECT_ROOT / name
-        if not src.is_file() or src.is_symlink():
+        # A deleted file is still listed, and so is a nested repo's directory.
+        if not (src.is_file() or src.is_symlink()):
             continue
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, repo / name)
+        shutil.copy2(src, repo / name, follow_symlinks=False)
     run_git(repo, "init", "-q", "-b", "main")
     run_git(repo, "add", "-A")
     run_git(repo, "commit", "-q", "-m", "chore: template")

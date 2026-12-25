@@ -196,7 +196,6 @@ def test_a_hash_that_does_not_match_its_ref_fails_the_copy(
         _copy(template, tmp_path / "fixture", base_answers)
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_template_repo_keeps_a_symlink_a_symlink(tmp_path: Path) -> None:
     """The template ships `.claude/skills` as a link (`_preserve_symlinks`)."""
     repo = template_repo(tmp_path)

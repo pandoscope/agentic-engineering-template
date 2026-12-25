@@ -44,6 +44,7 @@ STORE_FILES = frozenset(
         ".github/store/tests/test_guards.py",
         ".github/store/tests/test_preference_ids.py",
         ".github/store/tests/test_preferences.py",
+        ".github/store/tests/test_pull_request_range.py",
         ".github/store/tests/test_replay.py",
         ".github/store/tests/test_similarity.py",
         ".github/workflows/preferences-budget.yml",
@@ -226,6 +227,23 @@ def test_store_render_ships_both_lifecycle_skills(tmp_path: Path) -> None:
     skills = dst_path / ".agents" / "skills"
     assert (skills / "extract-preferences" / "SKILL.md").is_file()
     assert (skills / "compact-preferences" / "SKILL.md").is_file()
+
+
+def test_the_guard_workflows_take_the_range_from_the_merge_ref(
+    tmp_path: Path,
+) -> None:
+    """The event's `base.sha` is stale on a branch behind `main` (#231):
+    neither guard is handed it, so each reads the merge ref's parents."""
+    dst_path = _render_store(tmp_path)
+    workflows = dst_path / ".github" / "workflows"
+    for name, script in (
+        ("guards.yml", ".github/guards/guards.py"),
+        ("preferences-guard.yml", ".github/store/preferences_guard.py"),
+    ):
+        workflow = (workflows / name).read_text()
+        assert f"python {script}" in workflow, name
+        assert "base.sha" not in workflow, name
+        assert "--base" not in workflow, name
 
 
 def test_default_render_contains_no_guard_files(

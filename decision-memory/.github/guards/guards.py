@@ -274,6 +274,17 @@ APPEND_ONLY_DIRS = (
 )
 
 
+class NoMergeRefError(RuntimeError):
+    """No `--base` was given and `HEAD` is not a pull request's merge ref."""
+
+
+def pull_request_base(base: str | None) -> str:
+    """Stub: the commit the pull request's own changes start from."""
+    if base:
+        return base
+    raise NotImplementedError("pull_request_base without --base")
+
+
 def check_append_only(base: str) -> list[str]:
     """No modify/delete/rename ever touches a recorded ruling.
 

@@ -6,6 +6,7 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
+import pytest
 import yaml
 
 from tests.render_support import render_answers
@@ -108,3 +109,38 @@ def test_every_setup_uv_step_turns_the_cache_on(
             assert glob is None or "**/uv.lock" in glob, where
             repositories.add(repository)
     assert repositories == {"consumer", *STORES}
+
+
+@pytest.mark.xfail(strict=True)
+def test_the_commitlint_job_caches_the_npm_downloads_of_its_install(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    """The key names every package spec the install names, so a new
+    major gives a new key.
+    """
+    keys = {}
+    for major in ("20", "21"):
+        answers = {**base_answers, "agentic_commitlint_major": major}
+        dst_path = render_answers(tmp_path, answers, f"commitlint-cache-{major}")
+        steps = _steps(dst_path, "lint.yml", "commitlint")
+
+        cache = _cache_step(steps)
+        run = _run_step(steps, "npm install")
+
+        assert re.fullmatch(rf"{CACHE_ACTION}[0-9a-f]{{40}}", cache["uses"])
+        assert steps.index(cache) < steps.index(run)
+        assert cache["with"]["path"] == run["env"]["npm_config_cache"]
+        install = next(
+            line for line in run["run"].splitlines() if line.startswith("npm install")
+        )
+        packages = [word for word in install.split() if word.startswith("@")]
+        assert len(packages) == 2
+        key = cache["with"]["key"]
+        for package in packages:
+            assert package.endswith(f"@{major}")
+            assert package in key
+        assert "${{ runner.os }}" in key
+        assert "restore-keys" not in cache["with"]
+        keys[major] = key
+    assert keys["20"] != keys["21"]

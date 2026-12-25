@@ -184,3 +184,14 @@ def test_without_base_a_head_that_is_no_merge_fails(store: Path) -> None:
     assert result.returncode == 1, result.stdout + result.stderr
     assert f"HEAD ({sha[:9]}) has 1 parent(s)" in result.stderr
     assert "--base <sha>" in result.stderr
+
+
+@pytest.mark.xfail(strict=True)
+def test_a_commit_on_main_is_not_linted_for_the_branch(store: Path) -> None:
+    _commit(store, "chore: a type the store uses")
+    git(store, "checkout", "--quiet", "main")
+    _commit(store, "docs: a type the store does not use")
+
+    result = _run_guard_step(store, RECORD_GUARD, _check_out_merge_ref(store))
+
+    assert result.returncode == 0, result.stdout + result.stderr

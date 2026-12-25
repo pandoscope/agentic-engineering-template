@@ -101,3 +101,26 @@ def test_open_reads_session_id_before_session_url(
     assert state["session"] == "session_id1"
     said = f"(from SESSION_ID in {no_host_session / '.claude' / 'session.env'})"
     assert said in capsys.readouterr().out
+
+
+@pytest.mark.xfail(strict=True)
+def test_open_says_that_nothing_names_the_session(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    no_host_session: Path,
+) -> None:
+    """The transcript id is no session id, so it is never stored as one."""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "0f4c3a6e-transcript")
+
+    state = open_session(tmp_path, monkeypatch)
+
+    assert state["session"] is None
+    assert "0f4c3a6e-transcript" not in json.dumps(state)
+    env_file = no_host_session / ".claude" / "session.env"
+    said = (
+        "Session: none — nothing names this session "
+        f"(no SESSION_ID or SESSION_URL in {env_file}, "
+        "no CLAUDE_CODE_REMOTE_SESSION_ID, no CLAUDE_SESSION_ID)"
+    )
+    assert said in capsys.readouterr().out

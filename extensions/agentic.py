@@ -7,6 +7,7 @@ import shlex
 import subprocess
 from pathlib import Path
 
+import yaml
 from jinja2.ext import Extension
 
 # The literal template-side dirname: resolved by copier at render time,
@@ -154,6 +155,86 @@ def disambiguate_pin(from_source: bool, version: str) -> str:
     return version
 
 
+# The labels actionlint accepts with no config entry, in lowercase.
+# DECISION:ARCH — a copy of the lists in actionlint's rule_runner_label.go,
+# at the rev the stamped .pre-commit-config.yaml pins.
+# actionlint is the authoritative side, so a bump of that rev updates this set.
+# tests/test_actionlint_config.py fails on a label here that the hook rejects.
+# DECISION:SCOPE — #293 exempts "GitHub's own labels".
+# Those are the labels this rev knows:
+# a newer GitHub label gets an entry, which the hook needs.
+ACTIONLINT_KNOWN_LABELS = frozenset(
+    {
+        # GitHub-hosted runners.
+        "windows-latest",
+        "windows-latest-8-cores",
+        "windows-2025",
+        "windows-2022",
+        "windows-2019",
+        "ubuntu-latest",
+        "ubuntu-latest-4-cores",
+        "ubuntu-latest-8-cores",
+        "ubuntu-latest-16-cores",
+        "ubuntu-24.04",
+        "ubuntu-24.04-arm",
+        "ubuntu-22.04",
+        "ubuntu-22.04-arm",
+        "ubuntu-20.04",
+        "macos-latest",
+        "macos-latest-xl",
+        "macos-latest-xlarge",
+        "macos-latest-large",
+        "macos-15-xlarge",
+        "macos-15-large",
+        "macos-15",
+        "macos-14-xl",
+        "macos-14-xlarge",
+        "macos-14-large",
+        "macos-14",
+        "macos-13-xl",
+        "macos-13-xlarge",
+        "macos-13-large",
+        "macos-13",
+        # The labels GitHub gives a self-hosted runner.
+        "self-hosted",
+        "linux",
+        "macos",
+        "windows",
+        "x64",
+        "arm",
+        "arm64",
+    }
+)
+
+
+def actionlint_labels(runner: str) -> list[str]:
+    """The labels `.github/actionlint.yaml` declares for a runner answer.
+
+    Args:
+        runner: the agentic_actions_runner answer: one label, or a YAML
+            list of labels written as a string.
+
+    Returns:
+        The answer's labels that actionlint does not know by itself,
+        in the answer's order; empty when it knows them all.
+
+    Raises:
+        ValueError: the answer is neither one label nor a list of labels.
+    """
+    # BaseLoader keeps every label the string it was written as:
+    # the safe loader reads a label such as `on` or `1` as a bool or an int.
+    parsed = yaml.load(runner, Loader=yaml.BaseLoader)
+    labels = parsed if isinstance(parsed, list) else [parsed]
+    # DECISION:SCOPE — #293 names one label or a list of labels.
+    # Any other answer fails the stamp, the `group:` mapping of runs-on included.
+    if not labels or not all(isinstance(label, str) and label for label in labels):
+        raise ValueError(
+            "agentic_actions_runner is neither one label nor a list of labels: "
+            f"{runner!r}"
+        )
+    return [label for label in labels if label.lower() not in ACTIONLINT_KNOWN_LABELS]
+
+
 def _git_remote_url() -> str | None:
     try:
         result = subprocess.run(
@@ -218,3 +299,4 @@ class AgenticExtension(Extension):
         environment.globals["disambiguate_lint_files"] = disambiguate_lint_files
         environment.globals["disambiguate_command"] = disambiguate_command
         environment.globals["disambiguate_pin"] = disambiguate_pin
+        environment.globals["actionlint_labels"] = actionlint_labels

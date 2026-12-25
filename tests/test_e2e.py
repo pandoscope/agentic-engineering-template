@@ -107,6 +107,8 @@ COMMON_FILES = frozenset(
 GITHUB_ONLY_FILES = frozenset(
     {
         ".github/workflows/template-update.yml",
+        # Declares the answered runner's labels to actionlint (#293).
+        ".github/actionlint.yaml",
         ".github/labels.toml",
         ".github/workflows/add-to-project.yml",
         ".github/workflows/labels.yml",

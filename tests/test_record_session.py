@@ -15,9 +15,7 @@ from pathlib import Path
 import pytest
 
 from tests.conftest import load_module
-
-PROJECT_ROOT = Path(__file__).parent.parent
-RECORDER = PROJECT_ROOT / "decision-memory" / "tools" / "record.py"
+from tests.recorder_support import make_store
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -39,49 +37,7 @@ def parked_store(tmp_path: Path) -> Path:
     committed on that branch rides along into the next session unless
     the session branch is based on the default branch instead.
     """
-    origin = tmp_path / "origin.git"
-    subprocess.run(
-        ["git", "init", "--quiet", "--bare", "-b", "main", str(origin)],
-        check=True,
-        capture_output=True,
-    )
-    store = tmp_path / "decision-memory"
-    subprocess.run(
-        ["git", "clone", "--quiet", str(origin), str(store)],
-        check=True,
-        capture_output=True,
-    )
-    git(store, "config", "user.email", "recorder@example.com")
-    git(store, "config", "user.name", "Recorder Test")
-
-    (store / "preferences.json").write_text('{"rules": []}\n')
-    (store / "preferences.txt").write_text("")
-    # The store's own .gitignore, so importing the recorder in-process
-    # does not make the worktree look dirty.
-    (store / ".gitignore").write_text(
-        (PROJECT_ROOT / "decision-memory" / ".gitignore").read_text()
-    )
-    # The whole recorder, not just its entry: it is three modules that
-    # import each other by bare name from the directory they sit in.
-    (store / "tools").mkdir()
-    for module in RECORDER.parent.glob("*.py"):
-        (store / "tools" / module.name).write_text(module.read_text())
-    # The recorder validates against the store's vendored copy, so the
-    # fixture has to be a real store, guard included.
-    guards = store / ".github" / "guards"
-    guards.mkdir(parents=True)
-    (guards / "decision_validator.py").write_text(
-        (
-            PROJECT_ROOT
-            / "decision-memory"
-            / ".github"
-            / "guards"
-            / "decision_validator.py"
-        ).read_text()
-    )
-    git(store, "add", "-A")
-    git(store, "commit", "--quiet", "-m", "seed store")
-    git(store, "push", "--quiet", "-u", "origin", "main")
+    store = make_store(tmp_path, [])
 
     git(store, "checkout", "--quiet", "-b", "session/20260101T000000Z")
     (store / "decisions").mkdir()
@@ -165,7 +121,6 @@ def test_each_record_reaches_the_remote_as_it_lands(
     assert advertised.split()[0] == local
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_parked_store_runs_the_recorder_in_a_fresh_interpreter(
     parked_store: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

@@ -1,0 +1,69 @@
+"""An amended hit is neither a plain hit nor a miss (#368).
+
+The decider picks the prediction slot and changes what it entails. The
+grilling skill records it as `outcome: "hit"` with an `amendment`.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from tests.conftest import load_module
+from tests.test_decision_validator import dv, valid_record
+
+PROJECT_ROOT = Path(__file__).parent.parent
+STORE = PROJECT_ROOT / "decision-memory"
+
+record_confirm = load_module(
+    "amended_record_confirm", STORE / "tools" / "record_confirm.py"
+)
+
+
+def pick(outcome: str = "hit", **fields: object) -> dict:
+    """The record of the ticket's failing example, without its amendment."""
+    return {
+        "id": "20261225T050000Z-small-diffs",
+        "prediction_stream": "preference-driven",
+        "outcome": outcome,
+        "chosen_slot": 1,
+        "options": [
+            {"slot": 1, "role": "prediction", "rules_cited": ["prefer small diffs"]}
+        ],
+        **fields,
+    }
+
+
+def test_the_validator_passes_a_hit_with_an_amendment() -> None:
+    record = valid_record()
+    record["chosen_slot"] = 1
+    record["chosen"] = "read-only deploy key, but use --patch"
+    record["operative_reason"] = None
+    record["outcome"] = "hit"
+    record["amendment"] = "use --patch"
+    assert dv.validate_record(record) == []
+
+
+@pytest.mark.xfail(strict=True, reason="#368")
+def test_an_amended_hit_counts_beside_the_other_outcomes() -> None:
+    streams = record_confirm.session_hit_rates([pick(amendment="use --patch")])
+    assert streams["preference-driven"] == {
+        "hit": 0,
+        "miss": 0,
+        "near-tie": 0,
+        "refined": 0,
+        "amended": 1,
+    }
+
+
+@pytest.mark.parametrize("fields", [{}, {"amendment": None}, {"amendment": ""}])
+def test_a_hit_without_an_amendment_counts_as_a_plain_hit(fields: dict) -> None:
+    streams = record_confirm.session_hit_rates([pick(**fields)])
+    assert streams["preference-driven"]["hit"] == 1
+
+
+@pytest.mark.parametrize("outcome", ["miss", "near-tie", "refined"])
+def test_an_amendment_changes_no_outcome_but_a_hit(outcome: str) -> None:
+    streams = record_confirm.session_hit_rates([pick(outcome, amendment="use --patch")])
+    assert streams["preference-driven"][outcome] == 1

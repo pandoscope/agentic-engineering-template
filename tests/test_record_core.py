@@ -197,6 +197,7 @@ def test_resolve_batch_supersedes_rejects_conflicting_fields() -> None:
         record_tool.resolve_batch_refs(drafts, NOW)
 
 
+@pytest.mark.xfail(strict=True, reason="#368")
 def test_session_hit_rates_bucket_refined_separately() -> None:
     records = [
         {"prediction_stream": "cold", "outcome": "hit"},
@@ -205,7 +206,13 @@ def test_session_hit_rates_bucket_refined_separately() -> None:
         {"prediction_stream": "preference-driven", "outcome": "refined"},
     ]
     streams = record_confirm.session_hit_rates(records)
-    assert streams["cold"] == {"hit": 1, "miss": 1, "near-tie": 0, "refined": 1}
+    assert streams["cold"] == {
+        "hit": 1,
+        "miss": 1,
+        "near-tie": 0,
+        "refined": 1,
+        "amended": 0,
+    }
     assert streams["preference-driven"]["refined"] == 1
 
 

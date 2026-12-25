@@ -10,6 +10,8 @@ total-line measure would punish the comments that make bash safer.
 
 from __future__ import annotations
 
+import ast
+import re
 import subprocess
 import sys
 import tomllib
@@ -372,3 +374,80 @@ def test_the_findings_read_as_before(tmp_path: Path):
         ".file-length-allowlist: gone.py no longer exists — remove its line "
         "(ticket #2)",
     ]
+
+
+# ------------------------------------------------------ what it says (#352)
+
+CONFIG_NAME = ".pre-commit-config.yaml"
+ALLOWLIST_NAME = ".file-length-allowlist"
+STAMPED_WHEN_PREK = "{% if agentic_precommit == 'prek' %}NAME{% endif %}.jinja"
+TEMPLATE_DIR = PROJECT_ROOT / "template"
+TEMPLATE_CONFIG = TEMPLATE_DIR / STAMPED_WHEN_PREK.replace("NAME", CONFIG_NAME)
+TEMPLATE_ALLOWLIST = TEMPLATE_DIR / STAMPED_WHEN_PREK.replace("NAME", ALLOWLIST_NAME)
+
+CAPS_NAMED = (
+    "caps every file by estimated tokens, and shell, Python and the "
+    "JavaScript family by lines of code as well"
+)
+BASH_ONLY_CLAIMS = (
+    "for bash, the code-line limit",
+    "bash files also get a code-line limit",
+    "this hook also counts code lines",
+)
+
+
+def as_prose(text: str) -> str:
+    """One line of prose: comment markers and line wrapping dropped."""
+    return " ".join(
+        " ".join(line.strip().lstrip("#").split()) for line in text.splitlines()
+    )
+
+
+def allowlist_comment(path: Path) -> str:
+    lines = path.read_text().splitlines()
+    return as_prose("\n".join(line for line in lines if line.startswith("#")))
+
+
+def hook_comment(path: Path) -> str:
+    """The comment block directly above the `file-length` hook."""
+    above = path.read_text().split("- id: file-length")[0].rstrip().splitlines()
+    block: list[str] = []
+    while above and above[-1].strip().startswith("#"):
+        block.insert(0, above.pop())
+    return as_prose("\n".join(block))
+
+
+def module_docstring(path: Path) -> str:
+    return as_prose(ast.get_docstring(ast.parse(path.read_text())) or "")
+
+
+def red(*values: object, name: str):
+    return pytest.param(*values, id=name, marks=pytest.mark.xfail(strict=True))
+
+
+PLACES = [
+    red(allowlist_comment, TEMPLATE_ALLOWLIST, name="template-allowlist"),
+    red(hook_comment, TEMPLATE_CONFIG, name="template-config"),
+    red(module_docstring, SCRIPT, name="template-docstring"),
+    red(allowlist_comment, PROJECT_ROOT / ALLOWLIST_NAME, name="root-allowlist"),
+    red(hook_comment, PROJECT_ROOT / CONFIG_NAME, name="root-config"),
+    red(
+        module_docstring,
+        PROJECT_ROOT / "scripts" / "check_file_length.py",
+        name="root-docstring",
+    ),
+]
+
+
+@pytest.mark.parametrize(("read", "path"), PLACES)
+def test_the_hook_comments_name_both_kinds_of_cap_and_no_number(read, path: Path):
+    """The numbers live in the script, so a changed one leaves these true."""
+    text = read(path)
+    assert CAPS_NAMED in text
+    for claim in BASH_ONLY_CLAIMS:
+        assert claim not in text.lower()
+    without_tickets = re.sub(r"#\d+", "", text)
+    assert not re.search(r"\b\d+\b", without_tickets), text
+    if read is not module_docstring:
+        assert "scripts/check_file_length.py" in text
+        assert "holds the numbers" in text

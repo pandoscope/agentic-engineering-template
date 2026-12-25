@@ -10,6 +10,8 @@ total-line measure would punish the comments that make bash safer.
 
 from __future__ import annotations
 
+import ast
+import re
 import subprocess
 import sys
 import tomllib
@@ -331,3 +333,117 @@ def test_the_template_repo_measures_python_complexity_with_ruff():
     assert "C901" in lint["extend-select"]
     assert "PLR0915" in lint["extend-select"]
     assert lint["mccabe"]["max-complexity"] == 20
+
+
+def test_the_findings_read_as_before(tmp_path: Path):
+    """One of each finding, word for word: #352 rewrites comments only,
+    so what the hook reports stays as it was."""
+    (tmp_path / "back.py").write_text("x = 1\n")
+    (tmp_path / "big.md").write_text("x" * 200)
+    (tmp_path / "long.py").write_text("x = 1\n" * 4)
+    (tmp_path / "long.sh").write_text("echo a\n" * 3)
+    (tmp_path / ".file-length-allowlist").write_text(
+        "back.py  # #1\ngone.py  # #2\nbare.py\n"
+    )
+    result = run(
+        "--max-tokens",
+        "40",
+        "--max-sh-code-lines",
+        "2",
+        "--max-code-lines",
+        "3",
+        "back.py",
+        "big.md",
+        "long.py",
+        "long.sh",
+        cwd=tmp_path,
+    )
+    assert result.returncode == 1
+    assert result.stderr.splitlines() == [
+        ".file-length-allowlist:3: 'bare.py' names no ticket — an entry reads "
+        "`<path>  # owner/repo#123`, so the exemption ends when the ticket does",
+        "big.md: ~50 tokens (bytes/4), over the 40-token cap — split it, or add "
+        "`big.md  # <ticket>` to .file-length-allowlist",
+        "long.py: 4 code lines, over the 3-line limit — split it, or add "
+        "`long.py  # <ticket>` to .file-length-allowlist",
+        "long.sh: 3 code lines, over the 2-line bash limit — rewrite it in Python "
+        "or split out a sourced library, or add `long.sh  # <ticket>` to "
+        ".file-length-allowlist",
+        ".file-length-allowlist: back.py is back under every cap that applies to "
+        "it — remove its line (ticket #1)",
+        ".file-length-allowlist: gone.py no longer exists — remove its line "
+        "(ticket #2)",
+    ]
+
+
+# ------------------------------------------------------ what it says (#352)
+
+CONFIG_NAME = ".pre-commit-config.yaml"
+ALLOWLIST_NAME = ".file-length-allowlist"
+STAMPED_WHEN_PREK = "{% if agentic_precommit == 'prek' %}NAME{% endif %}.jinja"
+TEMPLATE_DIR = PROJECT_ROOT / "template"
+TEMPLATE_CONFIG = TEMPLATE_DIR / STAMPED_WHEN_PREK.replace("NAME", CONFIG_NAME)
+TEMPLATE_ALLOWLIST = TEMPLATE_DIR / STAMPED_WHEN_PREK.replace("NAME", ALLOWLIST_NAME)
+
+CAPS_NAMED = (
+    "caps every file by estimated tokens, and shell, Python and the "
+    "JavaScript family by lines of code as well"
+)
+BASH_ONLY_CLAIMS = (
+    "for bash, the code-line limit",
+    "bash files also get a code-line limit",
+    "this hook also counts code lines",
+)
+
+
+def as_prose(text: str) -> str:
+    """One line of prose: comment markers and line wrapping dropped."""
+    return " ".join(
+        " ".join(line.strip().lstrip("#").split()) for line in text.splitlines()
+    )
+
+
+def allowlist_comment(path: Path) -> str:
+    lines = path.read_text().splitlines()
+    return as_prose("\n".join(line for line in lines if line.startswith("#")))
+
+
+def hook_comment(path: Path) -> str:
+    """The comment block directly above the `file-length` hook."""
+    above = path.read_text().split("- id: file-length")[0].rstrip().splitlines()
+    block: list[str] = []
+    while above and above[-1].strip().startswith("#"):
+        block.insert(0, above.pop())
+    return as_prose("\n".join(block))
+
+
+def module_docstring(path: Path) -> str:
+    return as_prose(ast.get_docstring(ast.parse(path.read_text())) or "")
+
+
+PLACES = [
+    pytest.param(allowlist_comment, TEMPLATE_ALLOWLIST, id="template-allowlist"),
+    pytest.param(hook_comment, TEMPLATE_CONFIG, id="template-config"),
+    pytest.param(module_docstring, SCRIPT, id="template-docstring"),
+    pytest.param(allowlist_comment, PROJECT_ROOT / ALLOWLIST_NAME, id="root-allowlist"),
+    pytest.param(hook_comment, PROJECT_ROOT / CONFIG_NAME, id="root-config"),
+    pytest.param(
+        module_docstring,
+        PROJECT_ROOT / "scripts" / "check_file_length.py",
+        id="root-docstring",
+    ),
+]
+
+
+@pytest.mark.parametrize(("read", "path"), PLACES)
+def test_the_hook_comments_name_both_kinds_of_cap_and_no_number(read, path: Path):
+    """The numbers live in the script, so a changed one leaves these true."""
+    text = read(path)
+    assert CAPS_NAMED in text
+    for claim in BASH_ONLY_CLAIMS:
+        assert claim not in text.lower()
+    without_tickets = re.sub(r"#\d+", "", text)
+    assert not re.search(r"\b\d+\b", without_tickets), text
+    if read is not module_docstring:
+        assert "scripts/check_file_length.py" in text
+        assert "holds the numbers" in text

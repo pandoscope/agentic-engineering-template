@@ -40,8 +40,11 @@ repos:
         always_run: true
         stages: [pre-push]
       # File cost cap (#239, #242), the same hook the template ships.
-      # The cap is this repo's own answer to agentic_max_file_tokens;
-      # bash files also get a code-line limit. The allowlist beside it
+      # The hook caps every file by estimated tokens, and shell, Python
+      # and the JavaScript family by lines of code as well;
+      # scripts/check_file_length.py holds the numbers, and the token cap
+      # passed below is this repo's own answer to agentic_max_file_tokens.
+      # The allowlist beside it
       # is empty, and an entry needs the ticket that will bring its
       # file back under.
       - id: file-length

@@ -161,3 +161,16 @@ def test_base_sets_the_range_of_a_local_run(store: Path, script: str) -> None:
     assert judged.returncode == 1, judged.stdout + judged.stderr
     assert rewrite[:9] in judged.stdout
     assert left_out.returncode == 0, left_out.stdout + left_out.stderr
+
+
+@pytest.mark.xfail(strict=True)
+def test_a_rewrite_on_main_needs_no_label_on_the_branch(store: Path) -> None:
+    _commit(store, "chore: touches no preference")
+    git(store, "checkout", "--quiet", "main")
+    _write_rules(store, REWRITTEN_RULE)
+    _commit(store, "pref-compact: 1 rule -> 1")
+
+    result = _run_guard_step(store, PREFERENCE_GUARD, _check_out_merge_ref(store))
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "rewrites existing preference rules" not in result.stdout

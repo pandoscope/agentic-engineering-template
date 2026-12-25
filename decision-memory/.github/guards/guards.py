@@ -280,8 +280,18 @@ def merge_ref_base() -> str:
     request's own commits and the merge commit. The event's `base.sha`
     can be older than the first parent, and a range from it holds the
     base branch's commits too.
+
+    Exits with an error when HEAD has not exactly two parents: the first
+    parent of a plain commit would leave out every commit before it.
     """
-    return _git("rev-parse", "HEAD^1").strip()
+    head, *parents = _git("rev-list", "--parents", "-n", "1", "HEAD").split()
+    if len(parents) != 2:
+        raise SystemExit(
+            f"cannot derive the pull request's range: HEAD ({head[:9]}) has "
+            f"{len(parents)} parent(s), and a merge ref has 2. Check out the "
+            "merge ref, or name the start of the range with --base <sha>."
+        )
+    return parents[0]
 
 
 APPEND_ONLY_DIRS = (

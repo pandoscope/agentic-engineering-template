@@ -153,3 +153,31 @@ def test_open_refuses_a_value_that_names_no_session(
     store = tmp_path / "decision-memory"
     assert git(store, "rev-parse", "--abbrev-ref", "HEAD").strip() == "main"
     assert not (store / ".recorder-session.json").exists()
+
+
+def test_open_passes_an_empty_session_id_line_to_session_url(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, no_host_session: Path
+) -> None:
+    write_session_env(no_host_session, "SESSION_ID=\nSESSION_URL=session_url1\n")
+
+    state = open_session(tmp_path, monkeypatch)
+
+    assert state["session"] == "session_url1"
+
+
+def test_open_takes_the_session_option_without_reading_the_sources(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The grilling skill passes ``--session``; no source can refuse it."""
+    monkeypatch.setenv("CLAUDE_CODE_REMOTE_SESSION_ID", "broken")
+    store = make_store(tmp_path, [])
+    origin_url = git(store, "config", "--get", "remote.origin.url").strip()
+    monkeypatch.setenv("DECISION_MEMORY_URL", origin_url)
+    recorder = load_module(
+        f"session_option_recorder_{tmp_path.name}", store / "tools" / "record.py"
+    )
+
+    recorder.main(["open", "--session", "session_given"])
+
+    state = (store / ".recorder-session.json").read_text(encoding="utf-8")
+    assert json.loads(state)["session"] == "session_given"

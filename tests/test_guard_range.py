@@ -126,3 +126,15 @@ def test_base_ranges_a_checkout_of_the_branch(
 
     assert result.returncode == 1, result.stdout + result.stderr
     assert finding in result.stdout
+
+
+@pytest.mark.xfail(strict=True)
+def test_a_rewrite_on_main_needs_no_label_on_the_branch(store: StoreRepo) -> None:
+    store.on("pr").commit("chore: unrelated")
+    store.on("main").write_rule("Rejects every new dependency.")
+    store.commit("pref-compact: 1 rules -> 1")
+    store.check_out_merge_ref()
+
+    result = store.run_guard(PREFERENCE_GUARD)
+
+    assert result.returncode == 0, result.stdout + result.stderr

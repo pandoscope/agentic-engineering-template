@@ -127,7 +127,6 @@ def _prose_naming_the_skill(agents_md: Path) -> list[str]:
     ]
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize("kind", ["code", "docs"])
 def test_agents_md_says_of_writing_skills_only_that_it_is_the_authority(
     tmp_path: Path,

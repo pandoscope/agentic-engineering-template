@@ -158,8 +158,21 @@ jobs:
 
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39 # v8.2.0
 
+      # DECISION:SCOPE — prek's directory is one of the job's own, not
+      # the default ~/.cache/prek: a self-hosted runner's HOME is shared
+      # between repositories. GitHub's cache is the repository's own and
+      # carries the directory from job to job. The hook environments
+      # hold absolute paths, so a runner whose temporary directory
+      # differs fills a cache of its own.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: {% raw %}${{ runner.temp }}/prek{% endraw %}
+          key: {% raw %}prek-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.pre-commit-config.yaml', '.pre-commit-config.local.yaml') }}{% endraw %}
+
       # prek bootstraps hook runtimes (node for markdownlint/commitlint,
       # go for actionlint) itself; uvx provides prek.
       - name: Run prek hooks
+        env:
+          PREK_HOME: {% raw %}${{ runner.temp }}/prek{% endraw %}
         run: uvx prek run --all-files --show-diff-on-failure
 {%- endif %}

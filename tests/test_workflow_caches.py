@@ -5,7 +5,6 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import pytest
 import yaml
 
 from tests.render_support import render_answers
@@ -30,7 +29,6 @@ def _run_step(steps: list[dict], command: str) -> dict:
     return found[0]
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_prek_job_restores_and_saves_the_prek_home(
     tmp_path: Path,
     base_answers: dict[str, str],

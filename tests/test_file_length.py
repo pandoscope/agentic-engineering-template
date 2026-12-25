@@ -331,3 +331,44 @@ def test_the_template_repo_measures_python_complexity_with_ruff():
     assert "C901" in lint["extend-select"]
     assert "PLR0915" in lint["extend-select"]
     assert lint["mccabe"]["max-complexity"] == 20
+
+
+def test_the_findings_read_as_before(tmp_path: Path):
+    """One of each finding, word for word: #352 rewrites comments only,
+    so what the hook reports stays as it was."""
+    (tmp_path / "back.py").write_text("x = 1\n")
+    (tmp_path / "big.md").write_text("x" * 200)
+    (tmp_path / "long.py").write_text("x = 1\n" * 4)
+    (tmp_path / "long.sh").write_text("echo a\n" * 3)
+    (tmp_path / ".file-length-allowlist").write_text(
+        "back.py  # #1\ngone.py  # #2\nbare.py\n"
+    )
+    result = run(
+        "--max-tokens",
+        "40",
+        "--max-sh-code-lines",
+        "2",
+        "--max-code-lines",
+        "3",
+        "back.py",
+        "big.md",
+        "long.py",
+        "long.sh",
+        cwd=tmp_path,
+    )
+    assert result.returncode == 1
+    assert result.stderr.splitlines() == [
+        ".file-length-allowlist:3: 'bare.py' names no ticket — an entry reads "
+        "`<path>  # owner/repo#123`, so the exemption ends when the ticket does",
+        "big.md: ~50 tokens (bytes/4), over the 40-token cap — split it, or add "
+        "`big.md  # <ticket>` to .file-length-allowlist",
+        "long.py: 4 code lines, over the 3-line limit — split it, or add "
+        "`long.py  # <ticket>` to .file-length-allowlist",
+        "long.sh: 3 code lines, over the 2-line bash limit — rewrite it in Python "
+        "or split out a sourced library, or add `long.sh  # <ticket>` to "
+        ".file-length-allowlist",
+        ".file-length-allowlist: back.py is back under every cap that applies to "
+        "it — remove its line (ticket #1)",
+        ".file-length-allowlist: gone.py no longer exists — remove its line "
+        "(ticket #2)",
+    ]

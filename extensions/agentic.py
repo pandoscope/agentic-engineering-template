@@ -216,12 +216,22 @@ def actionlint_labels(runner: str) -> list[str]:
 
     Returns:
         The answer's labels that actionlint does not know by itself,
-        in the answer's order.
+        in the answer's order; empty when it knows them all.
+
+    Raises:
+        ValueError: the answer is neither one label nor a list of labels.
     """
     # BaseLoader keeps every label the string it was written as:
     # the safe loader reads a label such as `on` or `1` as a bool or an int.
     parsed = yaml.load(runner, Loader=yaml.BaseLoader)
     labels = parsed if isinstance(parsed, list) else [parsed]
+    # DECISION:SCOPE — #293 names one label or a list of labels.
+    # Any other answer fails the stamp, the `group:` mapping of runs-on included.
+    if not labels or not all(isinstance(label, str) and label for label in labels):
+        raise ValueError(
+            "agentic_actions_runner is neither one label nor a list of labels: "
+            f"{runner!r}"
+        )
     return [label for label in labels if label.lower() not in ACTIONLINT_KNOWN_LABELS]
 
 

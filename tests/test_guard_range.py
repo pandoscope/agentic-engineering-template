@@ -196,7 +196,6 @@ def test_a_commit_on_main_is_not_linted_for_the_branch(store: Path) -> None:
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-@pytest.mark.xfail(strict=True)
 def test_a_record_on_main_is_not_late_for_the_branch_pass(store: Path) -> None:
     _add_record(store, "20261201T100000Z-on-branch")
     _commit(store, "pref-extract: 1 record")
@@ -209,7 +208,6 @@ def test_a_record_on_main_is_not_late_for_the_branch_pass(store: Path) -> None:
     assert "closes this PR's 1 added record(s)" in result.stdout
 
 
-@pytest.mark.xfail(strict=True)
 def test_a_record_after_the_branch_pass_is_late(store: Path) -> None:
     _add_record(store, "20261201T100000Z-on-branch")
     _commit(store, "pref-extract: 1 record")

@@ -373,7 +373,7 @@ def check_pass(base: str, root: str = ".") -> list[str]:
     Two things are checked:
 
     1. A branch that adds records contains a `pref-extract:` commit.
-    2. No record is added AFTER it. Extraction is the last step of the
+    2. The branch adds no record AFTER it. Extraction is the last step of the
        pass; a record landing later is a record the pass never saw.
        The exception is a record of the promotion session, marked
        `"promotion_session": true`: it is a verdict on the pass's own
@@ -398,9 +398,11 @@ def check_pass(base: str, root: str = ".") -> list[str]:
             "it was skipped"
         ]
 
+    # On the merge ref, the diff from the pass to HEAD also holds the
+    # records that reached the base branch. Only this PR's can be late.
     late = {
         record_id
-        for record_id in added_since(pass_sha, root)
+        for record_id in added & added_since(pass_sha, root)
         if not is_promotion_record(f"{DECISIONS_DIR}/{record_id}.json", root)
     }
     if late:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -93,3 +94,17 @@ def test_the_hook_knows_every_label_the_list_leaves_out(
     result = _run_actionlint_hook(stamp)
 
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.xfail(strict=True, reason="red: #293")
+@pytest.mark.parametrize(
+    "runner",
+    ["", "[]", "{group: own-runners}", "[self-hosted, [my-label]]"],
+)
+def test_an_answer_that_names_no_label_fails_the_stamp(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+    runner: str,
+) -> None:
+    with pytest.raises(ValueError, match=re.escape(repr(runner))):
+        _stamp(tmp_path, base_answers, runner)

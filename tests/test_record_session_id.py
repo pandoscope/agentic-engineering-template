@@ -103,7 +103,6 @@ def test_open_reads_session_id_before_session_url(
     assert said in capsys.readouterr().out
 
 
-@pytest.mark.xfail(strict=True)
 def test_open_says_that_nothing_names_the_session(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

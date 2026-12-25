@@ -18,7 +18,9 @@ Verbs:
            the first that these name:
            SESSION_ID, then SESSION_URL, in ~/.claude/session.env;
            CLAUDE_CODE_REMOTE_SESSION_ID=cse_<id>, as session_<id>;
-           CLAUDE_SESSION_ID
+           CLAUDE_SESSION_ID. When none names the session, open says so
+           and names the sources it read, and the records hold
+           "session": null
   record   mint + validate + write one decision record per input
            draft (stdin JSON object/array, or --from drafts.json),
            one commit per record, each pushed as it lands so the
@@ -276,6 +278,11 @@ def cmd_open(args: argparse.Namespace) -> int:
     print(f"Session branch: {branch}")
     if session:
         print(f"Session: {session} (from {session_source})")
+    else:
+        print(
+            f"Session: none — nothing names this session ({session_source}). "
+            'Its records hold "session": null.'
+        )
     print(f"preference_set.commit for this session: {base_commit}")
     print()
     if closed_prs is None:

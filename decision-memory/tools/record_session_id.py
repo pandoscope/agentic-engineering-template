@@ -35,16 +35,27 @@ def read_session_env(path: Path, name: str) -> str:
     return re.sub(r'[\s"]', "", values[-1])
 
 
-def find_session() -> tuple[str | None, str | None]:
+def find_session() -> tuple[str | None, str]:
     """This session's id and the source that named it.
 
     Returns ``(session, source)``, the first of ``SESSION_ID``, then
     ``SESSION_URL``, in ``~/.claude/session.env`` (a URL's last segment),
     ``CLAUDE_CODE_REMOTE_SESSION_ID`` (``cse_<id>`` is the session
-    ``session_<id>``) and ``CLAUDE_SESSION_ID``. Both are None when
-    none of them is set. Raises OSError when session.env exists and
-    cannot be read.
+    ``session_<id>``) and ``CLAUDE_SESSION_ID``. When none of them names
+    the session, ``session`` is None and ``source`` names every source
+    read. Raises OSError when session.env exists and cannot be read.
     """
+    # DECISION:FALLBACK — missing: session.env or its lines,
+    # then each harness variable in turn, and last all of them.
+    # In its place: the next source.
+    # After the last source there is no session,
+    # and the records hold "session": null.
+    # The session is told:
+    # `open` prints "Session:" with the source that named it,
+    # or with every source read.
+    # Tests, in tests/test_record_session_id.py:
+    # test_open_reads_the_harness_id_before_the_claude_session_id
+    # and test_open_says_that_nothing_names_the_session.
     env_file = Path.home() / ".claude" / "session.env"
     for name in ("SESSION_ID", "SESSION_URL"):
         value = read_session_env(env_file, name)
@@ -58,4 +69,7 @@ def find_session() -> tuple[str | None, str | None]:
     local_id = os.environ.get("CLAUDE_SESSION_ID")
     if local_id:
         return local_id, "CLAUDE_SESSION_ID"
-    return None, None
+    return None, (
+        f"no SESSION_ID or SESSION_URL in {env_file}, "
+        "no CLAUDE_CODE_REMOTE_SESSION_ID, no CLAUDE_SESSION_ID"
+    )

@@ -48,7 +48,6 @@ def check(tmp_path: Path, rules: list[dict], budget_tokens: int) -> int:
     return recorder.main(["check"])
 
 
-@pytest.mark.xfail(strict=True, reason="#413")
 def test_check_passes_a_set_within_the_stores_raised_budget(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -58,7 +57,6 @@ def test_check_passes_a_set_within_the_stores_raised_budget(
     assert "budget OK" in capsys.readouterr().out
 
 
-@pytest.mark.xfail(strict=True, reason="#413")
 def test_check_refuses_a_set_over_the_stores_lowered_budget(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -68,7 +66,6 @@ def test_check_refuses_a_set_over_the_stores_lowered_budget(
     assert f"exceeds the {budget} budget" in capsys.readouterr().err
 
 
-@pytest.mark.xfail(strict=True, reason="#413")
 def test_check_refuses_an_invalid_store_config(tmp_path: Path) -> None:
     with pytest.raises(SystemExit) as refusal:
         check(tmp_path, SMALL_SET, budget_tokens=0)

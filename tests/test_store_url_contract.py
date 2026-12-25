@@ -91,7 +91,6 @@ def test_capture_without_a_named_store_fails_and_writes_nothing(
     assert _records(store) == []
 
 
-@pytest.mark.xfail(strict=True, reason="red: the variable is only checked for presence")
 def test_capture_refuses_a_checkout_the_variable_does_not_name(
     tmp_path: Path,
 ) -> None:

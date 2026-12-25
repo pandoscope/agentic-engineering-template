@@ -8,7 +8,8 @@ on ``record_core.py``, and neither carries a branch for the other's
 lifecycle. What differs is entirely policy — this store's record type,
 its field order, and the detection facts a record carries.
 
-Deliberately no git or forge mechanics. The decision recorder owns
+Deliberately no clone, commit or forge mechanics; reading a checkout's
+origin is the one git call. The decision recorder owns
 clone/branch/commit/PR because a decision session ends in one PR of
 many records; an evidence filing is a single record dropped mid-task,
 and the caller is already in a repo with a commit to make. Revisit
@@ -28,6 +29,7 @@ import datetime as dt
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -91,7 +93,8 @@ def resolve_store_root(declared: str | None) -> Path:
     Without it, EVIDENCE_MEMORY_URL names the store
     and the current directory is returned.
 
-    Raises SystemExit when neither names a store.
+    Raises SystemExit when neither names a store,
+    or the current directory's origin is another repository than the URL's.
     """
     if declared:
         return Path(declared).resolve()
@@ -102,6 +105,25 @@ def resolve_store_root(declared: str | None) -> Path:
             "of your evidence-memory repo: local sessions → shell profile or "
             "user-level agent settings; remote or cloud sessions → the "
             "environment's configuration; CI → a repository secret."
+        )
+    # DECISION:SCOPE — the variable names a repository, not a path, and the
+    # writer clones nothing. The current directory is that store only when its
+    # origin says so.
+    origin = subprocess.run(
+        ["git", "config", "--get", "remote.origin.url"],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout.strip()
+    # The owner/repo tails alone: a remote URL can carry a token, and a proxy
+    # rewrites the rest.
+    named = record_core.repo_url_tail(os.environ[URL_VARIABLE])
+    found = record_core.repo_url_tail(origin)
+    if not origin or found != named:
+        raise SystemExit(
+            f"{Path.cwd()} is not a checkout of the store {URL_VARIABLE} names "
+            f"({named!r}; origin here: {found!r}) — nothing written. "
+            "Run from that store's checkout, or pass --store <store root>."
         )
     return Path.cwd()
 
@@ -161,7 +183,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--store",
         help=f"the evidence store's root; without it, {URL_VARIABLE} names the "
-        "store and the current directory is taken as its checkout",
+        "store and the current directory must be its checkout",
     )
     args = parser.parse_args(argv)
 

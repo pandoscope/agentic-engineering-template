@@ -21,48 +21,21 @@ import copier
 import pytest
 import yaml
 
-from tests.render_support import PROJECT_ROOT, check_file_contents, render_answers
+from tests.render_support import (
+    PROJECT_ROOT,
+    check_file_contents,
+    render_answers,
+    run_git,
+    template_repo,
+)
 from tests.test_shared_glossary import SHARED_TERMS
 
 PRUNE = PROJECT_ROOT / "template" / "scripts" / "ci" / "prune_glossary.sh"
 ANSWERS = ".copier-answers.agentic.yml"
-GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
-GIT += ["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"]
 
 
 def _terms(repo: Path) -> set[str]:
     return {p.stem for p in (repo / "docs" / "glossary").glob("*.md")}
-
-
-def _git(repo: Path, *args: str) -> None:
-    subprocess.run([*GIT, *args], cwd=repo, check=True, capture_output=True)
-
-
-def _template_repo(tmp_path: Path) -> Path:
-    """This checkout's working tree as a template repo of its own.
-
-    `copier update` needs two tagged versions; tagging this clone would
-    leak into every render that resolves the latest tag, so the tags
-    live in a throwaway copy of the files as they are, edits included.
-    """
-    listed = subprocess.run(
-        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-        cwd=PROJECT_ROOT,
-        check=True,
-        capture_output=True,
-    ).stdout.decode()
-    repo = tmp_path / "template-repo"
-    for name in filter(None, listed.split("\0")):
-        src = PROJECT_ROOT / name
-        if not src.is_file() or src.is_symlink():
-            continue
-        (repo / name).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, repo / name)
-    _git(repo, "init", "-q", "-b", "main")
-    _git(repo, "add", "-A")
-    _git(repo, "commit", "-q", "-m", "chore: template")
-    _git(repo, "tag", "v1.0.0")
-    return repo
 
 
 def test_an_empty_target_gets_a_readme_with_name_description_and_index(
@@ -157,10 +130,10 @@ def test_an_update_leaves_a_trimmed_readme_alone(
     stamped file the repo deleted is what turned the README into a merge
     on update, `_skip_if_exists` notwithstanding (review of #342).
     """
-    template = _template_repo(tmp_path)
+    template = template_repo(tmp_path)
     dst = tmp_path / "consumer"
     dst.mkdir()
-    _git(dst, "init", "-q", "-b", "main")
+    run_git(dst, "init", "-q", "-b", "main")
     copier.run_copy(
         src_path=str(template),
         dst_path=dst,
@@ -170,8 +143,8 @@ def test_an_update_leaves_a_trimmed_readme_alone(
         skip_tasks=True,
         vcs_ref="v1.0.0",
     )
-    _git(dst, "add", "-A")
-    _git(dst, "commit", "-q", "-m", "chore: stamp")
+    run_git(dst, "add", "-A")
+    run_git(dst, "commit", "-q", "-m", "chore: stamp")
 
     readme = dst / "README.md"
     trimmed = "".join(
@@ -181,17 +154,17 @@ def test_an_update_leaves_a_trimmed_readme_alone(
         and "(docs/glossary/template-stamp.md)" not in line
     )
     readme.write_text(trimmed, encoding="utf-8")
-    _git(dst, "rm", "-q", "docs/glossary/reinset.md")
-    _git(dst, "commit", "-q", "-am", "docs: trim the glossary index")
+    run_git(dst, "rm", "-q", "docs/glossary/reinset.md")
+    run_git(dst, "commit", "-q", "-am", "docs: trim the glossary index")
 
     term = template / "template" / "docs" / "glossary" / "zz-new-term.md"
     term.write_text(
         "# Zz new term\n\n<!-- d10e: auto-prune -->\n\nA term a later release adds.\n",
         encoding="utf-8",
     )
-    _git(template, "add", "-A")
-    _git(template, "commit", "-q", "-m", "feat: a new shared term")
-    _git(template, "tag", "v1.1.0")
+    run_git(template, "add", "-A")
+    run_git(template, "commit", "-q", "-m", "feat: a new shared term")
+    run_git(template, "tag", "v1.1.0")
 
     copier.run_update(
         dst_path=dst,
@@ -232,7 +205,7 @@ def test_a_fresh_stamp_passes_its_own_glossary_hooks(
         pytest.skip("the hooks run disambiguate through uvx")
     dst = tmp_path / "fresh"
     dst.mkdir()
-    _git(dst, "init", "-q", "-b", "main")
+    run_git(dst, "init", "-q", "-b", "main")
     render_answers(tmp_path, base_answers, "fresh")
     subprocess.run(
         ["bash", "scripts/ci/prune_glossary.sh"],

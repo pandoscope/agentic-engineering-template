@@ -24,6 +24,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import record_core  # noqa: E402  (path bootstrap above)
+from record_core import repo_url_tail  # noqa: E402
 
 STATE_FILE = ".recorder-session.json"
 VALIDATOR_RELPATH = Path(".github") / "guards" / "decision_validator.py"
@@ -31,20 +32,6 @@ STORE_CONFIG_RELPATH = Path(".github") / "store" / "config.py"
 GITHUB_URL_RE = re.compile(
     r"github\.com[:/](?P<owner>[^/]+)/(?P<repo>[^/]+?)(?:\.git)?/?$"
 )
-
-
-def repo_url_tail(url: str) -> str:
-    """Normalize a git URL to its trailing owner/repo pair (lowercase).
-
-    Managed environments rewrite remotes through local proxies, so two
-    URLs for the same repo rarely match textually — the owner/repo
-    tail is the stable identity across https/ssh/proxy forms.
-    """
-    path = url.rstrip("/")
-    if path.endswith(".git"):
-        path = path[: -len(".git")]
-    parts = [p for p in path.replace(":", "/").split("/") if p]
-    return "/".join(parts[-2:]).lower()
 
 
 def fail(message: str) -> "SystemExit":

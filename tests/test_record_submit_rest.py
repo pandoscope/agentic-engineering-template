@@ -23,6 +23,8 @@ from tests.recorder_support import (
     make_store,
 )
 
+pytestmark = pytest.mark.usefixtures("no_host_session")
+
 
 DRAFT = {
     "slug": "rest-fallback",

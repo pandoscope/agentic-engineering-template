@@ -183,6 +183,21 @@ def test_open_takes_the_session_option_without_reading_the_sources(
     assert json.loads(state)["session"] == "session_given"
 
 
+def test_open_reads_past_a_byte_that_is_not_utf8_in_session_env(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, no_host_session: Path
+) -> None:
+    """`resolve-store.sh session` reads bytes, so a Latin-1 line stops neither."""
+    (no_host_session / ".claude").mkdir()
+    (no_host_session / ".claude" / "session.env").write_bytes(
+        b"SESSION_URL=https://claude.ai/code/session_url1\nSESSION_ROOT=/home/jos\xe9\n"
+    )
+    monkeypatch.setenv("CLAUDE_CODE_REMOTE_SESSION_ID", "cse_cloud1")
+
+    state = open_session(tmp_path, monkeypatch)
+
+    assert state["session"] == "session_url1"
+
+
 def test_open_fails_on_a_session_env_it_cannot_read(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, no_host_session: Path
 ) -> None:

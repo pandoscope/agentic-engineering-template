@@ -27,14 +27,15 @@ def read_session_env(path: Path, name: str) -> str:
     """The value the last ``name=`` line of the file at ``path`` gives.
 
     Returns it without whitespace and double quotes, or "" when the file
-    or such a line is absent. Raises OSError when the file exists and
-    cannot be read.
+    or such a line is absent. A byte that is not UTF-8 is kept as a
+    surrogate, on any line, as `resolve-store.sh session` keeps it.
+    Raises OSError when the file exists and cannot be read.
     """
     # DECISION:SCOPE: an unreadable file fails here,
     # while `resolve-store.sh session` goes on to the next source.
     # The repository's rules forbid swallowing the error.
     try:
-        text = path.read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8", errors="surrogateescape")
     except FileNotFoundError:
         return ""
     values = re.findall(rf"^(?:export )?{name}=(.*)$", text, re.MULTILINE)

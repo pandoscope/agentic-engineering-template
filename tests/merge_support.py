@@ -19,8 +19,15 @@ KEYWORDS_PATH = (
 )
 
 
-def pr(number, sha="abc", state="open", draft=False):
-    return {"number": number, "state": state, "draft": draft, "head": {"sha": sha}}
+def pr(number, sha="abc", state="open", draft=False, author="pando-ramet", labels=()):
+    return {
+        "number": number,
+        "state": state,
+        "draft": draft,
+        "head": {"sha": sha},
+        "user": {"login": author},
+        "labels": [{"name": name} for name in labels],
+    }
 
 
 def contents(path):

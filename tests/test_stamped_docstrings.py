@@ -10,8 +10,6 @@ import re
 import subprocess
 from pathlib import Path
 
-import pytest
-
 from tests.render_support import PROJECT_ROOT
 
 
@@ -38,7 +36,6 @@ def _scripts_outside_ci(repo: Path) -> list[str]:
     )
 
 
-@pytest.mark.xfail(strict=True, reason="red: check_shared_glossary.py breaks both")
 def test_stamped_scripts_pass_the_stricter_docstring_rules(render_project) -> None:
     repo = render_project()
     scripts = _scripts_outside_ci(repo)

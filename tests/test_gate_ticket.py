@@ -221,3 +221,153 @@ def test_the_gate_judges_the_live_body_not_the_event_payload(
     monkeypatch.setattr(gate_ticket, "paginate", lambda path, token: [])
     assert gate_ticket.run_ticket() == 0
     assert "::error::" not in capsys.readouterr().out
+
+
+# ----------------------------------------- commit messages (#366)
+
+
+def commit(sha, message):
+    """One entry of `GET /pulls/{n}/commits`, cut to what the gate reads."""
+    return {"sha": sha, "commit": {"message": message}}
+
+
+def test_a_closing_keyword_in_a_commit_message_fails_naming_commit_and_keyword():
+    """#366: a merge commit keeps the branch's commits on main, and the
+    forge closes a ticket on a keyword in any of their messages — past
+    a body that said only ADVANCES."""
+    problems = gate_ticket.commit_violations(
+        [commit("338743d0123456789", "feat: thing\n\nCLOSES #283")], KEYWORDS
+    )
+    assert len(problems) == 1
+    assert "338743d" in problems[0]
+    assert "CLOSES #283" in problems[0]
+    assert "body" in problems[0]
+
+
+def test_a_closing_keyword_in_a_commit_fails_whatever_its_case():
+    for word in ("closes", "Fixes", "RESOLVED", "fix", "Close"):
+        problems = gate_ticket.commit_violations(
+            [commit("abcdef0123", f"chore: x\n\n{word} pandoscope/skills#9")],
+            KEYWORDS,
+        )
+        assert len(problems) == 1, word
+        assert f"{word} pandoscope/skills#9" in problems[0]
+
+
+def test_the_forges_colon_and_url_forms_count_as_closing():
+    """The forge also closes on `Closes: #5` and on an issue URL."""
+    for text in (
+        "Closes: #5",
+        "fixes https://github.com/pandoscope/skills/issues/5",
+    ):
+        problems = gate_ticket.commit_violations(
+            [commit("abcdef0123", f"x\n\n{text}")], KEYWORDS
+        )
+        assert len(problems) == 1, text
+
+
+def test_a_plain_or_advancing_reference_in_a_commit_message_passes():
+    problems = gate_ticket.commit_violations(
+        [
+            commit("abcdef0123", "test: red for #283"),
+            commit("bcdef01234", "feat: green\n\nADVANCES pandoscope/skills#283"),
+            commit("cdef012345", "fix: the prefix check (hotfix #7 is not a keyword)"),
+        ],
+        KEYWORDS,
+    )
+    assert problems == []
+
+
+def test_every_offending_commit_is_named():
+    problems = gate_ticket.commit_violations(
+        [
+            commit("aaaaaaa111", "CLOSES #1"),
+            commit("bbbbbbb222", "plain"),
+            commit("ccccccc333", "fixes #2 and resolves #3"),
+        ],
+        KEYWORDS,
+    )
+    assert len(problems) == 3
+    assert any("aaaaaaa" in p and "CLOSES #1" in p for p in problems)
+    assert any("ccccccc" in p and "fixes #2" in p for p in problems)
+    assert any("ccccccc" in p and "resolves #3" in p for p in problems)
+
+
+def run_gate_on(tmp_path, monkeypatch, commits, body="ADVANCES #283"):
+    """`run_ticket` against a live PR whose body passes, with `commits`
+    as what the forge lists for it."""
+    pr = {
+        "number": 318,
+        "body": body,
+        "head": {"ref": "claude/283-thing"},
+        "labels": [],
+        "user": {"login": "pando-ramet"},
+    }
+    event = tmp_path / "event.json"
+    event.write_text(json.dumps({"pull_request": pr}))
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
+    monkeypatch.setenv("GITHUB_REPOSITORY", "pandoscope/skills")
+    monkeypatch.setenv("GH_TOKEN", "tok")
+    monkeypatch.setenv(
+        "REFERENCE_KEYWORDS",
+        str(
+            ROOT
+            / "template"
+            / "{% if agentic_forge == 'github' %}.github{% endif %}"
+            / "reference-keywords.json"
+        ),
+    )
+    monkeypatch.setattr(gate_ticket, "fetch", lambda path, token: pr)
+    seen = []
+
+    def listing(path, token):
+        seen.append(path)
+        return commits if path.endswith("/commits") else []
+
+    monkeypatch.setattr(gate_ticket, "paginate", listing)
+    return gate_ticket.run_ticket(), seen
+
+
+def test_a_pr_whose_commit_says_closes_fails_the_gate(tmp_path, monkeypatch, capsys):
+    """#366 done-when: skills#318's shape — the body ADVANCES, a commit
+    CLOSES — goes red."""
+    code, seen = run_gate_on(
+        tmp_path,
+        monkeypatch,
+        [commit("338743d0123456789", "feat: thing\n\nCLOSES #283")],
+    )
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "/repos/pandoscope/skills/pulls/318/commits" in seen
+    assert "::error::" in out and "338743d" in out and "CLOSES #283" in out
+
+
+def test_a_pr_whose_commit_names_the_ticket_plainly_passes(
+    tmp_path, monkeypatch, capsys
+):
+    code, _ = run_gate_on(
+        tmp_path, monkeypatch, [commit("338743d0123456789", "feat: thing for #283")]
+    )
+    assert code == 0
+    assert "::error::" not in capsys.readouterr().out
+
+
+def test_unreadable_commits_fail_the_gate(tmp_path, monkeypatch, capsys):
+    """The commits cannot be judged without the read, so a failed read
+    or a missing token is red, never a pass the gate did not earn."""
+
+    def boom(path, token):
+        if path.endswith("/commits"):
+            raise OSError("502")
+        return []
+
+    pr_code, _ = run_gate_on(tmp_path, monkeypatch, [])
+    assert pr_code == 0
+    capsys.readouterr()
+    monkeypatch.setattr(gate_ticket, "paginate", boom)
+    assert gate_ticket.run_ticket() == 1
+    assert "::error::" in capsys.readouterr().out
+
+    monkeypatch.delenv("GH_TOKEN")
+    assert gate_ticket.run_ticket() == 1
+    assert "::error::" in capsys.readouterr().out

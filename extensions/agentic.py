@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shlex
 import subprocess
@@ -51,6 +52,32 @@ def shared_glossary_terms() -> list[tuple[str, str]]:
         heading = path.read_text(encoding="utf-8").splitlines()[0]
         terms.append((path.stem, heading.lstrip("#").strip()))
     return terms
+
+
+def shared_glossary_manifest() -> str:
+    """The content of scripts/shared-glossary.json, which the check reads.
+
+    Rendered from the glossary directory (#427), so a stamp's check knows
+    the terms and texts of the release that stamped it, with no second
+    list to keep.
+
+    Returns:
+        JSON with `template`, the repository that owns the terms, and
+        `terms`, a map from slug to the term's `name` and the `sha256` of
+        its file. Copier copies a plain `.md` verbatim, so the hash of the
+        source is the hash of the stamped file.
+    """
+    terms = {
+        slug: {
+            "name": name,
+            "sha256": hashlib.sha256(
+                (_GLOSSARY_DIR / f"{slug}.md").read_bytes()
+            ).hexdigest(),
+        }
+        for slug, name in shared_glossary_terms()
+    }
+    manifest = {"template": "pandoscope/agentic-engineering-template", "terms": terms}
+    return json.dumps(manifest, indent=2)
 
 
 # Regex metacharacters a lint root may contain; a glob's `*` and `?`
@@ -215,6 +242,7 @@ class AgenticExtension(Extension):
         environment.globals["resolve_repo_owner"] = resolve_repo_owner
         environment.globals["reference_keywords"] = reference_keywords
         environment.globals["shared_glossary_terms"] = shared_glossary_terms
+        environment.globals["shared_glossary_manifest"] = shared_glossary_manifest
         environment.globals["disambiguate_lint_files"] = disambiguate_lint_files
         environment.globals["disambiguate_command"] = disambiguate_command
         environment.globals["disambiguate_pin"] = disambiguate_pin

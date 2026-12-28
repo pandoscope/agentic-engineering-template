@@ -304,6 +304,20 @@ _jinja_extensions:
   - copier_template_extensions.TemplateExtensionLoader
   - extensions/agentic.py:AgenticExtension
 
+# DECISION:ARCH — a repository keeps resolving a shared term from a file
+# of its own, stamped and owned by the template, not from a reference to
+# this one (#427, docs/adr/0004-an-update-delivers-the-shared-terms.md).
+# Every update therefore ends by delivering the terms: a changed file
+# takes the template's text, and a pruned term that a file links again
+# comes back. A migration, because copier runs it under --skip-tasks too,
+# as the template-update workflow updates, and from the new release, so
+# the first update to it is covered.
+_migrations:
+  - command:
+      - python3
+      - "{{ _copier_conf.src_path }}/scripts/dev/deliver_shared_glossary.py"
+    when: "{{ _stage == 'after' and agentic_subtemplate == 'template' }}"
+
 # Tasks are scaffold-only: the decision-memory subtemplate stamps data-repo files
 # and must not install skills, run doctor, or register hooks there.
 _tasks:

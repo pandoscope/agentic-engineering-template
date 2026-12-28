@@ -127,3 +127,25 @@ def test_after_a_foreign_commit_each_gate_asks_for_its_own_evidence(
     assert judge(monkeypatch, tmp_path, unnamed, commits, [APPROVED]) == (1, 0)
     assert judge(monkeypatch, tmp_path, ticketed, commits) == (0, 1)
     assert judge(monkeypatch, tmp_path, ticketed, commits, [APPROVED]) == (0, 0)
+
+
+@pytest.mark.xfail(strict=True)
+@pytest.mark.parametrize(
+    ("served", "count"),
+    [(250, 251), (250, 250), (0, 1), (1, None)],
+    ids=["past the cap", "at the cap", "one missing", "no count to check against"],
+)
+def test_a_commit_list_that_may_be_cut_off_gets_no_skip(
+    monkeypatch, tmp_path, capsys, served, count
+):
+    """The API lists at most 250 commits. A commit it leaves out was
+    never judged, so the skip does not hold. A list of exactly 250 may
+    be a cut one."""
+    commits = [commit()] * served
+    assert judge(monkeypatch, tmp_path, bot_pr(count=count), commits) == (1, 1)
+    assert capsys.readouterr().out.count(f"lists {served} commits") == 2
+
+
+def test_the_longest_whole_list_keeps_the_skip(monkeypatch, tmp_path):
+    commits = [commit()] * 249
+    assert judge(monkeypatch, tmp_path, bot_pr(count=249), commits) == (0, 0)

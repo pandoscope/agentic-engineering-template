@@ -56,7 +56,6 @@ def test_a_bot_pr_with_only_bot_commits_merges_without_a_review(monkeypatch, tmp
     assert run_bot(monkeypatch, tmp_path, [commit()]) == MERGED
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize("foreign", FOREIGN.values(), ids=FOREIGN)
 def test_a_foreign_commit_holds_the_merge_until_the_approval(
     monkeypatch, tmp_path, capsys, foreign
@@ -79,7 +78,6 @@ def test_a_repository_without_the_approval_gate_needs_no_approval(
     assert run_bot(monkeypatch, tmp_path, commits, required="false") == MERGED
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize("value", [None, "", "no"])
 def test_a_bot_not_told_whether_the_approval_is_required_fails(
     monkeypatch, tmp_path, value
@@ -91,7 +89,6 @@ def test_a_bot_not_told_whether_the_approval_is_required_fails(
 SOURCES = [path for path in BOT_MERGE if path.suffix == ".jinja"]
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize("path", SOURCES, ids=lambda p: p.parts[-4])
 @pytest.mark.parametrize("gate", [True, False])
 def test_the_workflow_tells_the_bot_the_repositorys_answer(path, gate):

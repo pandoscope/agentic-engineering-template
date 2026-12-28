@@ -12,6 +12,14 @@ from gate_api import paginate
 # The account GitHub commits as when it creates a commit itself, as it
 # does for a bot that commits through the API.
 GITHUB_COMMITTER = "web-flow"
+# The most commits `GET /pulls/{n}/commits` lists. A list this long may
+# be a cut one.
+MAX_COMMITS = 250
+# What follows for a PR whose skip ended; both gates say it.
+CONSEQUENCE = (
+    "so the skip for automated pull requests ended and the gates apply "
+    "as to any other pull request"
+)
 
 
 def is_automated(pr):
@@ -46,11 +54,24 @@ def foreign_commit(commits, bot):
         return (
             f"commit {entry['sha'][:7]} is not {bot}'s own (author "
             f"{author or 'unknown'}, committer {committer or 'unknown'}, "
-            f"signature {'verified' if verified else 'not verified'}), so the "
-            "skip for automated pull requests ended and the gates apply "
-            "as to any other pull request"
+            f"signature {'verified' if verified else 'not verified'}), {CONSEQUENCE}"
         )
     return None
+
+
+def cut_off(commits, count):
+    """Why `commits` may not be the PR's whole list, or None when it is.
+
+    `count` is the PR's own number of commits, None where the event's
+    snapshot carries none. A commit the list leaves out was never judged.
+    """
+    if len(commits) == count and count < MAX_COMMITS:
+        return None
+    total = "an unknown number" if count is None else count
+    return (
+        f"the API lists {len(commits)} commits of this pull request's {total} "
+        f"and never more than {MAX_COMMITS}, {CONSEQUENCE}"
+    )
 
 
 def automated_skip(repo, pr, token):
@@ -65,5 +86,7 @@ def automated_skip(repo, pr, token):
     if not is_automated(pr):
         return False, None
     commits = paginate(f"/repos/{repo}/pulls/{pr['number']}/commits", token)
-    ended = foreign_commit(commits, pr["user"]["login"])
+    ended = foreign_commit(commits, pr["user"]["login"]) or cut_off(
+        commits, pr.get("commits")
+    )
     return ended is None, ended

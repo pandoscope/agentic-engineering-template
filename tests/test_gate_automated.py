@@ -129,7 +129,6 @@ def test_after_a_foreign_commit_each_gate_asks_for_its_own_evidence(
     assert judge(monkeypatch, tmp_path, ticketed, commits, [APPROVED]) == (0, 0)
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize(
     ("served", "count"),
     [(250, 251), (250, 250), (0, 1), (1, None)],

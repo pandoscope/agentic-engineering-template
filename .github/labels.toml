@@ -40,6 +40,11 @@ color = "b60205"
 name = "needs-human-review"
 description = "Never auto-merges: a human gate stands between this and main"
 
+[awaits-principal]
+color = "0e8a16"
+name = "awaits-principal"
+description = "Ready: waits only for the principal's approval and merge"
+
 # --- programme phase -------------------------------------------------
 # TEMPORARY, for the org consolidation. Encodes dependency order, not
 # urgency. Delete all four when the programme ends.

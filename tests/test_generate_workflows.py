@@ -5,6 +5,7 @@ job and its drift check, and the org plumbing (labels, board, tickets).
 from __future__ import annotations
 
 import json
+import tomllib
 from pathlib import Path
 
 import yaml
@@ -258,6 +259,8 @@ def test_github_forge_ships_label_config_and_sync_workflow(
             "feature",
             # The quarantine lane's marker (agentic-engineering-template#62).
             "needs-human-review",
+            # A pull request that waits only for the principal (#431).
+            "awaits-principal",
             # Kept deliberately: these are what Dependabot applies.
             "dependencies",
             "github_actions",
@@ -272,6 +275,32 @@ def test_github_forge_ships_label_config_and_sync_workflow(
             "LABELS_TOKEN",
         ],
     )
+
+
+AWAITS_PRINCIPAL = {
+    "color": "0e8a16",
+    "name": "awaits-principal",
+    "description": "Ready: waits only for the principal's approval and merge",
+}
+
+
+def test_both_label_configs_define_awaits_principal(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    """The labels sync deletes a label `labels.toml` does not name, so the
+    label is defined in this repo's file and in the one the template
+    stamps before anything sets it (#431)."""
+    dst_path = render_answers(tmp_path, base_answers, "labels-awaits-principal")
+
+    for config in (
+        ROOT / ".github" / "labels.toml",
+        dst_path / ".github" / "labels.toml",
+    ):
+        labels = tomllib.loads(config.read_text())
+        assert labels.get("awaits-principal") == AWAITS_PRINCIPAL, (
+            f"{config} defines awaits-principal as {labels.get('awaits-principal')}"
+        )
 
 
 def test_label_sync_is_skipped_rather_than_failed_without_its_token(

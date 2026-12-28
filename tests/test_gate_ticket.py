@@ -11,42 +11,41 @@ from tests.gate_support import (
 )
 
 
-def ticket(body, branch="claude/7-thing", labels=(), author="pando-ramet"):
-    return gate_ticket.ticket_violations(body, branch, list(labels), author, KEYWORDS)
+def ticket(body, branch="claude/7-thing"):
+    return gate_ticket.ticket_violations(body, branch, KEYWORDS)
 
 
 def test_canonical_caps_reference_passes():
-    problems, escaped = ticket("CLOSES #7.\n\nDetails follow.")
-    assert problems == [] and not escaped
+    assert ticket("CLOSES #7.\n\nDetails follow.") == []
 
 
 def test_cross_repo_and_advances_pass():
-    problems, _ = ticket("FIXES pandoscope/skills#7 and ADVANCES #7")
+    problems = ticket("FIXES pandoscope/skills#7 and ADVANCES #7")
     assert problems == []
 
 
 def test_lowercase_native_keyword_fails_even_beside_a_canonical_one():
-    problems, _ = ticket("CLOSES #7, and this also closes #9")
+    problems = ticket("CLOSES #7, and this also closes #9")
     assert any("closes #9" in p for p in problems)
 
 
 def test_unlisted_native_keyword_fails_in_any_case():
-    problems, _ = ticket("CLOSES #7. Resolves #9 too.")
+    problems = ticket("CLOSES #7. Resolves #9 too.")
     assert any("Resolves #9" in p for p in problems)
 
 
 def test_wrong_case_of_our_own_keyword_fails():
-    problems, _ = ticket("Advances #7")
+    problems = ticket("Advances #7")
     assert any("Advances #7" in p for p in problems)
 
 
 def test_no_reference_at_all_fails():
-    problems, _ = ticket("A change with no ticket named.")
+    problems = ticket("A change with no ticket named.")
     assert any("no canonical ticket reference" in p for p in problems)
 
 
 def test_branch_numbers_must_appear_in_the_body():
-    problems, _ = ticket("CLOSES #7", branch="claude/7-9-two-tickets")
+    problems = ticket("CLOSES #7", branch="claude/7-9-two-tickets")
     assert any("ticket 9" in p for p in problems)
 
 
@@ -55,22 +54,22 @@ def test_shortcode_qualified_branch_numbers_bind_like_bare_ones():
     shortcode before the ticket number (`claude/sk162-session-probe`),
     expressing cross-repo arc identity — one branch name for an arc
     spanning repos. The gate binds on the trailing digits."""
-    problems, _ = ticket("ADVANCES #162", branch="claude/sk162-session-probe")
+    problems = ticket("ADVANCES #162", branch="claude/sk162-session-probe")
     assert problems == []
 
-    problems, _ = ticket("CLOSES #7", branch="claude/sk7-meta9-two-repos")
+    problems = ticket("CLOSES #7", branch="claude/sk7-meta9-two-repos")
     assert any("ticket 9" in p for p in problems)
 
 
 def test_shortcode_with_digits_still_yields_the_trailing_number():
     """`d10e` is a real shortcode containing digits — the ticket number
     is the token's trailing digit run, never the shortcode's."""
-    problems, _ = ticket("CLOSES #9", branch="claude/d10e76-browser-check")
+    problems = ticket("CLOSES #9", branch="claude/d10e76-browser-check")
     assert any("ticket 76" in p for p in problems)
 
 
 def test_non_claude_branch_carries_no_branch_constraint():
-    problems, _ = ticket("CLOSES #7", branch="chore/template-update-v9.9.9")
+    problems = ticket("CLOSES #7", branch="chore/template-update-v9.9.9")
     assert problems == []
 
 
@@ -78,17 +77,8 @@ def test_branch_pattern_comes_from_the_central_file():
     """#144: the pattern is passed in, never defaulted here. The reviews
     half of the same claim is `test_no_commit_marker_comes_from_the_central_file`."""
     custom = dict(KEYWORDS, branch_pattern=r"agent/(\d+)-")
-    problems, _ = gate_ticket.ticket_violations(
-        "CLOSES #7", "agent/9-thing", [], "x", custom
-    )
+    problems = gate_ticket.ticket_violations("CLOSES #7", "agent/9-thing", custom)
     assert any("ticket 9" in p for p in problems)
-
-
-def test_automated_escape_is_bot_only():
-    _, escaped = ticket("", labels=["automated"], author="pandoscope-release-bot[bot]")
-    assert escaped
-    problems, escaped = ticket("", labels=["automated"], author="pando-ramet")
-    assert not escaped and problems
 
 
 # ----------------------------------------------- premature close (#150)

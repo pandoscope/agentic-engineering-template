@@ -59,6 +59,7 @@ STORE_FILES = frozenset(
         "scripts/ci/gate_aggregate.py",
         "scripts/ci/gate_api.py",
         "scripts/ci/gate_approval.py",
+        "scripts/ci/gate_automated.py",
         "scripts/ci/gate_leaks.py",
         "scripts/ci/gate_merge.py",
         "scripts/ci/gate_payload.py",

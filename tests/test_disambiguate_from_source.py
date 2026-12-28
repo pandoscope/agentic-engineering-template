@@ -17,10 +17,16 @@ from pathlib import Path
 
 import yaml
 
+from extensions.agentic import drop_absent_stamped_roots
 from tests.render_support import PROJECT_ROOT, check_file_contents, render_answers
 from tests.test_prune_glossary import _git, _pin
 
 SOURCE = "uv run disambiguate"
+# The roots answer the tests give, and what the lint makes of it (#457).
+ROOTS = "docs/glossary/ --roots docs/conventions.md"
+LINT_ROOTS = "docs/glossary/ --roots AGENTS.md CLAUDE.md docs/conventions.md"
+# The lint entry's prefix, which leaves out a stamped root the repo lacks.
+DROP_ABSENT = drop_absent_stamped_roots()
 HOOKS = ("disambiguate-lint", "disambiguate-drift")
 
 
@@ -51,7 +57,7 @@ def test_the_disambiguate_stamp_runs_both_hooks_from_source(
     dst_path = render_answers(tmp_path, answers, "disambiguate")
 
     assert _hook_entries(dst_path) == {
-        "disambiguate-lint": f"{SOURCE} --lint",
+        "disambiguate-lint": f"{DROP_ABSENT} {SOURCE} --lint --roots README.md AGENTS.md CLAUDE.md",
         "disambiguate-drift": f"{SOURCE} --drift",
     }
     check_file_contents(
@@ -67,17 +73,16 @@ def test_the_disambiguate_stamp_runs_both_hooks_from_source(
 def test_the_disambiguate_stamp_keeps_the_roots_answer(
     tmp_path: Path, base_answers: dict[str, str]
 ) -> None:
-    roots = "docs/glossary/ --roots docs/conventions.md"
     answers = {
         **base_answers,
         "agentic_project_slug": "disambiguate",
-        "agentic_disambiguate_roots": roots,
+        "agentic_disambiguate_roots": ROOTS,
     }
     dst_path = render_answers(tmp_path, answers, "disambiguate-roots")
 
     assert _hook_entries(dst_path) == {
-        "disambiguate-lint": f"{SOURCE} --lint {roots}",
-        "disambiguate-drift": f"{SOURCE} --drift {roots}",
+        "disambiguate-lint": f"{DROP_ABSENT} {SOURCE} --lint {LINT_ROOTS}",
+        "disambiguate-drift": f"{SOURCE} --drift {ROOTS}",
     }
 
 
@@ -112,17 +117,16 @@ def test_the_disambiguate_stamp_points_its_scripts_at_the_source(
 def test_any_other_slug_renders_the_released_hook_entries(
     tmp_path: Path, base_answers: dict[str, str]
 ) -> None:
-    roots = "docs/glossary/ --roots docs/conventions.md"
     answers = {
         **base_answers,
         "agentic_project_slug": "disambiguate-fork",
-        "agentic_disambiguate_roots": roots,
+        "agentic_disambiguate_roots": ROOTS,
     }
     dst_path = render_answers(tmp_path, answers, "other-slug")
 
     assert _hook_entries(dst_path) == {
-        "disambiguate-lint": f"uvx disambiguate=={_pin()} --lint {roots}",
-        "disambiguate-drift": f"uvx disambiguate=={_pin()} --drift {roots}",
+        "disambiguate-lint": f"{DROP_ABSENT} uvx disambiguate=={_pin()} --lint {LINT_ROOTS}",
+        "disambiguate-drift": f"uvx disambiguate=={_pin()} --drift {ROOTS}",
     }
     pin_file = dst_path / "scripts" / "ci" / "disambiguate-version"
     assert pin_file.read_text() == f"{_pin()}\n"
@@ -224,12 +228,11 @@ def test_the_prune_of_a_source_stamp_runs_the_checkout(tmp_path: Path) -> None:
 def test_the_drift_seed_of_a_pinned_stamp_runs_the_release_as_on_main(
     tmp_path: Path,
 ) -> None:
-    roots = "docs/glossary/ --roots docs/conventions.md"
     repo, env = _source_repo(
         tmp_path,
         "drift_baseline.sh",
         pin=_pin(),
-        answers=f"agentic_disambiguate_roots: {roots}\n",
+        answers=f"agentic_disambiguate_roots: {ROOTS}\n",
     )
 
     result = subprocess.run(
@@ -242,7 +245,7 @@ def test_the_drift_seed_of_a_pinned_stamp_runs_the_release_as_on_main(
 
     assert result.returncode == 0, result.stderr
     assert _calls(tmp_path) == [
-        f"uvx disambiguate=={_pin()} --drift --write-baseline {roots}"
+        f"uvx disambiguate=={_pin()} --drift --write-baseline {ROOTS}"
     ]
 
 

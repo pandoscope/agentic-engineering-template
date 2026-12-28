@@ -104,7 +104,6 @@ FOREIGN = {
 }
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize("foreign", FOREIGN.values(), ids=FOREIGN)
 def test_a_foreign_commit_ends_the_skip_in_both_gates(
     monkeypatch, tmp_path, capsys, foreign
@@ -119,7 +118,6 @@ def test_a_foreign_commit_ends_the_skip_in_both_gates(
     assert "1a7e111" not in out
 
 
-@pytest.mark.xfail(strict=True)
 def test_after_a_foreign_commit_each_gate_asks_for_its_own_evidence(
     monkeypatch, tmp_path
 ):

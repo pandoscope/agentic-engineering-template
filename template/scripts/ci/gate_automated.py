@@ -1,6 +1,17 @@
 """The skip that lets a bot's maintenance PR past the ticket gate and the
 approval gate (#137, #187), shared by both gates and the merge bot.
+
+The PR's author and label do not say who wrote what it would merge: any
+session that can push to the bot's branch can add a commit to it or
+rebase it. The skip therefore holds only while every commit is the bot's
+own (#326).
 """
+
+from gate_api import paginate
+
+# The account GitHub commits as when it creates a commit itself, as it
+# does for a bot that commits through the API.
+GITHUB_COMMITTER = "web-flow"
 
 
 def is_automated(pr):
@@ -15,10 +26,44 @@ def is_automated(pr):
     return "automated" in labels and pr["user"]["login"].endswith("[bot]")
 
 
+def foreign_commit(commits, bot):
+    """What ends the skip among `commits`, or None when all are `bot`'s own.
+
+    `commits` are entries of `GET /pulls/{n}/commits`, `bot` the login of
+    the PR's author. A commit is the bot's own when its author is the
+    bot, its committer is GitHub and GitHub verified its signature. No
+    single one suffices: a rebase by another account keeps the author and
+    can carry a verified signature of that account. Returns one sentence
+    that names the first other commit.
+    """
+    for entry in commits:
+        # Both are null where the e-mail address belongs to no account.
+        author = (entry["author"] or {}).get("login")
+        committer = (entry["committer"] or {}).get("login")
+        verified = entry["commit"]["verification"]["verified"]
+        if author == bot and committer == GITHUB_COMMITTER and verified:
+            continue
+        return (
+            f"commit {entry['sha'][:7]} is not {bot}'s own (author "
+            f"{author or 'unknown'}, committer {committer or 'unknown'}, "
+            f"signature {'verified' if verified else 'not verified'}), so the "
+            "skip for automated pull requests ended and the gates apply "
+            "as to any other pull request"
+        )
+    return None
+
+
 def automated_skip(repo, pr, token):
     """Whether the skip holds for `pr`, and what ended it.
 
+    `pr` is the pull request of `repo` as `GET /pulls/{n}` returns it;
+    its commits are read from the API, and an HTTP error propagates.
     Returns a pair. `(True, None)`: the skip holds. `(False, None)`: the
-    PR never asked for it (`is_automated`).
+    PR never asked for it (`is_automated`). `(False, reason)`: the PR
+    asked for it, and `reason` says in one sentence what ended it.
     """
-    return is_automated(pr), None
+    if not is_automated(pr):
+        return False, None
+    commits = paginate(f"/repos/{repo}/pulls/{pr['number']}/commits", token)
+    ended = foreign_commit(commits, pr["user"]["login"])
+    return ended is None, ended

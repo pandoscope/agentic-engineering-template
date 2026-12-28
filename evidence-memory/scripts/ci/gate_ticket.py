@@ -175,11 +175,13 @@ def run_ticket():
     token = os.environ.get("GH_TOKEN")
     pr = live_pr(event["pull_request"], token)
     config = reference_config()
-    skipped, _ = automated_skip(repo, pr, token)
+    skipped, ended = automated_skip(repo, pr, token)
     if skipped:
-        print("automated escape: bot-authored PR carries the automated label.")
+        print("automated escape: every commit of this labelled PR is the bot's own.")
         return 0
     problems = ticket_violations(pr.get("body"), pr["head"]["ref"], config)
+    if problems and ended:
+        problems.insert(0, ended)
     for problem in problems:
         print(f"::error::{problem}")
     if not problems:

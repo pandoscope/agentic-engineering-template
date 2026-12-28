@@ -99,16 +99,19 @@ def approval_problems(repo, pr, token):
     maintenance PR passes by the skip it shares with the ticket gate
     (`gate_automated.automated_skip`), so release and template-update PRs
     do not wait on a human click (#187 records this as a deliberate
-    hole). Prints why a pull request passes.
+    hole). Where another account's commit ended the skip, the first
+    problem names it. Prints why a pull request passes.
     """
-    skipped, _ = automated_skip(repo, pr, token)
+    skipped, ended = automated_skip(repo, pr, token)
     if skipped:
-        print("automated escape: bot-authored PR carries the automated label.")
+        print("automated escape: every commit of this labelled PR is the bot's own.")
         return []
     reviews = paginate(f"/repos/{repo}/pulls/{pr['number']}/reviews", token)
     problems = approval_violations(
         reviews, approvers_config(), pr["user"]["login"], pr["head"]["sha"]
     )
+    if problems and ended:
+        problems.insert(0, ended)
     if not problems:
         print("A current human approval covers this head.")
     return problems

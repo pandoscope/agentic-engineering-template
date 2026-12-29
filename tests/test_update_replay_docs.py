@@ -8,8 +8,6 @@ from __future__ import annotations
 
 import re
 
-import pytest
-
 from tests.render_support import PROJECT_ROOT
 
 SECTION = "What the old version still controls"
@@ -41,7 +39,6 @@ def _cause() -> str:
     return " ".join(prose.split())
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_section_stands_beside_automated_template_updates() -> None:
     headings = re.findall(r"^## (.+)$", _readme(), re.M)
 
@@ -49,7 +46,6 @@ def test_the_section_stands_beside_automated_template_updates() -> None:
     assert abs(headings.index(SECTION) - headings.index(NEIGHBOUR)) == 1
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_section_states_the_one_cause() -> None:
     cause = _cause()
 

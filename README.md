@@ -131,6 +131,12 @@ The workflow authenticates with a GitHub App installation token (same pattern as
 
 Until these are configured, scheduled runs fail at the token-minting step and do nothing else.
 
+## What the old version still controls
+
+`copier update` first renders the recorded old version again,
+with that version's tasks and choices and the current answers,
+which are those the answers file holds.
+
 ## Caches in the rendered workflows
 
 The rendered `lint.yml` and `template-update.yml` keep their downloads in GitHub's cache,

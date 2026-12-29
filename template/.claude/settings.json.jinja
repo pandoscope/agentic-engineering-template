@@ -2,15 +2,15 @@
   "hooks": {
     "SessionStart": [
       {
-        "hooks": [
+        "hooks": [{% if agentic_tracker_cli != 'none' %}
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/enable-agent-shims.sh\""
-          }{% if agentic_precommit == 'prek' %},
+          },{% endif %}{% if agentic_precommit == 'prek' %}
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/ensure-prek.sh\""
-          }{% endif %},
+          },{% endif %}
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/session-start.local.sh\""

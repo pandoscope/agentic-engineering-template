@@ -21,10 +21,10 @@ Before working on a ticket, run:
 {{ disambiguate_command(agentic_disambiguate_from_source, agentic_disambiguate_version) }} --from <ticket-file>
 ```
 
-or for GitHub issues:
+or for GitHub issues{% if agentic_tracker_cli == 'none' %}, pipe the issue body into{% endif %}:
 
 ```bash
-{{ agentic_tracker_cli }} issue view <number> --json body -q .body | {{ disambiguate_command(agentic_disambiguate_from_source, agentic_disambiguate_version) }} --from -
+{% if agentic_tracker_cli != 'none' %}{{ agentic_tracker_cli }} issue view <number> --json body -q .body | {% endif %}{{ disambiguate_command(agentic_disambiguate_from_source, agentic_disambiguate_version) }} --from -
 ```
 
 to resolve all referenced terms at once.
@@ -277,6 +277,14 @@ tracker-posted content follows "Tracker Content Formatting" above.
 
 ### Agentic Engineering Workflow
 
+{# A step's command, left out when the repo binds no tracker CLI. -#}
+{% macro via(command) -%}
+{%- if agentic_tracker_cli != 'none' %} → `{{ agentic_tracker_cli }} {{ command }}`{% endif -%}
+{%- endmacro -%}
+{% if agentic_tracker_cli == 'none' -%}
+Interact with issues, PRs and CI through the tracker tooling your environment provides.
+This workflow names actions, not commands.
+{%- else -%}
 {% set _other_clis = ['ghx', 'gh', 'tea'] | reject('equalto', agentic_tracker_cli) | list -%}
 Use `{{ agentic_tracker_cli }}` for all repository interaction. `{{ _other_clis[0] }}` and `{{ _other_clis[1] }}` are disabled — calling them tells you to use `{{ agentic_tracker_cli }}` instead (enforced via shims in `scripts/agent-shims/`, on PATH in agent sessions only; tracker access through MCP tools is not gated by the shims). This holds outside managed environments; in one, `CLAUDE.md` § Environment Tooling governs.
 
@@ -291,19 +299,20 @@ Use `{{ agentic_tracker_cli }}` for all repository interaction. `{{ _other_clis[
 
 {% endif -%}
 Use `run list` / `run view` for workflow-run detail; use `pr checks` / `pr status` for a PR's check rollup.
+{%- endif %}
 
 The modes below are the kinds of work the user will ask for. **Each runs in its own session — possibly a different [model](docs/glossary/large-language-model.md) or agent** (Review especially). Follow the named skills at each step.
 
 #### Plan
 
 - Explore the codebase. Flag `DECISION:SCOPE` when resolving ambiguities. Use the `documenting-decisions` skill (refs: `pre-approval-gate.md`, `scope-interpretation.md`).
-- Write an issue → `{{ agentic_tracker_cli }} issue create`
-- Set issue metadata → `{{ agentic_tracker_cli }} issue edit` (labels/assignees/milestone)
+- Write an issue{{ via('issue create') }}
+- Set issue metadata{{ via('issue edit') }} (labels/assignees/milestone)
 {%- if agentic_project_kind == 'code' %}
 
 #### Implement
 
-- Read the given issue and comments → `{{ agentic_tracker_cli }} issue view --comments`
+- Read the given issue and comments{{ via('issue view --comments') }}
 - Do Test-Driven Development per the `tdd` skill.
 - Implement the minimal code to pass tests, then the remaining code per the ticket spec. Place `DECISION:` markers per the `documenting-decisions` skill (refs: `decision-markers.md`, `marker-examples.md`).
 - Commit discipline:
@@ -313,13 +322,13 @@ The modes below are the kinds of work the user will ask for. **Each runs in its 
 {%- endif %}
   - TDD red-step commits are expected and required — red on **tests only**: lint, format, and type checks still pass. A test needing a not-yet-existing API surface gets a signature-only `chore(stub):` commit first (see the `tdd` skill). **CI evaluates at PR HEAD, not per-commit**, so a red-step commit does not constitute a CI failure — do not treat it as one.
   - Don't fix lint manually — run the formatter. Only touch code directly if the tools can't resolve it.
-- Push → `git push` *(plain git; git is not routed through `{{ agentic_tracker_cli }}`)*
-- Create the PR if not already present, and link it to the issue both ways → `{{ agentic_tracker_cli }} pr create` (start with `Closes #<number>` in description), then `{{ agentic_tracker_cli }} issue edit` if a back-reference is needed. **If a PR already exists for this branch, do not create or re-link it** — skip to CI.
+- Push → `git push`{% if agentic_tracker_cli != 'none' %} *(plain git; git is not routed through `{{ agentic_tracker_cli }}`)*{% endif %}
+- Create the PR if not already present, and link it to the issue both ways{{ via('pr create') }} (start with `Closes #<number>` in description), then {% if agentic_tracker_cli == 'none' %}edit the issue{% else %}`{{ agentic_tracker_cli }} issue edit`{% endif %} if a back-reference is needed. **If a PR already exists for this branch, do not create or re-link it** — skip to CI.
   PR body must include:
   - `Closes #<number>`.
   - Any obstacles that diverged from the initial plan, and — in the rare event spec deviation was unavoidable — what deviated and why.
   - All `DECISION:` markers present in the diff, rendered per the `documenting-decisions` skill format.
-- Check CI → `{{ agentic_tracker_cli }} run list` / `{{ agentic_tracker_cli }} run view` (or `{{ agentic_tracker_cli }} pr checks` once the PR exists).
+- Check CI{% if agentic_tracker_cli != 'none' %} → `{{ agentic_tracker_cli }} run list` / `{{ agentic_tracker_cli }} run view` (or `{{ agentic_tracker_cli }} pr checks` once the PR exists){% endif %}.
   Judge CI by the **newest check run per check name**, not per workflow run:
   a head commit can accumulate several runs of the same check (re-runs, retriggers),
   and a stale red run coexisting with a newer green one is a pass, not a failure.
@@ -327,19 +336,19 @@ The modes below are the kinds of work the user will ask for. **Each runs in its 
 
 #### Review
 
-- Read the given issue and comments → `{{ agentic_tracker_cli }} issue view --comments`
+- Read the given issue and comments{{ via('issue view --comments') }}
 - Review the PR and give Critical / Important feedback per the `requesting-code-review` skill.
-- Submit it as a single review → `{{ agentic_tracker_cli }} pr review`:
-  - PR-level summary feedback → `--body "..."`
-  - Feedback tied to specific lines → repeatable `--code-comment path:line:text`
-  - Put both in the same `{{ agentic_tracker_cli }} pr review` call; don't split a review across `pr review` and `pr comment`.
+- Submit it as a single review{{ via('pr review') }}:
+  - PR-level summary feedback{% if agentic_tracker_cli == 'none' %} in the review body{% else %} → `--body "..."`{% endif %}
+  - Feedback tied to specific lines{% if agentic_tracker_cli == 'none' %} as comments on those lines{% else %} → repeatable `--code-comment path:line:text`{% endif %}
+  - Put both in the same {% if agentic_tracker_cli == 'none' %}review; don't split it into a review and separate PR comments{% else %}`{{ agentic_tracker_cli }} pr review` call; don't split a review across `pr review` and `pr comment`{% endif %}.
 
 #### Apply Review Comments
 
-- Read the given issue and comments → `{{ agentic_tracker_cli }} issue view --comments`
-- Read PR comments and code comments → `{{ agentic_tracker_cli }} pr view --comments`
-- If the review uncovers inconsistencies in the issue, **comment** on it freely → `{{ agentic_tracker_cli }} issue comment`
-- Only **edit** issue content when the user explicitly requests it → `{{ agentic_tracker_cli }} issue edit`. Editing is gated on explicit request because it can overwrite human-authored intent; commenting is always safe, editing is not.
+- Read the given issue and comments{{ via('issue view --comments') }}
+- Read PR comments and code comments{{ via('pr view --comments') }}
+- If the review uncovers inconsistencies in the issue, **comment** on it freely{{ via('issue comment') }}
+- Only **edit** issue content when the user explicitly requests it{{ via('issue edit') }}. Editing is gated on explicit request because it can overwrite human-authored intent; commenting is always safe, editing is not.
 - Then re-enter the **Implement** workflow.
 
 ## Dependencies

@@ -82,7 +82,7 @@ done
 {% endraw -%}
 {# gh is already a required host tool above; warning on it again would be
    redundant, so the tracker-CLI warning renders only for ghx/tea. -#}
-{% if agentic_tracker_cli != 'gh' -%}
+{% if agentic_tracker_cli not in ('gh', 'none') -%}
 warn_tool {{ agentic_tracker_cli }} "not installed (deferred; agents use {{ agentic_tracker_cli }} for repo interaction)"
 {% endif -%}
 {% raw %}

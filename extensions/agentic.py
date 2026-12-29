@@ -285,6 +285,22 @@ ACTIONLINT_KNOWN_LABELS = frozenset(
 )
 
 
+class _RunnerLoader(yaml.BaseLoader):
+    """BaseLoader, except that an unquoted YAML null is None.
+
+    BaseLoader keeps every label the string it was written as:
+    the safe loader reads a label such as `on` or `1` as a bool or an int.
+    A null is no label: in `runs-on:` it names no runner.
+    """
+
+
+_NULL_TAG = "tag:yaml.org,2002:null"
+_RunnerLoader.add_implicit_resolver(
+    _NULL_TAG, re.compile(r"^(?:~|null|Null|NULL|)$"), ["~", "n", "N", ""]
+)
+_RunnerLoader.add_constructor(_NULL_TAG, yaml.SafeLoader.construct_yaml_null)
+
+
 def actionlint_labels(runner: str) -> list[str]:
     """The labels `.github/actionlint.yaml` declares for a runner answer.
 
@@ -299,9 +315,7 @@ def actionlint_labels(runner: str) -> list[str]:
     Raises:
         ValueError: the answer is neither one label nor a list of labels.
     """
-    # BaseLoader keeps every label the string it was written as:
-    # the safe loader reads a label such as `on` or `1` as a bool or an int.
-    parsed = yaml.load(runner, Loader=yaml.BaseLoader)
+    parsed = yaml.load(runner, Loader=_RunnerLoader)
     labels = parsed if isinstance(parsed, list) else [parsed]
     # DECISION:SCOPE — #293 names one label or a list of labels.
     # Any other answer fails the stamp, the `group:` mapping of runs-on included.

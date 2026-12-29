@@ -41,6 +41,8 @@ def _run_actionlint_hook(stamp: Path) -> subprocess.CompletedProcess[str]:
         ("ubuntu-24.04-arm", []),
         # GitHub gives a self-hosted runner these labels, in either case.
         ("[self-hosted, Linux, X64, my-label]", ["my-label"]),
+        # A quoted null is a label like any other string.
+        ('[self-hosted, "null"]', ["null"]),
     ],
 )
 def test_the_label_list_follows_the_answered_runner(
@@ -98,7 +100,19 @@ def test_the_hook_knows_every_label_the_list_leaves_out(
 
 @pytest.mark.parametrize(
     "runner",
-    ["", "[]", "{group: own-runners}", "[self-hosted, [my-label]]"],
+    [
+        "",
+        "[]",
+        "{group: own-runners}",
+        "[self-hosted, [my-label]]",
+        # The spellings of a YAML null, which names no label in a `runs-on:`.
+        "~",
+        "null",
+        "Null",
+        "NULL",
+        "[self-hosted, ~]",
+        "[self-hosted, null]",
+    ],
 )
 def test_an_answer_that_names_no_label_fails_the_stamp(
     tmp_path: Path,

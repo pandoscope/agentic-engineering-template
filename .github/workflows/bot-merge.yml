@@ -50,7 +50,7 @@ concurrency:
 jobs:
   merge:
     name: "merge when green"
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.AGENTIC_RUNNER && fromJSON(vars.AGENTIC_RUNNER) || fromJSON('"ubuntu-latest"') }}
     steps:
       # The default branch on every trigger. Left unset, checkout takes
       # the pull request's merge ref on `pull_request_review`, and the

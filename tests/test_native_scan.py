@@ -147,4 +147,4 @@ def test_reporter_is_byte_identical_everywhere():
 def test_root_stamp_carries_the_native_scan_workflow():
     text = (ROOT / ".github" / "workflows" / "secret-scanning.yml").read_text()
     assert "{%" not in text
-    assert "runs-on: ubuntu-latest" in text
+    assert "runs-on: ${{ vars.AGENTIC_RUNNER && " in text

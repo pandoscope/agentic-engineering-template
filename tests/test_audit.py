@@ -197,4 +197,4 @@ def test_audit_scripts_are_byte_identical_everywhere():
 def test_root_stamp_carries_the_audit_workflow():
     text = (ROOT / ".github" / "workflows" / "trufflehog-audit.yml").read_text()
     assert "{%" not in text
-    assert "runs-on: ubuntu-latest" in text
+    assert "runs-on: ${{ vars.AGENTIC_RUNNER && " in text

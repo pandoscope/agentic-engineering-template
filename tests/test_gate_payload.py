@@ -107,4 +107,4 @@ def test_payload_scan_workflow_fires_on_every_comment_shaped_event():
 def test_root_stamp_carries_the_payload_scan_workflow():
     text = (ROOT / ".github" / "workflows" / "payload-scan.yml").read_text()
     assert "{%" not in text
-    assert "runs-on: ubuntu-latest" in text
+    assert "runs-on: ${{ vars.AGENTIC_RUNNER && " in text

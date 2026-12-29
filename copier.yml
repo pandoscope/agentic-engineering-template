@@ -179,7 +179,10 @@ agentic_merge_approvers:
 
 agentic_tracker_cli:
   type: str
-  help: "Tracker CLI agents must use for repository interaction (issues/PRs/CI)."
+  help: >-
+    Tracker CLI agents must use for repository interaction (issues/PRs/CI).
+    `none` binds the repository to no CLI: the agents use the tracker tooling
+    their environment provides, and no agent shim is stamped.
   choices:
     - ghx
     - gh

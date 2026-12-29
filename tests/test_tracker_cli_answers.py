@@ -149,7 +149,6 @@ def _assert_no_shims(repo: Path) -> None:
     assert not (repo / "scripts" / "enable-agent-shims.sh").exists()
 
 
-@pytest.mark.xfail(strict=True, reason="#68: none still stamps shims and their hook")
 @pytest.mark.parametrize(
     ("precommit", "scripts"),
     [
@@ -171,7 +170,6 @@ def test_none_renders_no_agent_shims_and_no_shim_hook(
     assert _session_start_scripts(dst_path) == scripts
 
 
-@pytest.mark.xfail(strict=True, reason="#68: none still stamps shims and their hook")
 def test_an_update_from_ghx_to_none_removes_the_shims_and_their_hook(
     tmp_path: Path,
     base_answers: dict[str, str],

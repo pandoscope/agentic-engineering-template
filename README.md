@@ -142,6 +142,10 @@ which are those the answers file holds.
   and what the new tasks would have done is done by hand.
   This concerns an update that a person runs,
   since the update workflow always passes `--skip-tasks`.
+- **`choices`** — a renamed value needs `--data <key>=<new-value>` on the update that brings the rename.
+  Leave the answers file as it is:
+  the old version reads it and rejects a value that its own `choices` lacks.
+  Without `--data`, an update with `--defaults` puts the new default in place of the old value and still succeeds.
 
 ## Caches in the rendered workflows
 

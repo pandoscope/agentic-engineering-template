@@ -8,8 +8,6 @@ from __future__ import annotations
 
 import re
 
-import pytest
-
 from tests.render_support import PROJECT_ROOT
 
 SECTION = "What the old version still controls"
@@ -98,7 +96,6 @@ def test_a_renamed_choice_value_needs_data_on_that_update() -> None:
     assert "a renamed value needs `--data <key>=<new-value>`" in choices
 
 
-@pytest.mark.xfail(strict=True)
 def test_a_changed_default_does_not_reach_a_stored_answer() -> None:
     default = _consequence("changed default")
 
@@ -106,12 +103,10 @@ def test_a_changed_default_does_not_reach_a_stored_answer() -> None:
     assert "`--data <key>=<value>`" in default
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_section_names_three_consequences() -> None:
     assert len(_consequences()) == 3
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_stored_answer_example_is_not_the_disambiguate_pin() -> None:
     """The pin is `when: false`, so every update recomputes it."""
     _consequence("changed default")

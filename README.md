@@ -146,6 +146,9 @@ which are those the answers file holds.
   Leave the answers file as it is:
   the old version reads it and rejects a value that its own `choices` lacks.
   Without `--data`, an update with `--defaults` puts the new default in place of the old value and still succeeds.
+- **Defaults** — a changed default does not reach a stored answer,
+  since an answer in the answers file wins over the default.
+  Pass `--data <key>=<value>` to move it.
 
 ## Caches in the rendered workflows
 

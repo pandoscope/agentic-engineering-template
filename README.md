@@ -131,6 +131,30 @@ The workflow authenticates with a GitHub App installation token (same pattern as
 
 Until these are configured, scheduled runs fail at the token-minting step and do nothing else.
 
+## The runner of the rendered workflows
+
+Every job of the rendered workflows takes its runner from the Actions variable `AGENTIC_RUNNER`.
+Where the variable is not set, the job takes the runner of the repository's `agentic_actions_runner` answer.
+A new value of the variable applies from the next job on, without a pull request in any repository.
+
+The value is JSON: a string for one label, such as `"my-label"`,
+or a list for a runner that has every label in it, such as `["self-hosted", "my-label"]`.
+A value that is not JSON fails every job that reads it.
+
+Where to set the variable depends on the organisation's GitHub plan:
+
+- On a paid plan, set one organisation variable, limited to the private repositories.
+- On GitHub Free, set a variable in each private repository.
+  There, [an organisation variable does not reach a private repository](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-variables).
+
+A repository's own variable takes precedence over the organisation's.
+
+Declare the variable once, in the organisation's config, on either plan.
+The declaration names the private repositories, never `all`.
+With `all`, the jobs of the public repositories ask for the self-hosted runners too,
+and a pull request from a fork then runs a stranger's code on them.
+In `org.yml`, write the scope out as `only:<repos>`, because a variable without a scope gets `all`.
+
 ## Caches in the rendered workflows
 
 The rendered `lint.yml` and `template-update.yml` keep their downloads in GitHub's cache,
@@ -173,6 +197,7 @@ Questions asked at generation time (all prefixed `agentic_`):
 | `agentic_disambiguate_from_source` | Never asked: on only when `agentic_project_slug` is `disambiguate`. There the glossary hooks, the AGENTS.md commands, the drift seed and the prune run the checked-out code (`uv run disambiguate`), since the pinned release cannot judge a rule the branch adds. |
 | `agentic_precommit` | `prek` or `none`. |
 | `agentic_max_file_tokens` | Estimated tokens (file bytes / 4) a file may cost before the file-length hook fails (default `10000`) — token cost is what an agent pays to read it, so the hook covers prose and config alongside source (lockfiles and minified assets excluded). Code files also get code-line limits, comments free: 500 for Python/JS/TS (split it), 150 for bash (long bash means rewrite in Python). Existing overruns go on `.file-length-allowlist`, one per line with the ticket that will bring each back under; the list is seeded once and owned by the repo. |
+| `agentic_actions_runner` | The runner of the rendered workflows where `AGENTIC_RUNNER` is not set: one label, or a YAML list of labels such as `[self-hosted, my-label]` (default `ubuntu-latest`). See [The runner of the rendered workflows](#the-runner-of-the-rendered-workflows). |
 | `agentic_forge` | `github`, `forgejo`. Auto-defaults to `github` when the git remote contains `github.com`. |
 | `agentic_forgejo_host` | Forgejo hostname; asked only when `agentic_forge` is `forgejo`. |
 | `agentic_repo_owner` | Repository owner / org. Defaults from `gh api user` or `git config github.user`; fails if neither resolves. |

@@ -8,12 +8,14 @@ this repository's root files, and this module pins `gh` and `tea` to the
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
+import copier
 import pytest
 
-from tests.render_support import render_answers
+from tests.render_support import render_answers, run_git, template_repo
 
 # The paragraph only the `ghx` answer renders.
 GHX_ONLY_PARAGRAPH = re.compile(r"`ghx` exposes a curated subset[^\n]*\n\n")
@@ -129,3 +131,76 @@ def test_none_renders_agents_md_with_no_cli_and_no_verb_list(
     assert "actions, not commands" in paragraph
     assert "- Write an issue\n" in agents_md
     assert "- Set issue metadata (labels/assignees/milestone)\n" in agents_md
+
+
+def _session_start_scripts(repo: Path) -> list[str]:
+    """Return the scripts the SessionStart hooks of `repo` run, in order."""
+    settings = json.loads((repo / ".claude" / "settings.json").read_text())
+    return [
+        re.search(r'/scripts/([^"]+)"', hook["command"]).group(1)
+        for entry in settings["hooks"]["SessionStart"]
+        for hook in entry["hooks"]
+    ]
+
+
+def _assert_no_shims(repo: Path) -> None:
+    """Fail if `repo` carries a shim or the script that puts shims on PATH."""
+    assert list((repo / SHIM_DIR).glob("*")) == []
+    assert not (repo / "scripts" / "enable-agent-shims.sh").exists()
+
+
+@pytest.mark.xfail(strict=True, reason="#68: none still stamps shims and their hook")
+@pytest.mark.parametrize(
+    ("precommit", "scripts"),
+    [
+        ("prek", ["ensure-prek.sh", "session-start.local.sh"]),
+        ("none", ["session-start.local.sh"]),
+    ],
+)
+def test_none_renders_no_agent_shims_and_no_shim_hook(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+    precommit: str,
+    scripts: list[str],
+) -> None:
+    """The other SessionStart hooks stay, and the settings file stays JSON."""
+    answers = {**base_answers, "agentic_precommit": precommit}
+    dst_path = _render_cli(tmp_path, answers, "none")
+
+    _assert_no_shims(dst_path)
+    assert _session_start_scripts(dst_path) == scripts
+
+
+@pytest.mark.xfail(strict=True, reason="#68: none still stamps shims and their hook")
+def test_an_update_from_ghx_to_none_removes_the_shims_and_their_hook(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    """A stamped repository that switches the answer loses what `ghx` stamped."""
+    template = template_repo(tmp_path)
+    consumer = tmp_path / "consumer"
+    copier.run_copy(
+        src_path=str(template),
+        dst_path=consumer,
+        data=base_answers,
+        defaults=True,
+        unsafe=True,
+        skip_tasks=True,
+    )
+    run_git(consumer, "init", "-q", "-b", "main")
+    run_git(consumer, "add", "-A")
+    run_git(consumer, "commit", "-q", "-m", "chore: stamp")
+    assert (consumer / SHIM_DIR / "gh").exists()
+
+    copier.run_update(
+        dst_path=consumer,
+        data={**base_answers, "agentic_tracker_cli": "none"},
+        answers_file=".copier-answers.agentic.yml",
+        defaults=True,
+        unsafe=True,
+        skip_tasks=True,
+        overwrite=True,
+    )
+
+    _assert_no_shims(consumer)
+    assert "enable-agent-shims.sh" not in _session_start_scripts(consumer)

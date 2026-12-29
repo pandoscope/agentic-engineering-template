@@ -103,3 +103,30 @@ def test_gh_and_tea_renders_differ_from_ghx_only_where_the_cli_is_named(
     }
     for name in sorted(_files(other) - derived):
         assert (other / name).read_bytes() == (ghx / name).read_bytes(), name
+
+
+# A tracker CLI, or a verb or flag of one.
+CLI_WORDS = re.compile(
+    r"\b(?:ghx|gh|tea)\b|\b(?:issue (?:create|view|list|comment|edit)|"
+    r"pr (?:create|view|list|comment|edit|review|checks|status)|run (?:list|view))\b|"
+    r"--code-comment|--json|Available .* verbs|agent-shims"
+)
+
+
+@pytest.mark.xfail(strict=True, reason="#68: AGENTS.md still names a CLI under none")
+@pytest.mark.parametrize("kind", ["code", "docs"])
+def test_none_renders_agents_md_with_no_cli_and_no_verb_list(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+    kind: str,
+) -> None:
+    """The workflow names actions, and leaves the tooling to the environment."""
+    answers = {**base_answers, "agentic_project_kind": kind}
+    agents_md = (_render_cli(tmp_path, answers, "none") / "AGENTS.md").read_text()
+
+    assert CLI_WORDS.findall(agents_md) == []
+    paragraph = " ".join(agents_md.split())
+    assert "tracker tooling your environment provides" in paragraph
+    assert "actions, not commands" in paragraph
+    assert "- Write an issue\n" in agents_md
+    assert "- Set issue metadata (labels/assignees/milestone)\n" in agents_md

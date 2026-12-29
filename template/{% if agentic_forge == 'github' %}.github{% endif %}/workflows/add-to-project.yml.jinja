@@ -18,7 +18,7 @@ concurrency:
 jobs:
   add:
     name: "add to board"
-    runs-on: {{ agentic_actions_runner }}
+    runs-on: {{ runs_on(agentic_actions_runner) }}
     # GitHub's built-in auto-add workflow is plan-limited to a single repository,
     # so the board is populated from here instead.
     # Without a board URL or a release bot the job shows SKIPPED, never green or red (#301).

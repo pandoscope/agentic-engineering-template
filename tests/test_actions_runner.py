@@ -56,7 +56,6 @@ def fallback_runners(stamp: Path) -> dict[tuple[str, str], str | list[str]]:
     return runners
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize("subtemplate", SUBTEMPLATES)
 @pytest.mark.parametrize(("answer", "runner"), RUNNERS)
 def test_every_job_reads_the_variable_and_falls_back_to_the_answer(

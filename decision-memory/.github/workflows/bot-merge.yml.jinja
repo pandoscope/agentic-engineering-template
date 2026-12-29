@@ -50,7 +50,7 @@ concurrency:
 jobs:
   merge:
     name: "merge when green"
-    runs-on: {{ agentic_actions_runner }}
+    runs-on: {{ runs_on(agentic_actions_runner) }}
     steps:
       # The default branch on every trigger. Left unset, checkout takes
       # the pull request's merge ref on `pull_request_review`, and the

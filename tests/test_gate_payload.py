@@ -101,7 +101,7 @@ def test_payload_scan_workflow_fires_on_every_comment_shaped_event():
     assert "check_gate.py payload" in text
     assert "secrets.PUSH_BLOCKLIST" in text
     assert "github.event.repository.private" in text
-    assert "runs-on: {{ agentic_actions_runner }}" in text
+    assert "runs-on: {{ runs_on(agentic_actions_runner) }}" in text
 
 
 def test_root_stamp_carries_the_payload_scan_workflow():

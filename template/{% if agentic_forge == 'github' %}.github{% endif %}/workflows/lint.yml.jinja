@@ -18,7 +18,7 @@ jobs:
   # turn CI red), not the hook configuration.
   conflict-markers:
     name: "conflict markers (template updates)"
-    runs-on: {{ agentic_actions_runner }}
+    runs-on: {{ runs_on(agentic_actions_runner) }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
 
@@ -40,7 +40,7 @@ jobs:
   # behind the template is the template-update weekly audit's job.
   template-drift:
     name: "vendored files match the stamped template"
-    runs-on: {{ agentic_actions_runner }}
+    runs-on: {{ runs_on(agentic_actions_runner) }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
 
@@ -136,7 +136,7 @@ jobs:
   commitlint:
     name: "commitlint (PR commits)"
     if: {% raw %}${{ github.event_name == 'pull_request' }}{% endraw %}
-    runs-on: {{ agentic_actions_runner }}
+    runs-on: {{ runs_on(agentic_actions_runner) }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
         with:
@@ -172,7 +172,7 @@ jobs:
   linear-history:
     name: "linear history (PR commits)"
     if: {% raw %}${{ github.event_name == 'pull_request' }}{% endraw %}
-    runs-on: {{ agentic_actions_runner }}
+    runs-on: {{ runs_on(agentic_actions_runner) }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
         with:
@@ -189,7 +189,7 @@ jobs:
 
   prek:
     name: "prek (all hooks, all files)"
-    runs-on: {{ agentic_actions_runner }}
+    runs-on: {{ runs_on(agentic_actions_runner) }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
 

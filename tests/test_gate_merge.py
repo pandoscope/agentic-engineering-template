@@ -223,7 +223,7 @@ DEFAULT_BRANCH = "${{ github.event.repository.default_branch }}"
 def bot_merge_workflow(path):
     text = path.read_text()
     if path.suffix == ".jinja":
-        text = jinja2.Template(text).render(agentic_actions_runner="ubuntu-latest")
+        text = jinja2.Template(text).render(runs_on=lambda _: "ubuntu-latest")
     return yaml.safe_load(text)
 
 

@@ -33,7 +33,7 @@ jobs:
   # update job is about to fix.
   audit:
     name: "template drift audit"
-    runs-on: {{ agentic_actions_runner }}
+    runs-on: {{ runs_on(agentic_actions_runner) }}
     permissions:
       contents: read
       pull-requests: read
@@ -84,7 +84,7 @@ jobs:
 
   update:
     name: "copier update (agentic template)"
-    runs-on: {{ agentic_actions_runner }}
+    runs-on: {{ runs_on(agentic_actions_runner) }}
     steps:
       # Named refusal before the octokit stack trace (#134): on GitHub
       # Free, org variables and secrets do not reach private repos, and

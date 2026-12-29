@@ -301,19 +301,15 @@ _RunnerLoader.add_implicit_resolver(
 _RunnerLoader.add_constructor(_NULL_TAG, yaml.SafeLoader.construct_yaml_null)
 
 
-def actionlint_labels(runner: str) -> list[str]:
-    """The labels `.github/actionlint.yaml` declares for a runner answer.
-
-    copier.yml's agentic_actionlint_labels calls it for every stamp,
-    so its ValueError is the check on the answer, stores included.
+def parse_runner(runner: str) -> str | list[str]:
+    """What an `agentic_actions_runner` answer names.
 
     Args:
-        runner: the agentic_actions_runner answer: one label, or a YAML
-            list of labels written as a string.
+        runner: the answer: one label, or a YAML list of labels written as
+            a string.
 
     Returns:
-        The answer's labels that actionlint does not know by itself,
-        in the answer's order; empty when it knows them all.
+        The label, or the list of labels.
 
     Raises:
         ValueError: the answer is neither one label nor a list of labels.
@@ -327,7 +323,57 @@ def actionlint_labels(runner: str) -> list[str]:
             "agentic_actions_runner is neither one label nor a list of labels: "
             f"{runner!r}"
         )
+    return parsed
+
+
+def actionlint_labels(runner: str) -> list[str]:
+    """The labels `.github/actionlint.yaml` declares for a runner answer.
+
+    copier.yml's agentic_actionlint_labels calls it for every stamp,
+    so its ValueError is the check on the answer, stores included.
+
+    Args:
+        runner: the agentic_actions_runner answer, as `parse_runner` takes it.
+
+    Returns:
+        The answer's labels that actionlint does not know by itself,
+        in the answer's order; empty when it knows them all.
+
+    Raises:
+        ValueError: the answer is neither one label nor a list of labels.
+    """
+    parsed = parse_runner(runner)
+    labels = parsed if isinstance(parsed, list) else [parsed]
     return [label for label in labels if label.lower() not in ACTIONLINT_KNOWN_LABELS]
+
+
+def runs_on(runner: str) -> str:
+    """The `runs-on:` value of every rendered job.
+
+    GitHub evaluates it for each job: the runner that the Actions variable
+    AGENTIC_RUNNER names as JSON, else the answer's.
+
+    Args:
+        runner: the agentic_actions_runner answer, as `parse_runner` takes it.
+
+    Returns:
+        A GitHub Actions expression.
+
+    Raises:
+        ValueError: the answer is neither one label nor a list of labels.
+    """
+    # DECISION:FALLBACK — missing: the variable AGENTIC_RUNNER,
+    # as in every public repository (#411).
+    # In its place: the runner answer.
+    # GitHub shows the labels a job asked for on the job's page.
+    # Test: tests/test_actions_runner.py,
+    # test_every_job_reads_the_variable_and_falls_back_to_the_answer.
+    # An expression writes an apostrophe inside a string literal as two.
+    literal = json.dumps(parse_runner(runner)).replace("'", "''")
+    return (
+        "${{ vars.AGENTIC_RUNNER && fromJSON(vars.AGENTIC_RUNNER)"
+        f" || fromJSON('{literal}') }}}}"
+    )
 
 
 def _git_remote_url() -> str | None:
@@ -398,3 +444,4 @@ class AgenticExtension(Extension):
         environment.globals["disambiguate_command"] = disambiguate_command
         environment.globals["disambiguate_pin"] = disambiguate_pin
         environment.globals["actionlint_labels"] = actionlint_labels
+        environment.globals["runs_on"] = runs_on

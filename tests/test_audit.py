@@ -168,7 +168,7 @@ def test_audit_workflow_is_stamped_daily_self_scoped_and_pinned():
         assert "--issue-comments" in text, path
         assert "--pr-comments" in text, path
         assert "secrets.PUSH_BLOCKLIST" in text, path
-        assert "runs-on: {{ agentic_actions_runner }}" in text, path
+        assert "runs-on: {{ runs_on(agentic_actions_runner) }}" in text, path
         assert "trufflehog-detectors.sh" in text, path
         assert "trufflehog-report.sh" in text, path
         assert "GITHUB_REPOSITORY" in text, path

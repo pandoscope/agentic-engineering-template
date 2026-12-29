@@ -62,6 +62,36 @@ def template_repo(tmp_path: Path, checkout: Path = PROJECT_ROOT) -> Path:
     return repo
 
 
+def release(template: Path, tag: str) -> None:
+    """Commit a template repo's edits and tag the commit.
+
+    Args:
+        template: a repo that `template_repo` made.
+        tag: the release's tag.
+
+    Raises:
+        subprocess.CalledProcessError: a git command failed,
+            or there is nothing to commit.
+    """
+    run_git(template, "add", "-A")
+    run_git(template, "commit", "-q", "-m", f"chore: release {tag}")
+    run_git(template, "tag", tag)
+
+
+def render_the_bare_answer(template: Path) -> None:
+    """Edit a template repo back to workflows that take the runner from the
+    answer alone, as every release before #411 did.
+
+    Args:
+        template: a repo that `template_repo` made.
+    """
+    for path in template.rglob("workflows/*.yml.jinja"):
+        text = path.read_text()
+        path.write_text(
+            text.replace("runs_on(agentic_actions_runner)", "agentic_actions_runner")
+        )
+
+
 def check_file_contents(
     file_path: Path,
     expected_strs: Sequence[str] = (),

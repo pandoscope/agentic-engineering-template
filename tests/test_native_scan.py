@@ -100,7 +100,7 @@ def test_native_scan_workflow_is_daily_self_scoped_and_checks_both_engines():
     assert "scan_private" in text
     assert ".private" in text
     assert "security-events: read" in text
-    assert "runs-on: {{ agentic_actions_runner }}" in text
+    assert "runs-on: {{ runs_on(agentic_actions_runner) }}" in text
     assert "secret_scanning.status" in text
     assert "secret_scanning_push_protection.status" in text
     assert "secret-scanning/alerts" in text

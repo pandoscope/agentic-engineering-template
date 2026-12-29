@@ -100,7 +100,7 @@ def test_github_forge_ships_notify_sessions_manifest_workflow(
         [
             'paths: [".pandoscope-sessions"]',
             "event_type=sessions-marker-changed",
-            "runs-on: ubuntu-latest",
+            "runs-on: ${{ vars.AGENTIC_RUNNER && ",
             # GitHub expressions must survive rendering (file is not Jinja).
             "${{ vars.RELEASE_BOT_CLIENT_ID }}",
             "${{ secrets.RELEASE_BOT_PRIVATE_KEY }}",

@@ -1,7 +1,8 @@
-"""`record.py check` holds the active set to the store's token budget (#413).
+"""`record.py check` judges a store as its guards do.
 
-Exercised against a real store checkout: the budget is the one the
-store's `store.config.json` names, which its guards enforce too.
+The active set is held to the token budget `store.config.json` names
+(#413), and `proposals/` to the rule ids it may cite (#478). Exercised
+against a real store checkout.
 """
 
 from __future__ import annotations
@@ -32,6 +33,35 @@ def render_tokens(rules: list[dict]) -> int:
     return VALIDATOR.estimate_tokens(VALIDATOR.render_preferences({"rules": rules}))
 
 
+def run_check(tmp_path: Path, store: Path) -> int:
+    """Run `check` with the recorder of `store`.
+
+    Returns the verb's exit code. Raises SystemExit as the verb does.
+    """
+    recorder = load_module(
+        f"check_recorder_{tmp_path.name}", store / "tools" / "record.py"
+    )
+    return recorder.main(["check"])
+
+
+def make_store_with_proposal(tmp_path: Path, proposal: str) -> Path:
+    """A store holding `proposal` under `proposals/`.
+
+    Its active set is `SMALL_SET`, and `model-checks` is a retired id.
+    """
+    store = make_store(tmp_path, SMALL_SET)
+    retired = {
+        "id": "model-checks",
+        "date": "2026-11-01",
+        "successors": ["machine-checks"],
+    }
+    data = {"rules": SMALL_SET, "retired": [retired]}
+    (store / "preferences.json").write_text(VALIDATOR.serialize_preferences(data))
+    (store / "proposals").mkdir()
+    (store / "proposals" / "2026-12-01-reuse.md").write_text(proposal)
+    return store
+
+
 def check(tmp_path: Path, rules: list[dict], budget_tokens: int) -> int:
     """Run `check` on a store of `rules` with `budget_tokens` as its budget.
 
@@ -42,10 +72,7 @@ def check(tmp_path: Path, rules: list[dict], budget_tokens: int) -> int:
     config = json.loads(config_path.read_text(encoding="utf-8"))
     config["budget_tokens"] = budget_tokens
     config_path.write_text(json.dumps(config), encoding="utf-8")
-    recorder = load_module(
-        f"check_recorder_{tmp_path.name}", store / "tools" / "record.py"
-    )
-    return recorder.main(["check"])
+    return run_check(tmp_path, store)
 
 
 def test_check_passes_a_set_within_the_stores_raised_budget(
@@ -71,3 +98,11 @@ def test_check_refuses_an_invalid_store_config(tmp_path: Path) -> None:
         check(tmp_path, SMALL_SET, budget_tokens=0)
 
     assert "budget_tokens: must be a positive integer, got 0" in str(refusal.value)
+
+
+def test_check_passes_a_proposal_whose_citations_resolve(tmp_path: Path) -> None:
+    store = make_store_with_proposal(
+        tmp_path, "Sharpens [[machine-checks]], which replaced [[model-checks]].\n"
+    )
+
+    assert run_check(tmp_path, store) == 0

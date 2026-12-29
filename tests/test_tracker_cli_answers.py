@@ -215,7 +215,6 @@ def test_none_doctor_looks_for_no_tracker_tool(
     assert re.findall(r"(?m)^warn_tool .*$", doctor) == []
 
 
-@pytest.mark.xfail(strict=True, reason="#68: CLAUDE.md names shims none never stamps")
 def test_none_claude_md_names_no_shim(
     tmp_path: Path,
     base_answers: dict[str, str],

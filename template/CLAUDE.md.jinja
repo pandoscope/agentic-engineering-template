@@ -15,7 +15,12 @@ for review threads, auto-merge and draft state.
 The platform refuses GraphQL there
 ("HTTP 403: GitHub GraphQL is not available from Claude Code sessions"),
 so `gh` porcelain (`gh pr`, `gh issue`, `gh repo view`) and anything else that uses GraphQL fails.
+{#- DECISION:SCOPE — the ticket names AGENTS.md only.
+    The none answer leaves this line out as well,
+    because the shims it refers to are never stamped. #}
+{%- if agentic_tracker_cli != 'none' %}
 `ghx` and the shims of `AGENTS.md` do not apply there.
+{%- endif %}
 
 ## Principal Precedence
 

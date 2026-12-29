@@ -106,3 +106,21 @@ def test_check_passes_a_proposal_whose_citations_resolve(tmp_path: Path) -> None
     )
 
     assert run_check(tmp_path, store) == 0
+
+
+@pytest.mark.xfail(strict=True)
+def test_check_refuses_a_dangling_citation_as_the_guard_does(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    store = make_store_with_proposal(tmp_path, "Sharpens [[no-such-rule]].\n")
+    guards = load_module(
+        f"check_guards_{tmp_path.name}", store / ".github" / "guards" / "guards.py"
+    )
+    message = (
+        "proposals/2026-12-01-reuse.md: refers to [[no-such-rule]], "
+        "an id that is neither active nor retired"
+    )
+    assert guards.check_corpus(str(store)) == [message]
+
+    assert run_check(tmp_path, store) == 1
+    assert capsys.readouterr().err == f"CHECK FAIL: {message}\n"

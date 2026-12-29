@@ -184,6 +184,7 @@ agentic_tracker_cli:
     - ghx
     - gh
     - tea
+    - none
   default: ghx
   when: "{{ agentic_subtemplate == 'template' }}"
 

@@ -78,6 +78,7 @@ COMMON_FILES = frozenset(
         "scripts/ci/gate_aggregate.py",
         "scripts/ci/gate_api.py",
         "scripts/ci/gate_approval.py",
+        "scripts/ci/gate_automated.py",
         "scripts/ci/gate_leaks.py",
         # The merge bot's judge (#260). It renders everywhere like the
         # rest, and stays inert unless the repo is private and

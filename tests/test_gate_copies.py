@@ -21,6 +21,7 @@ def test_gate_script_copies_are_byte_identical_template_first():
         "gate_aggregate.py",
         "gate_api.py",
         "gate_approval.py",
+        "gate_automated.py",
         "gate_leaks.py",
         "gate_merge.py",
         "gate_payload.py",

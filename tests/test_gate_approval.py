@@ -12,18 +12,17 @@ def review(user, state, commit="headsha", when=1):
 
 
 def test_current_approval_from_an_approver_passes():
-    problems, escaped = gate_approval.approval_violations(
-        [review("approver", "APPROVED")], ["approver"], "bot[bot]", [], "headsha"
+    problems = gate_approval.approval_violations(
+        [review("approver", "APPROVED")], ["approver"], "bot[bot]", "headsha"
     )
-    assert problems == [] and not escaped
+    assert problems == []
 
 
 def test_stale_approval_names_both_commits():
-    problems, _ = gate_approval.approval_violations(
+    problems = gate_approval.approval_violations(
         [review("approver", "APPROVED", commit="oldsha1")],
         ["approver"],
         "x",
-        [],
         "headsha1",
     )
     assert len(problems) == 1
@@ -37,40 +36,25 @@ def test_latest_review_wins_and_comments_do_not_overwrite():
         review("approver", "CHANGES_REQUESTED"),
         review("approver", "COMMENTED"),
     ]
-    problems, _ = gate_approval.approval_violations(
-        reviews, ["approver"], "x", [], "headsha"
-    )
+    problems = gate_approval.approval_violations(reviews, ["approver"], "x", "headsha")
     assert any("requested changes" in p for p in problems)
     reviews.append(review("approver", "APPROVED"))
-    problems, _ = gate_approval.approval_violations(
-        reviews, ["approver"], "x", [], "headsha"
-    )
+    problems = gate_approval.approval_violations(reviews, ["approver"], "x", "headsha")
     assert problems == []
 
 
 def test_non_approver_reviews_do_not_count():
-    problems, _ = gate_approval.approval_violations(
-        [review("stranger", "APPROVED")], ["approver"], "x", [], "headsha"
+    problems = gate_approval.approval_violations(
+        [review("stranger", "APPROVED")], ["approver"], "x", "headsha"
     )
     assert any("no approving review" in p for p in problems)
 
 
 def test_approver_author_passes_without_a_review():
-    problems, escaped = gate_approval.approval_violations(
-        [], ["approver"], "approver", [], "headsha"
+    problems = gate_approval.approval_violations(
+        [], ["approver"], "approver", "headsha"
     )
-    assert problems == [] and not escaped
-
-
-def test_automated_escape_is_bot_only_for_approval_too():
-    _, escaped = gate_approval.approval_violations(
-        [], ["approver"], "updater[bot]", ["automated"], "headsha"
-    )
-    assert escaped
-    problems, escaped = gate_approval.approval_violations(
-        [], ["approver"], "human", ["automated"], "headsha"
-    )
-    assert problems and not escaped
+    assert problems == []
 
 
 def test_empty_approver_list_is_loud(tmp_path, monkeypatch):

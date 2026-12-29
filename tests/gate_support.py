@@ -25,6 +25,7 @@ if str(GATE_DIR) not in sys.path:
 import gate_aggregate  # noqa: E402
 import gate_api  # noqa: E402
 import gate_approval  # noqa: E402
+import gate_automated  # noqa: E402
 import gate_leaks  # noqa: E402
 import gate_merge  # noqa: E402
 import gate_payload  # noqa: E402
@@ -48,6 +49,7 @@ __all__ = [
     "gate_aggregate",
     "gate_api",
     "gate_approval",
+    "gate_automated",
     "gate_leaks",
     "gate_merge",
     "gate_payload",

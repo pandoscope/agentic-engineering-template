@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 from tests.render_support import PROJECT_ROOT
 
 SECTION = "What the old version still controls"
@@ -39,6 +41,29 @@ def _cause() -> str:
     return " ".join(prose.split())
 
 
+def _consequences() -> list[str]:
+    """Return the section's list items, each with its wrapped lines joined."""
+    items = re.findall(r"^- (.*?)(?=^- |\n\n|\Z)", _section(), re.M | re.S)
+    return [" ".join(item.split()) for item in items]
+
+
+def _consequence(marker: str) -> str:
+    """Return the one list item that holds a marker.
+
+    Args:
+        marker: a string that only the wanted item holds.
+
+    Returns:
+        The item, as single-spaced prose.
+
+    Raises:
+        AssertionError: no item holds the marker, or more than one does.
+    """
+    found = [item for item in _consequences() if marker in item]
+    assert len(found) == 1, f"{len(found)} items hold {marker!r}: {_consequences()}"
+    return found[0]
+
+
 def test_the_section_stands_beside_automated_template_updates() -> None:
     headings = re.findall(r"^## (.+)$", _readme(), re.M)
 
@@ -51,3 +76,19 @@ def test_the_section_states_the_one_cause() -> None:
 
     assert "`copier update` first renders the recorded old version again" in cause
     assert "that version's tasks and choices and the current answers" in cause
+
+
+@pytest.mark.xfail(strict=True)
+def test_a_fix_to_tasks_needs_one_update_without_them() -> None:
+    tasks = _consequence("`_tasks`")
+
+    assert "one update with `--skip-tasks`" in tasks
+    assert "by hand" in tasks
+
+
+@pytest.mark.xfail(strict=True)
+def test_the_tasks_consequence_concerns_an_update_that_a_person_runs() -> None:
+    tasks = _consequence("`_tasks`")
+
+    assert "an update that a person runs" in tasks
+    assert "the update workflow always passes `--skip-tasks`" in tasks

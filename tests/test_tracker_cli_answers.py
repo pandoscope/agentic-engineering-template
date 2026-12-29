@@ -113,7 +113,6 @@ CLI_WORDS = re.compile(
 )
 
 
-@pytest.mark.xfail(strict=True, reason="#68: AGENTS.md still names a CLI under none")
 @pytest.mark.parametrize("kind", ["code", "docs"])
 def test_none_renders_agents_md_with_no_cli_and_no_verb_list(
     tmp_path: Path,

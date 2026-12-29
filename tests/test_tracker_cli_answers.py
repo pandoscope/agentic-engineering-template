@@ -202,3 +202,15 @@ def test_an_update_from_ghx_to_none_removes_the_shims_and_their_hook(
 
     _assert_no_shims(consumer)
     assert "enable-agent-shims.sh" not in _session_start_scripts(consumer)
+
+
+@pytest.mark.xfail(strict=True, reason="#68: doctor.sh looks for a tool named none")
+def test_none_doctor_looks_for_no_tracker_tool(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    """doctor.sh warns about no host tool: there is no tracker CLI to find."""
+    dst_path = _render_cli(tmp_path, base_answers, "none")
+    doctor = (dst_path / "scripts" / "doctor.sh").read_text()
+
+    assert re.findall(r"(?m)^warn_tool .*$", doctor) == []

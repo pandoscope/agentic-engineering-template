@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 from tests.render_support import PROJECT_ROOT
 
 SECTION = "What the old version still controls"
@@ -88,3 +90,10 @@ def test_the_tasks_consequence_concerns_an_update_that_a_person_runs() -> None:
 
     assert "an update that a person runs" in tasks
     assert "the update workflow always passes `--skip-tasks`" in tasks
+
+
+@pytest.mark.xfail(strict=True)
+def test_a_renamed_choice_value_needs_data_on_that_update() -> None:
+    choices = _consequence("`choices`")
+
+    assert "a renamed value needs `--data <key>=<new-value>`" in choices

@@ -213,3 +213,16 @@ def test_none_doctor_looks_for_no_tracker_tool(
     doctor = (dst_path / "scripts" / "doctor.sh").read_text()
 
     assert re.findall(r"(?m)^warn_tool .*$", doctor) == []
+
+
+@pytest.mark.xfail(strict=True, reason="#68: CLAUDE.md names shims none never stamps")
+def test_none_claude_md_names_no_shim(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    """CLAUDE.md refers to nothing that the `none` answer leaves out."""
+    dst_path = _render_cli(tmp_path, base_answers, "none")
+    claude_md = (dst_path / "CLAUDE.md").read_text()
+
+    assert "shim" not in claude_md
+    assert "`ghx`" not in claude_md

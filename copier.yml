@@ -130,6 +130,18 @@ agentic_actions_runner:
     without that runner provider's app installed.
   default: "ubuntu-latest"
 
+# Computed for every stamp, store or project (#293): rendering the default
+# reads the runner answer, so an answer that names no label stops the stamp.
+# DECISION:ARCH — a computed question, not a `validator:` on the answer.
+# `copier update --defaults` onto the release that adds a validator
+# drops a stored answer that fails it
+# and renders the default runner in its place, without a word.
+agentic_actionlint_labels:
+  type: yaml
+  help: "The labels of agentic_actions_runner that .github/actionlint.yaml declares."
+  default: "{{ actionlint_labels(agentic_actions_runner) | tojson }}"
+  when: false
+
 # The org's grant to its release bot (pandoscope/pandoscope#181): the
 # permissions the GitHub App holds, keyed as org.yml spells them under
 # org_settings.release_bot.permissions. pandoscope fills it from org.yml

@@ -6,11 +6,12 @@ import re
 import subprocess
 from pathlib import Path
 
+import copier
 import pytest
 import yaml
 
 from tests.conftest import load_module
-from tests.render_support import PROJECT_ROOT, render_answers
+from tests.render_support import PROJECT_ROOT, render_answers, run_git, template_repo
 
 
 def _stamp(tmp_path: Path, base_answers: dict[str, str], runner: str) -> Path:
@@ -121,3 +122,68 @@ def test_an_answer_that_names_no_label_fails_the_stamp(
 ) -> None:
     with pytest.raises(ValueError, match=re.escape(repr(runner))):
         _stamp(tmp_path, base_answers, runner)
+
+
+@pytest.mark.parametrize(
+    "store",
+    ["session-memory", "decision-memory", "evidence-memory"],
+)
+def test_an_answer_that_names_no_label_fails_a_store_stamp(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+    store: str,
+) -> None:
+    answers = {**base_answers, "agentic_subtemplate": store}
+
+    with pytest.raises(ValueError, match=re.escape(repr("[]"))):
+        _stamp(tmp_path, answers, "[]")
+
+
+def _release(template: Path, copier_yml: str, tag: str) -> None:
+    (template / "copier.yml").write_text(copier_yml)
+    run_git(template, "commit", "-q", "-am", f"chore: release {tag}")
+    run_git(template, "tag", tag)
+
+
+def test_a_store_update_stops_on_a_stored_answer_without_a_label(
+    tmp_path: Path,
+) -> None:
+    """A store stamped before the check holds an answer the check refuses.
+    The update stops on it instead of rendering another runner in its place.
+    """
+    template = template_repo(tmp_path)
+    with_check = (template / "copier.yml").read_text()
+    without_check = re.sub(
+        r"(?m)^agentic_actionlint_labels:\n(?:  .*\n)+", "", with_check
+    )
+    assert without_check != with_check, "fixture: copier.yml holds no check"
+    _release(template, without_check, "v1.1.0")
+    _release(template, with_check, "v1.2.0")
+    store = tmp_path / "store"
+    store.mkdir()
+    run_git(store, "init", "-q")
+    copier.run_copy(
+        src_path=str(template),
+        dst_path=store,
+        data={
+            "agentic_subtemplate": "session-memory",
+            "agentic_actions_runner": "[]",
+        },
+        defaults=True,
+        unsafe=True,
+        skip_tasks=True,
+        vcs_ref="v1.1.0",
+    )
+    run_git(store, "add", "-A")
+    run_git(store, "commit", "-q", "-m", "chore: stamp")
+
+    with pytest.raises(ValueError, match=re.escape(repr("[]"))):
+        copier.run_update(
+            dst_path=store,
+            answers_file=".copier-answers.agentic.yml",
+            defaults=True,
+            overwrite=True,
+            unsafe=True,
+            skip_tasks=True,
+            vcs_ref="v1.2.0",
+        )

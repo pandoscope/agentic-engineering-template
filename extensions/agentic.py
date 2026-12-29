@@ -304,6 +304,9 @@ _RunnerLoader.add_constructor(_NULL_TAG, yaml.SafeLoader.construct_yaml_null)
 def actionlint_labels(runner: str) -> list[str]:
     """The labels `.github/actionlint.yaml` declares for a runner answer.
 
+    copier.yml's agentic_actionlint_labels calls it for every stamp,
+    so its ValueError is the check on the answer, stores included.
+
     Args:
         runner: the agentic_actions_runner answer: one label, or a YAML
             list of labels written as a string.

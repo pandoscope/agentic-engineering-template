@@ -55,12 +55,28 @@ def test_decision_memory_url_env_var_contract(
     )
     check_file_contents(
         dst_path / "AGENTS.md",
-        ["DECISION_MEMORY_URL", "skips recording"],
+        ["DECISION_MEMORY_URL"],
     )
     check_file_contents(
         dst_path / "scripts" / "doctor.sh",
         ["DECISION_MEMORY_URL", 'git ls-remote "$DECISION_MEMORY_URL"'],
     )
+
+
+def test_an_unset_decision_memory_url_is_described_as_grilling_acts(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    """With no store named, `grilling` states its store mode before the
+    first question and the principal decides; it skips nothing on its own."""
+    dst_path = render_answers(tmp_path, base_answers, "decision-memory-wording")
+
+    for relative in ("AGENTS.md", "scripts/doctor.sh"):
+        check_file_contents(
+            dst_path / relative,
+            ["store mode: none", "principal decides"],
+            unexpect_strs=["skips recording", "skips decision recording"],
+        )
 
 
 def test_copier_has_no_decision_memory_question() -> None:

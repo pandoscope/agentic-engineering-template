@@ -23,6 +23,8 @@ from tests.test_record_promote_older_branch import (
     record_one,
 )
 
+pytestmark = pytest.mark.usefixtures("no_host_session")
+
 SENTENCE = "Yes, the records on that branch are yours: promote there."
 
 
@@ -39,7 +41,6 @@ def checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     def build(*writers: str | None):
         store = make_store(tmp_path, ACTIVE)
         monkeypatch.setenv("DECISION_MEMORY_URL", STORE_URL)
-        monkeypatch.delenv("CLAUDE_SESSION_ID", raising=False)
         recorder = load_module(
             f"override_recorder_{tmp_path.name}", store / "tools" / "record.py"
         )

@@ -19,6 +19,8 @@ import pytest
 from tests.conftest import load_module
 from tests.recorder_support import STORE_URL, git, install_fake_gh, make_store, rule
 
+pytestmark = pytest.mark.usefixtures("no_host_session")
+
 
 SESSION = "session_backlog"
 RULE = "Reuses a mechanism the project already runs before designing a new one."
@@ -83,7 +85,6 @@ def two_branches(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """
     store = make_store(tmp_path, ACTIVE)
     monkeypatch.setenv("DECISION_MEMORY_URL", STORE_URL)
-    monkeypatch.delenv("CLAUDE_SESSION_ID", raising=False)
     recorder = load_module(
         f"older_branch_recorder_{tmp_path.name}", store / "tools" / "record.py"
     )
@@ -181,7 +182,6 @@ def test_promote_refuses_a_session_branch_of_another_session(
 ) -> None:
     store = make_store(tmp_path, ACTIVE)
     monkeypatch.setenv("DECISION_MEMORY_URL", STORE_URL)
-    monkeypatch.delenv("CLAUDE_SESSION_ID", raising=False)
     recorder = load_module(
         f"other_session_recorder_{tmp_path.name}", store / "tools" / "record.py"
     )
@@ -227,7 +227,6 @@ def older_branch_without_records(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     """
     store = make_store(tmp_path, ACTIVE)
     monkeypatch.setenv("DECISION_MEMORY_URL", STORE_URL)
-    monkeypatch.delenv("CLAUDE_SESSION_ID", raising=False)
     recorder = load_module(
         f"empty_branch_recorder_{tmp_path.name}", store / "tools" / "record.py"
     )
@@ -291,7 +290,6 @@ def keyless_session(
     """
     store = make_store(tmp_path, ACTIVE)
     monkeypatch.setenv("DECISION_MEMORY_URL", STORE_URL)
-    monkeypatch.delenv("CLAUDE_SESSION_ID", raising=False)
     recorder = load_module(
         f"keyless_recorder_{tmp_path.name}", store / "tools" / "record.py"
     )

@@ -17,6 +17,8 @@ import pytest
 from tests.conftest import load_module
 from tests.recorder_support import git, make_store
 
+pytestmark = pytest.mark.usefixtures("no_host_session")
+
 
 @pytest.fixture
 def parked_store(tmp_path: Path) -> Path:

@@ -33,7 +33,7 @@ Verbs:
            present — replay material, never preference input
   check    validate both record corpora + dangling refs + the
            preference-set pair (schema, mirror, the store's token
-           budget)
+           budget) + the rule ids proposals/ cites
   submit   compute two-stream hit rates (refined, near-tie and
            amended hits bucketed separately), auto-bump pref-confirm
            counters for clean preference-driven hits, push, open the
@@ -419,6 +419,7 @@ def cmd_check(args: argparse.Namespace) -> int:
         )
         errors.extend(f"{validator.PREFERENCES_SOURCE}: {e}" for e in source_errors)
         if not source_errors:
+            errors.extend(validator.preference_ids.proposal_errors(str(repo_dir), data))
             rendered_path = repo_dir / validator.PREFERENCES_RENDERED
             rendered = (
                 rendered_path.read_text(encoding="utf-8")

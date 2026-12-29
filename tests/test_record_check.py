@@ -108,7 +108,6 @@ def test_check_passes_a_proposal_whose_citations_resolve(tmp_path: Path) -> None
     assert run_check(tmp_path, store) == 0
 
 
-@pytest.mark.xfail(strict=True)
 def test_check_refuses_a_dangling_citation_as_the_guard_does(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

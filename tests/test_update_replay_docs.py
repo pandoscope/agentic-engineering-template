@@ -8,8 +8,6 @@ from __future__ import annotations
 
 import re
 
-import pytest
-
 from tests.render_support import PROJECT_ROOT
 
 SECTION = "What the old version still controls"
@@ -78,7 +76,6 @@ def test_the_section_states_the_one_cause() -> None:
     assert "that version's tasks and choices and the current answers" in cause
 
 
-@pytest.mark.xfail(strict=True)
 def test_a_fix_to_tasks_needs_one_update_without_them() -> None:
     tasks = _consequence("`_tasks`")
 
@@ -86,7 +83,6 @@ def test_a_fix_to_tasks_needs_one_update_without_them() -> None:
     assert "by hand" in tasks
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_tasks_consequence_concerns_an_update_that_a_person_runs() -> None:
     tasks = _consequence("`_tasks`")
 

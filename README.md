@@ -137,6 +137,12 @@ Until these are configured, scheduled runs fail at the token-minting step and do
 with that version's tasks and choices and the current answers,
 which are those the answers file holds.
 
+- **`_tasks`** — the old list runs too, and a task that fails there aborts the update.
+  A fix to `_tasks` for such a failure needs one update with `--skip-tasks`,
+  and what the new tasks would have done is done by hand.
+  This concerns an update that a person runs,
+  since the update workflow always passes `--skip-tasks`.
+
 ## Caches in the rendered workflows
 
 The rendered `lint.yml` and `template-update.yml` keep their downloads in GitHub's cache,

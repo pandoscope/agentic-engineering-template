@@ -214,7 +214,6 @@ def test_an_update_by_the_old_workflow_reinstalls_too(consumer: Path) -> None:
     assert _stale(consumer) == ""
 
 
-@pytest.mark.xfail(strict=True)
 def test_without_the_installer_the_pull_request_names_the_stale_skills(
     tmp_path: Path, consumer: Path
 ) -> None:

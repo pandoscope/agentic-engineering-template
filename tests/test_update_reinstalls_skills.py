@@ -175,7 +175,6 @@ def _update_pull_request(
     return changes, (record / "body.md").read_text()
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_update_pull_request_carries_every_skill_the_lock_names(
     tmp_path: Path, consumer: Path
 ) -> None:
@@ -197,7 +196,6 @@ def test_the_update_pull_request_carries_every_skill_the_lock_names(
     assert "stale" not in body.lower()
 
 
-@pytest.mark.xfail(strict=True)
 def test_an_update_by_the_old_workflow_reinstalls_too(consumer: Path) -> None:
     """The update that brings the check is run by the workflow before it.
 

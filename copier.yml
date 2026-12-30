@@ -343,6 +343,17 @@ _migrations:
       - python3
       - "{{ _copier_conf.src_path }}/scripts/dev/deliver_shared_glossary.py"
     when: "{{ _stage == 'after' and agentic_subtemplate == 'template' }}"
+  # DECISION:ARCH — the skills are reinstalled by a migration, not by a step
+  # of the template-update workflow (#328): the update that brings a new
+  # workflow is still run by the old one, which would leave the skills
+  # stale under the drift job's new check. The copy task below does not
+  # reach them either: the workflow skips tasks, and without --force the
+  # installer leaves a skill alone that is already there.
+  - command:
+      - bash
+      - "{{ _copier_conf.src_path }}/scripts/dev/reinstall_skills.sh"
+      - "{{ agentic_skills_version }}"
+    when: "{{ _stage == 'after' and agentic_subtemplate == 'template' }}"
 
 # Tasks are scaffold-only: the decision-memory subtemplate stamps data-repo files
 # and must not install skills, run doctor, or register hooks there.

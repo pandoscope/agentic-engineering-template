@@ -83,6 +83,9 @@ The copy task installs with `--frozen-lockfile`:
 the CLI fetches each skill at its `ref`,
 and a hash that does not match fails the render.
 A change on a source's default branch reaches no stamped repository on its own.
+Every update reinstalls all skills of the lock by a migration, `scripts/dev/reinstall_skills.sh`,
+and the drift job fails a repository whose vendored skill differs from its lock entry.
+The CLI's version is the `agentic_skills_version` default in `copier.yml`.
 The decision and the ruling it replaces: [ADR 0003](adr/0003-the-skills-lock-pins-by-commit.md).
 
 A skill changes in a stamped repository only through a pull request

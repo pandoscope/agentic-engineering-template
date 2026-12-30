@@ -117,6 +117,7 @@ What it does:
 
 - **Trigger** — weekly cron plus manual `workflow_dispatch`.
 - **Update** — runs `copier update --defaults --trust --skip-tasks` against the latest template release tag (tasks are skipped because post-render tasks need host tools absent on CI runners).
+- **Skills** — the update reinstalls every skill that `skills-lock.json` names, stale ones included, and the pull request carries the result. If the installer cannot run, the pull request names the stale skills, and the drift job fails until the install is committed.
 - **No changes** — exits clean, no PR.
 - **Changes** — pushes a `chore/template-update-<version>` branch and opens a PR whose body shows the version delta and the release changelog excerpt. If an update PR is already open, the run skips instead of stacking duplicates.
 - **Conflicts** — copier's inline conflict markers are committed as-is; the PR still opens and red lint/CI flags the markers for human/agent resolution on the branch. Updates never silently stall.

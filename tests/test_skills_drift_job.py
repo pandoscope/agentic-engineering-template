@@ -19,7 +19,6 @@ def _steps(repo: Path) -> list[dict]:
     return lint["jobs"]["template-drift"]["steps"]
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize("precommit", ["prek", "none"])
 def test_the_drift_job_fails_on_a_stale_skill_and_says_how_to_install(
     tmp_path: Path, base_answers: dict[str, str], precommit: str
@@ -43,7 +42,6 @@ def test_the_drift_job_fails_on_a_stale_skill_and_says_how_to_install(
     )
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_drift_job_passes_when_every_skill_matches(
     tmp_path: Path, base_answers: dict[str, str]
 ) -> None:
@@ -58,7 +56,6 @@ def test_the_drift_job_passes_when_every_skill_matches(
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_check_reads_the_commit_before_the_recopy_changes_the_lock(
     tmp_path: Path, base_answers: dict[str, str]
 ) -> None:

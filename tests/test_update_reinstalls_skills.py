@@ -227,3 +227,28 @@ def test_without_the_installer_the_pull_request_names_the_stale_skills(
     assert stale in body
     assert "npx skills@1.7.6 experimental_install --frozen-lockfile --force" in body
     assert "skills-lock.json" in {entry["path"] for entry in changes["additions"]}
+
+
+def test_a_store_update_reports_no_skills(tmp_path: Path) -> None:
+    """The stores share the workflow and have neither a lock nor the check."""
+    template = template_repo(tmp_path)
+    store = tmp_path / "store"
+    copier.run_copy(
+        str(template),
+        store,
+        data={"agentic_subtemplate": "session-memory"},
+        defaults=True,
+        unsafe=True,
+        skip_tasks=True,
+        vcs_ref="v1.0.0",
+    )
+    run_git(store, "init", "-q", "-b", "main")
+    run_git(store, "add", "-A")
+    run_git(store, "commit", "-qm", "store")
+    run_git(template, "commit", "-q", "--allow-empty", "-m", "next release")
+    run_git(template, "tag", "v2.0.0")
+
+    _, body = _update_pull_request(tmp_path, store, {})
+
+    assert "v1.0.0` -> `v2.0.0" in body
+    assert "stale" not in body.lower()

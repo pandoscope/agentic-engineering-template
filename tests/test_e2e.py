@@ -184,9 +184,9 @@ def test_the_stamp_installs_a_fixed_skills_version_with_a_frozen_lock() -> None:
     config = yaml.safe_load((PROJECT_ROOT / "copier.yml").read_text())
     install = next(task for task in config["_tasks"] if "experimental_install" in task)
 
-    assert re.search(
-        r"npx skills@\d+\.\d+\.\d+ experimental_install --frozen-lockfile", install
-    )
+    assert re.fullmatch(r"\d+\.\d+\.\d+", config["agentic_skills_version"]["default"])
+    pinned = "npx skills@{{ agentic_skills_version }} experimental_install"
+    assert f"{pinned} --frozen-lockfile" in install
 
 
 def test_e2e_copy_defaults_renders_expected_tree(

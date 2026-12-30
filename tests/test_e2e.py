@@ -98,6 +98,8 @@ COMMON_FILES = frozenset(
         "scripts/shared-glossary.json",
         "scripts/ci/drift_baseline.sh",
         "scripts/ci/template-update-body.sh",
+        # Compares the vendored skills with the lock (#328).
+        "scripts/check_skills_lock.py",
         # The daily self-audit's denylist bridges (#189): value-silent
         # bash on both ends of the trufflehog scan.
         "scripts/ci/trufflehog-detectors.sh",

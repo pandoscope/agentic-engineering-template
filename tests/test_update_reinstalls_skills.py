@@ -212,3 +212,19 @@ def test_an_update_by_the_old_workflow_reinstalls_too(consumer: Path) -> None:
     )
 
     assert _stale(consumer) == ""
+
+
+@pytest.mark.xfail(strict=True)
+def test_without_the_installer_the_pull_request_names_the_stale_skills(
+    tmp_path: Path, consumer: Path
+) -> None:
+    npx = "#!/usr/bin/env bash\necho 'npx: no network' >&2\nexit 1\n"
+
+    changes, body = _update_pull_request(tmp_path, consumer, {"npx": npx})
+
+    stale = _stale(consumer)
+    named = [line.split(":")[0] for line in stale.splitlines()]
+    assert named == ["caveman", "grilling", "writing-adrs"]
+    assert stale in body
+    assert "npx skills@1.7.6 experimental_install --frozen-lockfile --force" in body
+    assert "skills-lock.json" in {entry["path"] for entry in changes["additions"]}

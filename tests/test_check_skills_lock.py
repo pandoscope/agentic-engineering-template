@@ -20,8 +20,6 @@ from tests.render_support import PROJECT_ROOT
 SCRIPT = PROJECT_ROOT / "template" / "scripts" / "check_skills_lock.py"
 SKILLS = Path(".agents") / "skills"
 
-pytestmark = pytest.mark.xfail(strict=True)
-
 # `computeSkillFolderHash` of skills 1.7.6 (dist/cli.mjs), the authority on
 # the hash: every file but those in .git and node_modules, sorted by
 # localeCompare, each path followed by its content.

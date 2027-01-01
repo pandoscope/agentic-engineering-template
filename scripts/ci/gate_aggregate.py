@@ -7,13 +7,49 @@ run and show their result on the pull request, but that no gate waits
 for. The merge bot reads the same list through the same verdict.
 """
 
+import http.client
 import json
 import os
 import time
+import urllib.error
 
 import yaml
 
 from gate_api import paginate
+
+
+class DroppedRead(Exception):
+    """A read whose connection could not be made, or broke before the
+    whole answer arrived. It says nothing about the head."""
+
+
+def is_dropped(error):
+    """Did this failed read get no whole answer?
+
+    An HTTP error status is an answer, though `HTTPError` is an
+    `OSError`. A `BadStatusLine` is a drop only when the line was cut
+    before its newline: a whole line that is not HTTP is an answer too.
+    """
+    if isinstance(error, urllib.error.HTTPError):
+        return False
+    if isinstance(error, http.client.BadStatusLine):
+        return not error.line.endswith("\n")
+    return isinstance(error, (OSError, http.client.IncompleteRead))
+
+
+def read_list(path, token, key):
+    """Every item of a list endpoint, as `paginate` returns them.
+
+    Raises:
+        DroppedRead: a page's read was dropped; the message names `path`.
+        Any other error of `paginate` propagates unchanged.
+    """
+    try:
+        return paginate(path, token, key)
+    except (OSError, http.client.HTTPException) as error:
+        if is_dropped(error):
+            raise DroppedRead(f"dropped read of {path}: {error!r}") from error
+        raise
 
 
 def triggers_of(doc):
@@ -227,8 +263,12 @@ def run_aggregate():
     # and a cancelled step loses whatever Python still buffers.
     print("Aggregating:", ", ".join(expected), flush=True)
 
-    while True:
-        listed = paginate(
+    def jobs_of(run_id):
+        return read_list(f"/repos/{repo}/actions/runs/{run_id}/jobs", token, "jobs")
+
+    def poll():
+        """(pending, failures, skipped) over every job at the head now."""
+        listed = read_list(
             f"/repos/{repo}/actions/runs?head_sha={sha}&event=pull_request",
             token,
             "workflow_runs",
@@ -240,18 +280,21 @@ def run_aggregate():
         for run in sorted(listed, key=lambda r: r["id"]):
             runs[run["path"]] = run
 
-        def jobs_of(run_id):
-            return paginate(f"/repos/{repo}/actions/runs/{run_id}/jobs", token, "jobs")
-
         pending, failures, skipped = aggregate_verdict(
             [p for p in expected if p != own_path], runs, jobs_of, advisory
         )
         own_pending, own_failures, own_skipped = own_verdict(
             jobs_of(own_run), advisory.get(own_path, frozenset())
         )
-        pending.extend(own_pending)
-        failures.extend(own_failures)
-        skipped.extend(own_skipped)
+        return pending + own_pending, failures + own_failures, skipped + own_skipped
+
+    while True:
+        try:
+            pending, failures, skipped = poll()
+        except DroppedRead as dropped:
+            # A poll with a dropped read gives no verdict:
+            # the gate discards what it read and waits for the next poll.
+            pending, failures, skipped = [str(dropped)], [], []
         if failures:
             report_skipped(skipped)
             for failure in failures:

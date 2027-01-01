@@ -11,7 +11,10 @@
 # not name is left alone. --frozen-lockfile keeps the lock as it is: a
 # skill whose hash does not match its commit is not installed.
 #
-# Exits 0 when the install failed as well; see the fallback below.
+# A repository where none of the locked skills has a folder is left out.
+# The source of the skills is one: it has a lock and installs no skill.
+#
+# Exits 0 when the install failed as well; see the fallbacks below.
 set -euo pipefail
 
 version="${1:?version of the skills CLI required}"
@@ -20,6 +23,28 @@ version="${1:?version of the skills CLI required}"
 # repositories. A job's own directory ends with the job.
 if [ -n "${RUNNER_TEMP:-}" ]; then
     export npm_config_cache="${npm_config_cache:-$RUNNER_TEMP/npm}"
+fi
+
+# DECISION:FALLBACK — when the lock cannot be read (the update left conflict
+# markers in it), no one can tell which skills have a folder. The installer
+# runs as for any repository. The session is told on stderr, and the drift
+# job fails until the lock is repaired. Covered by
+# test_a_lock_that_cannot_be_read_does_not_stop_the_update.
+if ! installed="$(
+    python3 - <<'PYTHON'
+import json
+from pathlib import Path
+
+lock = json.loads(Path("skills-lock.json").read_text(encoding="utf-8"))
+for name in lock["skills"]:
+    if Path(".agents/skills", name).is_dir():
+        print(name)
+PYTHON
+)"; then
+    echo "reinstall_skills: cannot read skills-lock.json; running the installer anyway." >&2
+elif [ -z "$installed" ]; then
+    echo "reinstall_skills: no skill of skills-lock.json has a folder under .agents/skills; nothing to reinstall."
+    exit 0
 fi
 
 # DECISION:SEC — in the template-update workflow the installer runs where

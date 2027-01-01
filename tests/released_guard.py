@@ -7,8 +7,26 @@ that the guard of the newest release predates.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 # What a refusal has to name for its reader to repair a stale guard.
 REMEDY = "copier update"
+
+
+def newest_release_tag(checkout: Path) -> str:
+    """The highest release version tag a checkout holds.
+
+    Args:
+        checkout: a git work tree.
+
+    Returns:
+        The `v<major>.<minor>.<patch>` tag with the highest version.
+
+    Raises:
+        AssertionError: the checkout holds no release tag.
+        subprocess.CalledProcessError: git failed.
+    """
+    raise NotImplementedError
 
 
 def unsignposted_refusals(answers: dict[str, str | None], tag: str) -> list[str]:

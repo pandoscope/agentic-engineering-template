@@ -16,10 +16,6 @@ jobs:
     runs-on: {{ agentic_actions_runner }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
-        with:
-          # The guard judges a RANGE, so the pushed-from commit has to
-          # exist locally; a depth-1 checkout only has the tip.
-          fetch-depth: 0
 
       - name: Fetch the guard
         env:
@@ -55,11 +51,18 @@ jobs:
             # A new branch has no before; judge the tip commit alone,
             # unless it is the very first commit and there is nothing
             # to diff against.
+            git fetch --quiet --no-tags --depth=2 origin "$after"
             if ! git rev-parse -q --verify "${after}^" >/dev/null; then
               echo "first commit — nothing to judge against."
               exit 0
             fi
             before="${after}^"
+          else
+            # The guard diffs two commits, and the checkout has only the
+            # tip. The history between them is not fetched: every push
+            # runs this job, and unpacking a store's whole history took
+            # most of its time.
+            git fetch --quiet --no-tags --depth=1 origin "$before"
           fi
           node "$RUNNER_TEMP/skills/original/thread-ledger/ledger.mjs" \
             --root . guard --range "${before}..${after}"

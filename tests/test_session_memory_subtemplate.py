@@ -13,10 +13,13 @@ it.
 
 from __future__ import annotations
 
+import os
+import subprocess
 from pathlib import Path
 
 import copier
 import pytest
+import yaml
 
 PROJECT_ROOT = Path(__file__).parent.parent
 SUBTEMPLATE = PROJECT_ROOT / "session-memory"
@@ -198,3 +201,77 @@ def test_every_store_reports_its_ticket_closes() -> None:
             PROJECT_ROOT / subtemplate / ".github/workflows/ticket-closed.yml.jinja"
         )
         assert sender.is_file(), f"{subtemplate} ships no ticket-close sender"
+
+
+def _git(cwd: Path, *args: str) -> str:
+    """Run git in `cwd` and return its output, without the host's config."""
+    return subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+        cwd=cwd,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
+@pytest.mark.parametrize("case", ["several commits", "new branch", "first commit"])
+def test_the_guard_fetches_the_two_judged_commits_and_no_history(
+    tmp_path: Path, case: str
+) -> None:
+    """Every push to the store runs the guard, so a checkout of the whole
+    history makes concurrent runs unpack it side by side (#501). The guard
+    diffs two commits: those are fetched, the history before them is not.
+    """
+    workflow = yaml.safe_load(
+        (_render_store(tmp_path) / ".github/workflows/ledger-guard.yml").read_text()
+    )
+    steps = workflow["jobs"]["guard"]["steps"]
+    assert "fetch-depth" not in steps[0].get("with", {})
+
+    origin = tmp_path / "origin"
+    (origin / "ledger").mkdir(parents=True)
+    _git(origin, "init", "-q", "-b", "main")
+    commits = []
+    for number in range(1 if case == "first commit" else 5):
+        with (origin / "ledger" / "a.jsonl").open("a") as file:
+            file.write(f'{{"n": {number}}}\n')
+        _git(origin, "add", ".")
+        _git(origin, "commit", "-q", "--no-gpg-sign", "-m", str(number))
+        commits.append(_git(origin, "rev-parse", "HEAD"))
+    after = commits[-1]
+    before = commits[1] if case == "several commits" else "0" * 40
+
+    # What actions/checkout leaves: the tip alone.
+    store = tmp_path / "store"
+    _git(tmp_path, "clone", "-q", "--depth", "1", origin.as_uri(), str(store))
+
+    # In place of the recorder: print what the guard's own diff adds.
+    tools = tmp_path / "bin"
+    tools.mkdir()
+    node = tools / "node"
+    node.write_text('#!/bin/sh\nfor range; do :; done\ngit diff --unified=0 "$range"\n')
+    node.chmod(0o755)
+
+    script = (
+        steps[-1]["run"]
+        .replace("${{ github.event.before }}", before)
+        .replace("${{ github.event.after }}", after)
+    )
+    result = subprocess.run(
+        ["bash", "-c", script],
+        cwd=store,
+        env={
+            **os.environ,
+            "PATH": f"{tools}:{os.environ['PATH']}",
+            "RUNNER_TEMP": str(tmp_path),
+        },
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    added = [line for line in result.stdout.splitlines() if line.startswith('+{"n"')]
+    expected = {"several commits": [2, 3, 4], "new branch": [4], "first commit": []}
+    assert added == [f'+{{"n": {number}}}' for number in expected[case]]
+    if case != "first commit":
+        fetched = _git(store, "cat-file", "--batch-all-objects", "--batch-check")
+        assert fetched.count(" commit ") == 2

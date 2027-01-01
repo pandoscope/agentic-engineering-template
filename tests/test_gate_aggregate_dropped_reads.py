@@ -161,7 +161,6 @@ CUT_CHUNK = raw(
 )
 
 
-@pytest.mark.xfail(strict=True, reason="red: #488")
 @pytest.mark.parametrize(
     "dropped",
     [
@@ -178,7 +177,6 @@ def test_the_gate_polls_again_after_a_dropped_read(gate, capsys, dropped):
     assert f"waiting: dropped read of {RUNS}" in capsys.readouterr().out
 
 
-@pytest.mark.xfail(strict=True, reason="red: #488")
 def test_the_gate_polls_again_when_no_connection_can_be_made(gate, monkeypatch):
     with socket.create_server(("127.0.0.1", 0)) as closed:
         nobody = f"http://127.0.0.1:{closed.getsockname()[1]}"
@@ -194,21 +192,18 @@ def test_the_gate_polls_again_when_no_connection_can_be_made(gate, monkeypatch):
     assert gate.sleeps == [15]
 
 
-@pytest.mark.xfail(strict=True, reason="red: #488")
 def test_a_dropped_job_list_never_counts_as_an_empty_one(gate, capsys):
     assert gate.run(ci_jobs=[UNANSWERED, CI_RED]) == 1
     assert gate.sleeps == [15]
     assert f"::error::{CI}: job 'test' concluded failure" in capsys.readouterr().out
 
 
-@pytest.mark.xfail(strict=True, reason="red: #488")
 def test_a_poll_with_a_dropped_read_discards_the_failure_it_read(gate, capsys):
     assert gate.run(ci_jobs=[CI_RED, CI_GREEN], own_jobs=[UNANSWERED, OWN_GREEN]) == 0
     assert gate.sleeps == [15]
     assert "::error::" not in capsys.readouterr().out
 
 
-@pytest.mark.xfail(strict=True, reason="red: #488")
 def test_reads_that_stay_dropped_are_red_at_the_limit(gate, capsys):
     assert gate.run(own_jobs=UNANSWERED) == 1
     assert 1500 < gate.now <= 1515

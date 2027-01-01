@@ -154,3 +154,67 @@ def test_the_read_door_of_the_other_gates_still_raises_a_dropped_read(gate):
     gate.server.script = {RUNS: [UNANSWERED]}
     with pytest.raises(http.client.RemoteDisconnected):
         gate_api.paginate(RUNS, "t", "workflow_runs")
+
+
+CUT_CHUNK = raw(
+    b'HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n20\r\n{"workflow_runs"'
+)
+
+
+@pytest.mark.xfail(strict=True, reason="red: #488")
+@pytest.mark.parametrize(
+    "dropped",
+    [
+        pytest.param(UNANSWERED, id="RemoteDisconnected"),
+        pytest.param(reset, id="ConnectionResetError"),
+        pytest.param(answer({"workflow_runs": []}, missing=4), id="IncompleteRead"),
+        pytest.param(CUT_CHUNK, id="IncompleteRead-chunked"),
+        pytest.param(raw(b"HTTP/1.1 20"), id="status-line-cut-short"),
+    ],
+)
+def test_the_gate_polls_again_after_a_dropped_read(gate, capsys, dropped):
+    assert gate.run(runs=[dropped, CI_COMPLETED]) == 0
+    assert gate.sleeps == [15]
+    assert f"waiting: dropped read of {RUNS}" in capsys.readouterr().out
+
+
+@pytest.mark.xfail(strict=True, reason="red: #488")
+def test_the_gate_polls_again_when_no_connection_can_be_made(gate, monkeypatch):
+    with socket.create_server(("127.0.0.1", 0)) as closed:
+        nobody = f"http://127.0.0.1:{closed.getsockname()[1]}"
+    live = gate_api.API
+    monkeypatch.setattr(gate_api, "API", nobody)
+
+    def sleep_until_the_api_is_back(seconds):
+        gate.sleep(seconds)
+        gate_api.API = live
+
+    gate_aggregate.time.sleep = sleep_until_the_api_is_back
+    assert gate.run() == 0
+    assert gate.sleeps == [15]
+
+
+@pytest.mark.xfail(strict=True, reason="red: #488")
+def test_a_dropped_job_list_never_counts_as_an_empty_one(gate, capsys):
+    assert gate.run(ci_jobs=[UNANSWERED, CI_RED]) == 1
+    assert gate.sleeps == [15]
+    assert f"::error::{CI}: job 'test' concluded failure" in capsys.readouterr().out
+
+
+@pytest.mark.xfail(strict=True, reason="red: #488")
+def test_a_poll_with_a_dropped_read_discards_the_failure_it_read(gate, capsys):
+    assert gate.run(ci_jobs=[CI_RED, CI_GREEN], own_jobs=[UNANSWERED, OWN_GREEN]) == 0
+    assert gate.sleeps == [15]
+    assert "::error::" not in capsys.readouterr().out
+
+
+@pytest.mark.xfail(strict=True, reason="red: #488")
+def test_reads_that_stay_dropped_are_red_at_the_limit(gate, capsys):
+    assert gate.run(own_jobs=UNANSWERED) == 1
+    assert 1500 < gate.now <= 1515
+    errors = [
+        line
+        for line in capsys.readouterr().out.splitlines()
+        if line.startswith("::error::")
+    ]
+    assert len(errors) == 1 and f"dropped read of {OWN_JOBS}" in errors[0]

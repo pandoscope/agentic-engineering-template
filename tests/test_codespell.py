@@ -19,7 +19,12 @@ from pathlib import Path
 import copier
 import pytest
 
-from tests.render_support import PROJECT_ROOT, render_answers, run_git
+from tests.render_support import (
+    PROJECT_ROOT,
+    render_answers,
+    run_git,
+    template_repo,
+)
 
 
 def _files(root: Path) -> dict[str, bytes]:
@@ -59,10 +64,10 @@ def test_each_list_is_one_key_on_one_line(
 def _assert_recopy_leaves_the_stamp_clean(
     checkout: Path, tmp_path: Path, answers: dict[str, str]
 ) -> Path:
-    """Stamp from ``checkout``, recopy at its HEAD; no file may change.
+    """Stamp from ``checkout``'s files as they stand, recopy; no file may change.
 
     Args:
-        checkout: work tree the template is rendered from.
+        checkout: work tree whose tracked and untracked files are rendered.
         tmp_path: directory the stamp is made in.
         answers: answers to the template's questions.
 
@@ -71,8 +76,12 @@ def _assert_recopy_leaves_the_stamp_clean(
 
     Raises:
         AssertionError: the recopy changed, added or removed a file.
+        subprocess.CalledProcessError: a git command failed.
     """
-    dst_path = render_answers(tmp_path, answers, "codespell-recopy", src=checkout)
+    # copier commits a dirty checkout anew for each render, and the answers
+    # file records that commit: both renders read one committed repo instead.
+    template = template_repo(tmp_path, checkout)
+    dst_path = render_answers(tmp_path, answers, "codespell-recopy", src=template)
     before = _files(dst_path)
 
     copier.run_recopy(
@@ -98,7 +107,6 @@ def test_the_drift_check_leaves_a_fresh_stamp_clean(
     _assert_recopy_leaves_the_stamp_clean(PROJECT_ROOT, tmp_path, base_answers)
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_drift_check_judges_a_dirty_checkout_as_it_stands(
     tmp_path: Path,
     base_answers: dict[str, str],

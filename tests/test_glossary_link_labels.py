@@ -71,7 +71,6 @@ def test_drift_gives_this_repository_no_wrong_alias_for_org(tmp_path: Path) -> N
     assert ORG not in _wrong_aliases(repo)
 
 
-@pytest.mark.xfail(strict=True)
 def test_drift_gives_a_fresh_render_no_wrong_alias_for_org(
     tmp_path: Path, base_answers: dict[str, str]
 ) -> None:
@@ -81,7 +80,6 @@ def test_drift_gives_a_fresh_render_no_wrong_alias_for_org(
     assert ORG not in _wrong_aliases(repo)
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_update_that_raises_the_pin_brings_the_fixed_org_entry(
     tmp_path: Path, base_answers: dict[str, str]
 ) -> None:

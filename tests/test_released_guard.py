@@ -87,7 +87,6 @@ def test_a_stamp_holds_the_guard_of_its_tag(tmp_path: Path) -> None:
     assert guard_answers(newer, ["pref-fixture: x"]) == {"pref-fixture: x": None}
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_subjects_written_from_text_stand_in_their_files() -> None:
     assert WRITTEN_FROM_TEXT
     for name, subjects in WRITTEN_FROM_TEXT.items():
@@ -96,7 +95,6 @@ def test_the_subjects_written_from_text_stand_in_their_files() -> None:
             assert subject in text, f"{name} no longer says {subject!r}"
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_subjects_hold_every_type_of_the_current_guard(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -112,7 +110,6 @@ def test_the_subjects_hold_every_type_of_the_current_guard(
     assert [s for s in subjects if CURRENT_GUARDS.check_commit_subject(s)] == []
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_newest_releases_guard_takes_every_subject_the_tooling_writes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

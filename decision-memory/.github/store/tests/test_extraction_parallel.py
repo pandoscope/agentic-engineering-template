@@ -37,6 +37,34 @@ class ParallelPassTests(StoreRepoCase):
         for name in names:
             self._git("merge", "-q", "--no-ff", "-m", f"Merge {name}", name)
 
+    def _two_sessions(self):
+        """Two branches off one commit, each closed by its own pass."""
+        self._git("branch", "fork", "main")
+        _, first = self._session("a", "01", "fork")
+        _, second = self._session("b", "02", "fork")
+        return first, second
+
+    def _assert_third_session_scopes_its_own(self, *merge_order):
+        self._two_sessions()
+        self._merge(*merge_order)
+        own, _ = self._session("c", "03", close=False)
+        self.assertEqual(extraction.scope_ids(self.root)[0], {own})
+
+    @unittest.expectedFailure
+    def test_a_third_branch_scopes_only_its_own_records(self):
+        self._assert_third_session_scopes_its_own("a", "b")
+
+    @unittest.expectedFailure
+    def test_the_merge_order_does_not_change_the_scope(self):
+        self._assert_third_session_scopes_its_own("b", "a")
+
+    @unittest.expectedFailure
+    def test_a_branch_merged_without_a_pass_lands_in_the_next_scope(self):
+        self._two_sessions()
+        missed, _ = self._session("c", "03", "fork", close=False)
+        self._merge("a", "c", "b")
+        self.assertEqual(extraction.scope_ids(self.root)[0], {missed})
+
     def test_passes_on_a_single_line_keep_the_scope_since_the_newest(self):
         for name, suffix in (("a", "01"), ("b", "02")):
             self._session(name, suffix)

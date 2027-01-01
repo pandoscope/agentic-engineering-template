@@ -13,12 +13,13 @@ import configparser
 import re
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import copier
 import pytest
 
-from tests.render_support import PROJECT_ROOT, render_answers
+from tests.render_support import PROJECT_ROOT, render_answers, run_git
 
 
 def _files(root: Path) -> dict[str, bytes]:
@@ -95,6 +96,38 @@ def test_the_drift_check_leaves_a_fresh_stamp_clean(
     """The drift job's `copier recopy --overwrite` changes nothing on a
     stamp that has not been edited, `.codespellrc` included."""
     _assert_recopy_leaves_the_stamp_clean(PROJECT_ROOT, tmp_path, base_answers)
+
+
+@pytest.mark.xfail(strict=True)
+def test_the_drift_check_judges_a_dirty_checkout_as_it_stands(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Uncommitted and untracked files are rendered, and the recopy changes
+    nothing (#493)."""
+    checkout = tmp_path / "checkout"
+    run_git(tmp_path, "clone", "-q", str(PROJECT_ROOT), str(checkout))
+    edited = checkout / "template" / "AGENTS.md.jinja"
+    edited.write_text(edited.read_text() + "\nAn uncommitted line.\n")
+    (checkout / "template" / "untracked-in-template.txt").write_text("probe\n")
+    (checkout / "untracked.txt").write_text("probe\n")
+
+    recopy = copier.run_recopy
+
+    def _recopy_a_second_later(*args, **kwargs):
+        # copier commits a dirty checkout anew for each render, and git
+        # dates a commit to the second: within one second, the copy and
+        # the recopy can record the same commit by chance.
+        time.sleep(1)
+        return recopy(*args, **kwargs)
+
+    monkeypatch.setattr(copier, "run_recopy", _recopy_a_second_later)
+
+    dst_path = _assert_recopy_leaves_the_stamp_clean(checkout, tmp_path, base_answers)
+
+    assert "An uncommitted line." in (dst_path / "AGENTS.md").read_text()
+    assert (dst_path / "untracked-in-template.txt").is_file()
 
 
 def test_the_pinned_codespell_honours_both_lists(

@@ -14,7 +14,6 @@ import sys
 from pathlib import Path
 
 import copier
-import pytest
 
 from tests.render_support import render_answers, run_git, template_repo
 from tests.test_prune_glossary import _pin
@@ -63,7 +62,6 @@ def _wrong_aliases(repo: Path) -> set[Path]:
     return found - {Path("README.md")}
 
 
-@pytest.mark.xfail(strict=True)
 def test_drift_gives_this_repository_no_wrong_alias_for_org(tmp_path: Path) -> None:
     # A copy of the work tree, so the added link stays out of the checkout.
     repo = template_repo(tmp_path)

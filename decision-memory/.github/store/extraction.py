@@ -69,6 +69,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from extraction_passes import (  # noqa: E402  (path bootstrap above)
     EXTRACTION_PREFIX,
+    bounding_passes,
     last_extraction_commit,
     run_git,
 )
@@ -449,18 +450,24 @@ def added_since(
 
 
 def scope_ids(root: str = ".") -> tuple[set[str], str | None]:
-    """The records this pass must act on, and the watermark it used.
+    """The records this pass must act on, and the newest pass before it.
+
+    A record is in scope when none of the passes reachable from HEAD
+    covers it. The newest pass alone does not decide: after parallel
+    branches merged, it lacks the records another branch's pass covered.
 
     A record marked `"promotion_session": true` is left out, also when
-    it was added after the watermark: it needs no extraction pass.
+    it was added after the last pass: it needs no extraction pass.
     """
-    watermark = last_extraction_commit("HEAD", root)
+    passes = bounding_passes(root)
+    # Without a pass, None stands in for the beginning of the corpus.
+    uncovered = set.intersection(*(added_since(sha, root) for sha in passes or [None]))
     scope = {
         record_id
-        for record_id in added_since(watermark, root)
+        for record_id in uncovered
         if not is_promotion_record(f"{DECISIONS_DIR}/{record_id}.json", root)
     }
-    return scope, watermark
+    return scope, passes[0] if passes else None
 
 
 def load_records(root: str = ".") -> list[dict]:

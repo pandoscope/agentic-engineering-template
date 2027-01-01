@@ -62,6 +62,16 @@ def _require_complete_history(root: str) -> None:
         )
 
 
+def _pass_commits(rev_range: str, root: str, *options: str) -> list[str]:
+    """SHAs of the `pref-extract:` commits in `rev_range`, newest first.
+
+    Exits on a shallow clone, where older passes are invisible.
+    """
+    _require_complete_history(root)
+    grep = ("--format=%H", "--grep", _EXTRACTION_GREP)
+    return run_git("-C", root, "log", *grep, *options, rev_range).split()
+
+
 def last_extraction_commit(rev_range: str = "HEAD", root: str = ".") -> str | None:
     """SHA of the newest `pref-extract:` commit in `rev_range`, or None.
 
@@ -72,16 +82,22 @@ def last_extraction_commit(rev_range: str = "HEAD", root: str = ".") -> str | No
     That reading is only sound over a COMPLETE history, so a shallow
     clone is refused rather than reported as a bootstrap.
     """
-    _require_complete_history(root)
-    out = run_git(
-        "-C",
-        root,
-        "log",
-        "--format=%H",
-        "--grep",
-        _EXTRACTION_GREP,
-        "-n",
-        "1",
-        rev_range,
-    ).strip()
-    return out or None
+    newest = _pass_commits(rev_range, root, "-n", "1")
+    return newest[0] if newest else None
+
+
+def bounding_passes(root: str = ".") -> list[str]:
+    """SHAs of the passes that bound the scope at HEAD, newest first.
+
+    A pass covers every record its history holds, so a pass that is an
+    ancestor of another one adds nothing and is left out. On a single
+    line of passes the newest remains; after parallel branches merged,
+    one remains per branch. Empty when no pass has ever run.
+
+    Exits on a shallow clone, as `last_extraction_commit` does.
+    """
+    passes = _pass_commits("HEAD", root)
+    if not passes:
+        return []
+    independent = run_git("-C", root, "merge-base", "--independent", *passes).split()
+    return [sha for sha in passes if sha in independent]

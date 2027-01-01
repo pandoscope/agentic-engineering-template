@@ -50,15 +50,12 @@ class ParallelPassTests(StoreRepoCase):
         own, _ = self._session("c", "03", close=False)
         self.assertEqual(extraction.scope_ids(self.root)[0], {own})
 
-    @unittest.expectedFailure
     def test_a_third_branch_scopes_only_its_own_records(self):
         self._assert_third_session_scopes_its_own("a", "b")
 
-    @unittest.expectedFailure
     def test_the_merge_order_does_not_change_the_scope(self):
         self._assert_third_session_scopes_its_own("b", "a")
 
-    @unittest.expectedFailure
     def test_a_branch_merged_without_a_pass_lands_in_the_next_scope(self):
         self._two_sessions()
         missed, _ = self._session("c", "03", "fork", close=False)

@@ -40,7 +40,6 @@ def _tagged_repo(tmp_path: Path, *tags: str) -> Path:
     return repo
 
 
-@pytest.mark.xfail(strict=True)
 def test_the_newest_release_is_the_highest_version(tmp_path: Path) -> None:
     """Versions compare by number, and a tag that is no release does not count."""
     repo = _tagged_repo(
@@ -50,7 +49,6 @@ def test_the_newest_release_is_the_highest_version(tmp_path: Path) -> None:
     assert newest_release_tag(repo) == "v1.10.0"
 
 
-@pytest.mark.xfail(strict=True)
 def test_a_checkout_without_a_release_tag_fails(tmp_path: Path) -> None:
     repo = _tagged_repo(tmp_path, "nightly")
 

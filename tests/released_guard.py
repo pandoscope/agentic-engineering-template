@@ -7,10 +7,14 @@ that the guard of the newest release predates.
 
 from __future__ import annotations
 
+import re
+import subprocess
 from pathlib import Path
 
 # What a refusal has to name for its reader to repair a stale guard.
 REMEDY = "copier update"
+# What semantic-release tags: `tagFormat` in .releaserc.json.
+RELEASE_TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 
 
 def newest_release_tag(checkout: Path) -> str:
@@ -26,7 +30,25 @@ def newest_release_tag(checkout: Path) -> str:
         AssertionError: the checkout holds no release tag.
         subprocess.CalledProcessError: git failed.
     """
-    raise NotImplementedError
+    tags = subprocess.run(
+        ["git", "-C", str(checkout), "tag", "--list"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.split()
+    # DECISION:SCOPE — "the newest release tag" means the highest version:
+    # not the newest tag by date, and not the newest one HEAD reaches.
+    # That version's guard is the newest a store can update to.
+    versions = {
+        tag: tuple(map(int, match.groups()))
+        for tag in tags
+        if (match := RELEASE_TAG_RE.match(tag))
+    }
+    assert versions, (
+        f"no release tag in {checkout} (tags: {tags}): fetch the tags, "
+        "in CI with `fetch-depth: 0` on actions/checkout"
+    )
+    return max(versions, key=versions.__getitem__)
 
 
 def unsignposted_refusals(answers: dict[str, str | None], tag: str) -> list[str]:

@@ -131,24 +131,20 @@ The workflow authenticates with a GitHub App installation token (same pattern as
 
 Until these are configured, scheduled runs fail at the token-minting step and do nothing else.
 
-## What the old version still controls
+### When a template update does not do what you expect
 
-`copier update` first renders the recorded old version again,
-with that version's tasks and choices and the current answers,
-which are those the answers file holds.
+`copier update` renders the old template version again before it applies the new one.
+It needs this to tell your own edits from the template's.
+The old version can therefore still affect the update.
 
-- **`_tasks`** — the old list runs too, and a task that fails there aborts the update.
-  A fix to `_tasks` for such a failure needs one update with `--skip-tasks`,
-  and what the new tasks would have done is done by hand.
-  This concerns an update that a person runs,
-  since the update workflow always passes `--skip-tasks`.
-- **`choices`** — a renamed value needs `--data <key>=<new-value>` on the update that brings the rename.
-  Leave the answers file as it is:
-  the old version reads it and rejects a value that its own `choices` lacks.
-  Without `--data`, an update with `--defaults` puts the new default in place of the old value and still succeeds.
-- **Defaults** — a changed default does not reach a stored answer,
-  since an answer in the answers file wins over the default.
-  Pass `--data <key>=<value>` to move it.
+| What you see | Why | What to do |
+| --- | --- | --- |
+| The update aborts in a task that the new version has already fixed. | The old version's tasks run first. | Add `--skip-tasks` to this one update, then run the new version's tasks by hand. They are listed under `_tasks` in `copier.yml`. |
+| An option you had chosen was renamed, and your repository now has the default instead. | With `--defaults`, copier replaces a value the new version does not know with the new default, without an error. | Add `--data <key>=<new-value>` to this update. Do not edit the answers file first, because the old version rejects the new value. |
+| The template has a new default, but your repository keeps the old value. | Your stored answer wins over a default. | Add `--data <key>=<value>`. |
+
+The first case only happens when you run the update yourself,
+because the update workflow always skips tasks.
 
 ## Caches in the rendered workflows
 

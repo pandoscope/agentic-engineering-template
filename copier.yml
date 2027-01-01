@@ -90,6 +90,15 @@ agentic_commitlint_major:
   default: "20"
   when: false
 
+# Template-managed like the pins above: the version of the `skills` CLI.
+# The copy task and the update's reinstall run it, and the drift job and
+# the update pull request name it to a reader, all from here (#328).
+agentic_skills_version:
+  type: str
+  help: "Pinned version of the `skills` CLI that installs the skills of skills-lock.json."
+  default: "1.7.6"
+  when: false
+
 agentic_disambiguate_roots:
   type: str
   help: >-
@@ -334,6 +343,17 @@ _migrations:
       - python3
       - "{{ _copier_conf.src_path }}/scripts/dev/deliver_shared_glossary.py"
     when: "{{ _stage == 'after' and agentic_subtemplate == 'template' }}"
+  # DECISION:ARCH — the skills are reinstalled by a migration, not by a step
+  # of the template-update workflow (#328): the update that brings a new
+  # workflow is still run by the old one, which would leave the skills
+  # stale under the drift job's new check. The copy task below does not
+  # reach them either: the workflow skips tasks, and without --force the
+  # installer leaves a skill alone that is already there.
+  - command:
+      - bash
+      - "{{ _copier_conf.src_path }}/scripts/dev/reinstall_skills.sh"
+      - "{{ agentic_skills_version }}"
+    when: "{{ _stage == 'after' and agentic_subtemplate == 'template' }}"
 
 # Tasks are scaffold-only: the decision-memory subtemplate stamps data-repo files
 # and must not install skills, run doctor, or register hooks there.
@@ -343,7 +363,7 @@ _tasks:
   # --frozen-lockfile installs every skill from that commit and fails the render
   # when a skill's hash does not match it, instead of rewriting the lock;
   # a change on a source's default branch reaches a stamp only when its entry moves (#57).
-  - "{% if agentic_subtemplate == 'template' %}npx skills@1.7.6 experimental_install --frozen-lockfile{% else %}true{% endif %}"
+  - "{% if agentic_subtemplate == 'template' %}npx skills@{{ agentic_skills_version }} experimental_install --frozen-lockfile{% else %}true{% endif %}"
   # Advisory, never a gate: copier rolls the whole render back on a non-zero
   # task, so a missing host tool would lose the stamp over a report. Doctor's
   # own exit code is untouched — a direct run still fails hard.

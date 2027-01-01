@@ -98,6 +98,8 @@ COMMON_FILES = frozenset(
         "scripts/shared-glossary.json",
         "scripts/ci/drift_baseline.sh",
         "scripts/ci/template-update-body.sh",
+        # Compares the vendored skills with the lock (#328).
+        "scripts/check_skills_lock.py",
         # The daily self-audit's denylist bridges (#189): value-silent
         # bash on both ends of the trufflehog scan.
         "scripts/ci/trufflehog-detectors.sh",
@@ -182,9 +184,9 @@ def test_the_stamp_installs_a_fixed_skills_version_with_a_frozen_lock() -> None:
     config = yaml.safe_load((PROJECT_ROOT / "copier.yml").read_text())
     install = next(task for task in config["_tasks"] if "experimental_install" in task)
 
-    assert re.search(
-        r"npx skills@\d+\.\d+\.\d+ experimental_install --frozen-lockfile", install
-    )
+    assert re.fullmatch(r"\d+\.\d+\.\d+", config["agentic_skills_version"]["default"])
+    pinned = "npx skills@{{ agentic_skills_version }} experimental_install"
+    assert f"{pinned} --frozen-lockfile" in install
 
 
 def test_e2e_copy_defaults_renders_expected_tree(

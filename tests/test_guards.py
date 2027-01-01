@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
 from tests.conftest import load_module
 
 PROJECT_ROOT = Path(__file__).parent.parent
@@ -37,7 +35,6 @@ def test_foreign_commit_subjects_fail() -> None:
         assert guards.check_commit_subject(subject) is not None, subject
 
 
-@pytest.mark.xfail(strict=True)
 def test_an_unknown_type_is_refused_naming_copier_update_as_the_remedy() -> None:
     """A store's guard can be older than the tooling that wrote the subject."""
     error = guards.check_commit_subject("pref-fixture: a made-up type")

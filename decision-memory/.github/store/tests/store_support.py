@@ -13,7 +13,10 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import sys
+import tempfile
+import unittest
 
 STORE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GUARDS_DIR = os.path.join(os.path.dirname(STORE_DIR), "guards")
@@ -127,3 +130,42 @@ def contest_record(record_id, chosen_slot, slot_rules):
     ]
     options[0]["role"] = "prediction"
     return dict(make_record(record_id, chosen_slot), options=options)
+
+
+class StoreRepoCase(unittest.TestCase):
+    """A throwaway git repository with an empty `decisions/`, per test."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = self.tmp.name
+        os.makedirs(os.path.join(self.root, "decisions"))
+        self._git("init", "-q")
+        self._git("config", "user.email", "t@e.st")
+        self._git("config", "user.name", "test")
+        self._commit("chore: initialize repository", allow_empty=True)
+
+    def _git(self, *args):
+        subprocess.run(["git", "-C", self.root, *args], check=True, capture_output=True)
+
+    def _commit(self, subject, allow_empty=False):
+        self._git("add", "-A")
+        args = ["commit", "-qm", subject]
+        if allow_empty:
+            args.insert(1, "--allow-empty")
+        self._git(*args)
+        return subprocess.run(
+            ["git", "-C", self.root, "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+
+    def _add_record(self, suffix, **fields):
+        record = make_record(f"202607{suffix}T143205Z-case", 1)
+        record.update(fields)
+        path = os.path.join(self.root, "decisions", f"{record['id']}.json")
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(record, handle)
+        self._commit(f"decision(f): case-{suffix} — a")
+        return record["id"]

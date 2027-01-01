@@ -31,6 +31,7 @@ STORE_FILES = frozenset(
         ".github/store/budget.py",
         ".github/store/config.py",
         ".github/store/extraction.py",
+        ".github/store/extraction_passes.py",
         ".github/store/preferences_guard.py",
         ".github/store/promotion_mark.py",
         ".github/store/render_preferences.py",

@@ -18,7 +18,7 @@ concurrency:
 jobs:
   add:
     name: "add to board"
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.AGENTIC_RUNNER && fromJSON(vars.AGENTIC_RUNNER) || fromJSON('"ubuntu-latest"') }}
     # GitHub's built-in auto-add workflow is plan-limited to a single repository,
     # so the board is populated from here instead.
     # Without a board URL or a release bot the job shows SKIPPED, never green or red (#301).

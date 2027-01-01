@@ -168,7 +168,7 @@ def test_audit_workflow_is_stamped_daily_self_scoped_and_pinned():
         assert "--issue-comments" in text, path
         assert "--pr-comments" in text, path
         assert "secrets.PUSH_BLOCKLIST" in text, path
-        assert "runs-on: {{ agentic_actions_runner }}" in text, path
+        assert "runs-on: {{ runs_on(agentic_actions_runner) }}" in text, path
         assert "trufflehog-detectors.sh" in text, path
         assert "trufflehog-report.sh" in text, path
         assert "GITHUB_REPOSITORY" in text, path
@@ -197,4 +197,4 @@ def test_audit_scripts_are_byte_identical_everywhere():
 def test_root_stamp_carries_the_audit_workflow():
     text = (ROOT / ".github" / "workflows" / "trufflehog-audit.yml").read_text()
     assert "{%" not in text
-    assert "runs-on: ubuntu-latest" in text
+    assert "runs-on: ${{ vars.AGENTIC_RUNNER && " in text

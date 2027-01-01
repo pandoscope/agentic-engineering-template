@@ -35,7 +35,7 @@ concurrency:
 jobs:
   audit:
     name: "trufflehog self-scan"
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.AGENTIC_RUNNER && fromJSON(vars.AGENTIC_RUNNER) || fromJSON('"ubuntu-latest"') }}
     steps:
       # Private repos are not exposed, so their daily run stops here
       # for free instead of billing a scan nobody needs. The dispatch

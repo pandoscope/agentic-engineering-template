@@ -124,7 +124,9 @@ agentic_max_file_tokens:
 agentic_actions_runner:
   type: str
   help: >-
-    runs-on label for every rendered GitHub Actions workflow. The default
+    Runner for every job of the rendered GitHub Actions workflows: one
+    label, or a YAML list of labels. The Actions variable AGENTIC_RUNNER
+    takes precedence where it is set. The default
     stays ubuntu-latest because a third-party label (e.g.
     blacksmith-2vcpu-ubuntu-2204) makes jobs queue forever on a repo
     without that runner provider's app installed.

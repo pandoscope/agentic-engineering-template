@@ -93,7 +93,7 @@ SOURCES = [path for path in BOT_MERGE if path.suffix == ".jinja"]
 @pytest.mark.parametrize("gate", [True, False])
 def test_the_workflow_tells_the_bot_the_repositorys_answer(path, gate):
     text = jinja2.Template(path.read_text()).render(
-        agentic_actions_runner="ubuntu-latest", agentic_merge_approval_gate=gate
+        runs_on=lambda _: "ubuntu-latest", agentic_merge_approval_gate=gate
     )
     (env,) = [
         step["env"]

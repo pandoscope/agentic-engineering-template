@@ -35,7 +35,7 @@ concurrency:
 jobs:
   audit:
     name: "trufflehog self-scan"
-    runs-on: {{ agentic_actions_runner }}
+    runs-on: {{ runs_on(agentic_actions_runner) }}
     steps:
       # Private repos are not exposed, so their daily run stops here
       # for free instead of billing a scan nobody needs. The dispatch

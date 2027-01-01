@@ -17,7 +17,7 @@ concurrency:
 jobs:
   dispatch:
     name: "tell the store"
-    runs-on: {{ agentic_actions_runner }}
+    runs-on: {{ runs_on(agentic_actions_runner) }}
     # Repos in an org without a session-memory store show this SKIPPED
     # rather than green. The variable carries owner/repo, set once at
     # org level — deliberately not baked in at stamping time, so the

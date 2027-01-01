@@ -19,7 +19,7 @@ permissions: {}
 jobs:
   dispatch:
     name: "dispatch sessions-marker-changed to meta"
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.AGENTIC_RUNNER && fromJSON(vars.AGENTIC_RUNNER) || fromJSON('"ubuntu-latest"') }}
     steps:
       # The token asks for one permission (#420):
       #   contents: write  a repository_dispatch event on meta

@@ -17,7 +17,7 @@ concurrency:
 jobs:
   dispatch:
     name: "tell the store"
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.AGENTIC_RUNNER && fromJSON(vars.AGENTIC_RUNNER) || fromJSON('"ubuntu-latest"') }}
     # Repos in an org without a session-memory store show this SKIPPED
     # rather than green. The variable carries owner/repo, set once at
     # org level — deliberately not baked in at stamping time, so the

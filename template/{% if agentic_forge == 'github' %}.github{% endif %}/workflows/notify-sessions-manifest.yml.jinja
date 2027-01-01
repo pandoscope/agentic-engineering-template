@@ -19,7 +19,7 @@ permissions: {}
 jobs:
   dispatch:
     name: "dispatch sessions-marker-changed to meta"
-    runs-on: {{ agentic_actions_runner }}
+    runs-on: {{ runs_on(agentic_actions_runner) }}
     steps:
       # The token asks for one permission (#420):
       #   contents: write  a repository_dispatch event on meta

@@ -16,6 +16,11 @@ to advance, nothing to keep in sync, nothing to conflict when two
 branches run a pass at once, and the message carries what the pass
 found.
 
+After parallel branches merged, no single pass holds the records of all
+of them. Every pass reachable from `HEAD` therefore counts: a record is
+in scope when none of them covers it. Below, "the watermark" stands for
+all the passes that bound the scope.
+
 Two properties fall out of deriving it rather than storing it:
 
 - **It self-heals.** A session merged without a pass is not lost; the

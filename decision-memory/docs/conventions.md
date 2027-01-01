@@ -432,6 +432,9 @@ against.
   without a pass is picked up by the next one rather than lost; and the
   first pass on a corpus needs no special mode, because no
   `pref-extract:` commit means the whole corpus is in scope.
+  After parallel branches merged, every `pref-extract:` commit
+  reachable from `HEAD` counts, not only the newest:
+  a record is in scope when none of them covers it.
   An empty pass commits too (`--allow-empty`) — see § Commit types.
   Scope and evidence are separate: the pass ACTS on the records since
   the watermark and REASONS from the whole corpus, because

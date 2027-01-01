@@ -6,8 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from tests.released_guard import newest_release_tag, unsignposted_refusals
-from tests.render_support import run_git
+from tests.released_guard import (
+    guard_answers,
+    newest_release_tag,
+    stamp_store,
+    unsignposted_refusals,
+)
+from tests.render_support import run_git, template_repo
 
 UNKNOWN = "commit subject 'pref-fixture: x' matches none of the repo's types"
 
@@ -54,3 +59,21 @@ def test_a_checkout_without_a_release_tag_fails(tmp_path: Path) -> None:
 
     with pytest.raises(AssertionError, match="no release tag"):
         newest_release_tag(repo)
+
+
+@pytest.mark.xfail(strict=True)
+def test_a_stamp_holds_the_guard_of_its_tag(tmp_path: Path) -> None:
+    """A type a later commit adds is unknown to the stamp of an earlier tag."""
+    template = template_repo(tmp_path)
+    guard = template / "decision-memory" / ".github" / "guards" / "guards.py"
+    chore = '    re.compile(r"^chore('
+    added = '    re.compile(r"^pref-fixture: .+$"),\n'
+    guard.write_text(guard.read_text().replace(chore, added + chore, 1))
+    run_git(template, "commit", "-q", "-am", "feat: a new commit type")
+    run_git(template, "tag", "v1.1.0")
+
+    older = stamp_store(template, "v1.0.0", tmp_path / "older")
+    newer = stamp_store(template, "v1.1.0", tmp_path / "newer")
+
+    assert guard_answers(older, ["pref-fixture: x"])["pref-fixture: x"] is not None
+    assert guard_answers(newer, ["pref-fixture: x"]) == {"pref-fixture: x": None}

@@ -251,15 +251,15 @@ class ExtractionWatermarkTests(StoreRepoCase):
         """Bootstrap is not a mode — it is what an empty history means."""
         first = self._add_record("01")
         second = self._add_record("02")
-        scope, watermark = extraction.scope_ids(self.root)
-        self.assertIsNone(watermark)
+        scope, watermarks = extraction.scope_ids(self.root)
+        self.assertEqual(watermarks, [])
         self.assertEqual(scope, {first, second})
 
     def test_a_pass_moves_the_watermark(self):
         self._add_record("01")
-        self._commit(f"{extraction.EXTRACTION_PREFIX} 1 record", allow_empty=True)
-        scope, watermark = extraction.scope_ids(self.root)
-        self.assertIsNotNone(watermark)
+        sha = self._commit(f"{extraction.EXTRACTION_PREFIX} 1 record", allow_empty=True)
+        scope, watermarks = extraction.scope_ids(self.root)
+        self.assertEqual(watermarks, [sha])
         self.assertEqual(scope, set())
 
     def test_records_after_a_pass_are_the_next_scope(self):
@@ -320,8 +320,8 @@ class ExtractionWatermarkTests(StoreRepoCase):
         missed = self._add_record("01")
         # no pass here — this is the session that slipped through
         later = self._add_record("02")
-        scope, watermark = extraction.scope_ids(self.root)
-        self.assertIsNone(watermark)
+        scope, watermarks = extraction.scope_ids(self.root)
+        self.assertEqual(watermarks, [])
         self.assertEqual(scope, {missed, later})
 
 

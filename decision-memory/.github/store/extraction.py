@@ -449,8 +449,8 @@ def added_since(
     return ids
 
 
-def scope_ids(root: str = ".") -> tuple[set[str], str | None]:
-    """The records this pass must act on, and the newest pass before it.
+def scope_ids(root: str = ".") -> tuple[set[str], list[str]]:
+    """The records this pass must act on, and the passes that bound them.
 
     A record is in scope when none of the passes reachable from HEAD
     covers it. The newest pass alone does not decide: after parallel
@@ -467,7 +467,7 @@ def scope_ids(root: str = ".") -> tuple[set[str], str | None]:
         for record_id in uncovered
         if not is_promotion_record(f"{DECISIONS_DIR}/{record_id}.json", root)
     }
-    return scope, passes[0] if passes else None
+    return scope, passes
 
 
 def load_records(root: str = ".") -> list[dict]:
@@ -501,12 +501,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     records = load_records(args.root)
-    in_scope, watermark = scope_ids(args.root)
+    in_scope, watermarks = scope_ids(args.root)
     payload = build_batch(records, in_scope, load_active_rules(args.root))
-    payload["watermark"] = watermark
+    payload["watermarks"] = watermarks
 
     if args.command == "status":
-        since = f"{watermark[:9]}" if watermark else "the beginning of the corpus"
+        bounds = ", ".join(sha[:9] for sha in watermarks)
+        since = bounds or "the beginning of the corpus"
         violations = sum(
             1 for entry in payload["conflict_tally"] if entry["order_violation"]
         )

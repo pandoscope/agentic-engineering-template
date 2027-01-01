@@ -80,20 +80,17 @@ class ParallelPassTests(StoreRepoCase):
         self.assertEqual(extraction.added_since(newest, self.root), {later})
         self.assertEqual(extraction.scope_ids(self.root)[0], {later})
 
-    @unittest.expectedFailure
     def test_batch_names_every_pass_that_bounds_the_scope(self):
         passes = self._two_sessions()
         self._merge("a", "b")
         self.assertCountEqual(json.loads(self._run("batch"))["watermarks"], passes)
 
-    @unittest.expectedFailure
     def test_status_names_every_pass_that_bounds_the_scope(self):
         passes = self._two_sessions()
         self._merge("a", "b")
         status = self._run("status")
         self.assertEqual([sha for sha in passes if sha[:9] not in status], [])
 
-    @unittest.expectedFailure
     def test_a_pass_after_the_merges_bounds_the_scope_alone(self):
         self._two_sessions()
         self._merge("a", "b")
@@ -101,7 +98,6 @@ class ParallelPassTests(StoreRepoCase):
         self.assertEqual(json.loads(self._run("batch"))["watermarks"], [newest])
         self.assertIn(f"since {newest[:9]},", self._run("status"))
 
-    @unittest.expectedFailure
     def test_a_corpus_without_a_pass_names_none(self):
         self._session("a", "01", close=False)
         self.assertEqual(json.loads(self._run("batch"))["watermarks"], [])

@@ -7,6 +7,10 @@ Fail when a vendored skill differs from its lock entry (AET#328).
 repository runs in another version than its lock names. The skills
 installer puts every folder back.
 
+A repository where none of the locked skills has a folder passes: it has
+a lock and installs no skill, as the source of the skills does. One that
+lost all of its installed skills looks the same and passes too.
+
 The lint workflow's drift job runs this from the repository's root, and
 the template-update workflow puts its output into the pull request. It
 needs neither the network nor Node, so a runner that cannot run the
@@ -95,8 +99,8 @@ def main() -> int:
     judged.
 
     Returns:
-        0 when every skill matches. 1 when one does not; stdout then has a
-        line for each.
+        0 when every skill matches, or when none has a folder. 1 when one
+        does not match; stdout then has a line for each.
 
     Raises:
         SystemExit: the lock is missing or is not JSON, as after an update
@@ -107,6 +111,8 @@ def main() -> int:
         entries = json.loads(LOCK.read_text(encoding="utf-8"))["skills"]
     except (OSError, json.JSONDecodeError) as error:
         sys.exit(f"check_skills_lock: cannot read {LOCK}: {error}")
+    if not any((SKILLS / name).is_dir() for name in entries):
+        return 0
     stale = False
     for name, entry in entries.items():
         folder = SKILLS / name

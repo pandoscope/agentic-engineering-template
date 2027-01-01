@@ -18,7 +18,7 @@ from pathlib import Path
 import copier
 import pytest
 
-from tests.render_support import render_answers
+from tests.render_support import PROJECT_ROOT, render_answers
 
 
 def _files(root: Path) -> dict[str, bytes]:
@@ -55,13 +55,23 @@ def test_each_list_is_one_key_on_one_line(
     assert section["skip"] == "artifacts/naming/*"
 
 
-def test_the_drift_check_leaves_a_fresh_stamp_clean(
-    tmp_path: Path,
-    base_answers: dict[str, str],
-) -> None:
-    """The drift job's `copier recopy --overwrite` changes nothing on a
-    stamp that has not been edited, `.codespellrc` included."""
-    dst_path = render_answers(tmp_path, base_answers, "codespell-recopy")
+def _assert_recopy_leaves_the_stamp_clean(
+    checkout: Path, tmp_path: Path, answers: dict[str, str]
+) -> Path:
+    """Stamp from ``checkout``, recopy at its HEAD; no file may change.
+
+    Args:
+        checkout: work tree the template is rendered from.
+        tmp_path: directory the stamp is made in.
+        answers: answers to the template's questions.
+
+    Returns:
+        The stamp's path.
+
+    Raises:
+        AssertionError: the recopy changed, added or removed a file.
+    """
+    dst_path = render_answers(tmp_path, answers, "codespell-recopy", src=checkout)
     before = _files(dst_path)
 
     copier.run_recopy(
@@ -75,6 +85,16 @@ def test_the_drift_check_leaves_a_fresh_stamp_clean(
     )
 
     assert _files(dst_path) == before
+    return dst_path
+
+
+def test_the_drift_check_leaves_a_fresh_stamp_clean(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    """The drift job's `copier recopy --overwrite` changes nothing on a
+    stamp that has not been edited, `.codespellrc` included."""
+    _assert_recopy_leaves_the_stamp_clean(PROJECT_ROOT, tmp_path, base_answers)
 
 
 def test_the_pinned_codespell_honours_both_lists(

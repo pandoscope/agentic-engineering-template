@@ -69,3 +69,36 @@ def unsignposted_refusals(answers: dict[str, str | None], tag: str) -> list[str]
         for subject, error in answers.items()
         if error is not None and REMEDY not in error
     ]
+
+
+def stamp_store(template: Path, tag: str, destination: Path) -> Path:
+    """Stamp the `decision-memory` subtemplate as a release holds it.
+
+    Args:
+        template: the template's git work tree.
+        tag: the release to stamp.
+        destination: directory the store is stamped into.
+
+    Returns:
+        `destination`.
+
+    Raises:
+        Whatever copier raises, e.g. for a tag the template does not hold.
+    """
+    raise NotImplementedError
+
+
+def guard_answers(store: Path, subjects: list[str]) -> dict[str, str | None]:
+    """What a stamped store's `check_commit_subject` returns for each subject.
+
+    Args:
+        store: a stamped `decision-memory` store.
+        subjects: commit subjects.
+
+    Returns:
+        Each subject mapped to the guard's answer: None, or its refusal.
+
+    Raises:
+        AssertionError: the stamped guard did not run.
+    """
+    raise NotImplementedError

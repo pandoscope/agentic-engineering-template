@@ -85,8 +85,9 @@ and a hash that does not match fails the render.
 A change on a source's default branch reaches no stamped repository on its own.
 Every update reinstalls all skills of the lock by a migration, `scripts/dev/reinstall_skills.sh`,
 and the drift job fails a repository whose vendored skill differs from its lock entry.
-The reinstall leaves out a repository where none of the locked skills has a folder under `.agents/skills`,
+The reinstall and the drift check leave out a repository where none of the locked skills has a folder under `.agents/skills`,
 such as the source of the skills.
+A repository that lost all its installed skills is therefore not reported.
 The CLI's version is the `agentic_skills_version` default in `copier.yml`.
 The decision and the ruling it replaces: [ADR 0003](adr/0003-the-skills-lock-pins-by-commit.md).
 

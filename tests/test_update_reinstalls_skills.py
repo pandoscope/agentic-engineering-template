@@ -229,6 +229,25 @@ def test_without_the_installer_the_pull_request_names_the_stale_skills(
     assert "skills-lock.json" in {entry["path"] for entry in changes["additions"]}
 
 
+def test_an_update_leaves_a_repository_without_installed_skills_alone(
+    tmp_path: Path, consumer: Path
+) -> None:
+    """Such a repository has the lock, and here one skill of its own."""
+    for folder in (consumer / SKILLS).iterdir():
+        if folder.name != "own":
+            shutil.rmtree(folder)
+    run_git(consumer, "add", "-A")
+    run_git(consumer, "commit", "-qm", "no installed skills", "--no-verify")
+
+    changes, body = _update_pull_request(tmp_path, consumer, {})
+
+    paths = {entry["path"] for entry in changes["additions"] + changes["deletions"]}
+    assert "skills-lock.json" in paths
+    assert not [path for path in paths if path.startswith(f"{SKILLS}/")]
+    assert _stale(consumer) == ""
+    assert "stale" not in body.lower()
+
+
 def test_a_store_update_reports_no_skills(tmp_path: Path) -> None:
     """The stores share the workflow and have neither a lock nor the check."""
     template = template_repo(tmp_path)

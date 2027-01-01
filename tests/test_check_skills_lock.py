@@ -8,6 +8,7 @@ run the installer can still say which skills are stale.
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -135,6 +136,16 @@ def test_a_locked_skill_that_is_not_vendored_is_named(repo: Path) -> None:
 
     assert result.returncode == 1, result.stderr
     assert result.stdout == "beta: .agents/skills/beta is missing\n"
+
+
+def test_a_repository_without_installed_skills_passes(repo: Path) -> None:
+    """Its own skill, which the lock does not name, changes nothing."""
+    (repo / SKILLS / "alpha").rename(repo / SKILLS / "own")
+    shutil.rmtree(repo / SKILLS / "beta")
+
+    result = _check(repo)
+
+    assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
 
 
 @pytest.mark.parametrize("lock", [None, "<<<<<<< before updating\n"])

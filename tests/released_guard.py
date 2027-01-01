@@ -7,6 +7,9 @@ that the guard of the newest release predates.
 
 from __future__ import annotations
 
+# What a refusal has to name for its reader to repair a stale guard.
+REMEDY = "copier update"
+
 
 def unsignposted_refusals(answers: dict[str, str | None], tag: str) -> list[str]:
     """The refusals of a released guard that do not say how to repair them.
@@ -21,4 +24,8 @@ def unsignposted_refusals(answers: dict[str, str | None], tag: str) -> list[str]
         naming the subject and the tag. Empty when every subject is accepted
         or its refusal names the remedy.
     """
-    raise NotImplementedError
+    return [
+        f"the guard of {tag} refuses {subject!r} without naming `{REMEDY}`: {error}"
+        for subject, error in answers.items()
+        if error is not None and REMEDY not in error
+    ]

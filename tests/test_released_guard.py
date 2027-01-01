@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-import pytest
-
 from tests.released_guard import unsignposted_refusals
 
 UNKNOWN = "commit subject 'pref-fixture: x' matches none of the repo's types"
 
 
-@pytest.mark.xfail(strict=True)
 def test_accepted_subjects_and_refusals_naming_the_remedy_pass() -> None:
     answers = {
         "chore: accepted": None,
@@ -19,7 +16,6 @@ def test_accepted_subjects_and_refusals_naming_the_remedy_pass() -> None:
     assert unsignposted_refusals(answers, "v1.2.3") == []
 
 
-@pytest.mark.xfail(strict=True)
 def test_a_refusal_naming_no_remedy_fails_with_the_subject_and_the_tag() -> None:
     answers = {"chore: accepted": None, "pref-fixture: x": UNKNOWN}
 

@@ -7,14 +7,25 @@ that the guard of the newest release predates.
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
+import sys
 from pathlib import Path
+
+import copier
 
 # What a refusal has to name for its reader to repair a stale guard.
 REMEDY = "copier update"
 # What semantic-release tags: `tagFormat` in .releaserc.json.
 RELEASE_TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+# Run in the stamp's guard directory, which `-c` puts first on the import path.
+ASK_GUARD = """
+import json, sys
+import guards
+subjects = json.load(sys.stdin)
+print(json.dumps({s: guards.check_commit_subject(s) for s in subjects}))
+"""
 
 
 def newest_release_tag(checkout: Path) -> str:
@@ -85,7 +96,19 @@ def stamp_store(template: Path, tag: str, destination: Path) -> Path:
     Raises:
         Whatever copier raises, e.g. for a tag the template does not hold.
     """
-    raise NotImplementedError
+    copier.run_copy(
+        src_path=str(template),
+        dst_path=destination,
+        vcs_ref=tag,
+        data={
+            "agentic_subtemplate": "decision-memory",
+            "agentic_merge_approvers": "actions-user",
+        },
+        defaults=True,
+        unsafe=True,
+        skip_tasks=True,
+    )
+    return destination
 
 
 def guard_answers(store: Path, subjects: list[str]) -> dict[str, str | None]:
@@ -101,4 +124,18 @@ def guard_answers(store: Path, subjects: list[str]) -> dict[str, str | None]:
     Raises:
         AssertionError: the stamped guard did not run.
     """
-    raise NotImplementedError
+    guards = store / ".github" / "guards"
+    # A process of its own: the guard imports its neighbours by bare name,
+    # and this process may hold another copy of them under those names.
+    result = subprocess.run(
+        [sys.executable, "-c", ASK_GUARD],
+        cwd=guards,
+        input=json.dumps(subjects),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, (
+        f"the guard in {guards} did not run (exit {result.returncode}):\n"
+        f"{result.stderr}"
+    )
+    return json.loads(result.stdout)

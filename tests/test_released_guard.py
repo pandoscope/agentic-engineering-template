@@ -61,7 +61,6 @@ def test_a_checkout_without_a_release_tag_fails(tmp_path: Path) -> None:
         newest_release_tag(repo)
 
 
-@pytest.mark.xfail(strict=True)
 def test_a_stamp_holds_the_guard_of_its_tag(tmp_path: Path) -> None:
     """A type a later commit adds is unknown to the stamp of an earlier tag."""
     template = template_repo(tmp_path)

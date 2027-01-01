@@ -7,6 +7,9 @@ subtemplate — change it there, pull via `copier update`.
 
 from __future__ import annotations
 
+import contextlib
+import io
+import json
 import os
 import unittest
 
@@ -44,6 +47,12 @@ class ParallelPassTests(StoreRepoCase):
         _, second = self._session("b", "02", "fork")
         return first, second
 
+    def _run(self, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(extraction.main(["--root", self.root, *args]), 0)
+        return out.getvalue()
+
     def _assert_third_session_scopes_its_own(self, *merge_order):
         self._two_sessions()
         self._merge(*merge_order)
@@ -70,6 +79,33 @@ class ParallelPassTests(StoreRepoCase):
         later, _ = self._session("c", "03", close=False)
         self.assertEqual(extraction.added_since(newest, self.root), {later})
         self.assertEqual(extraction.scope_ids(self.root)[0], {later})
+
+    @unittest.expectedFailure
+    def test_batch_names_every_pass_that_bounds_the_scope(self):
+        passes = self._two_sessions()
+        self._merge("a", "b")
+        self.assertCountEqual(json.loads(self._run("batch"))["watermarks"], passes)
+
+    @unittest.expectedFailure
+    def test_status_names_every_pass_that_bounds_the_scope(self):
+        passes = self._two_sessions()
+        self._merge("a", "b")
+        status = self._run("status")
+        self.assertEqual([sha for sha in passes if sha[:9] not in status], [])
+
+    @unittest.expectedFailure
+    def test_a_pass_after_the_merges_bounds_the_scope_alone(self):
+        self._two_sessions()
+        self._merge("a", "b")
+        _, newest = self._session("c", "03")
+        self.assertEqual(json.loads(self._run("batch"))["watermarks"], [newest])
+        self.assertIn(f"since {newest[:9]},", self._run("status"))
+
+    @unittest.expectedFailure
+    def test_a_corpus_without_a_pass_names_none(self):
+        self._session("a", "01", close=False)
+        self.assertEqual(json.loads(self._run("batch"))["watermarks"], [])
+        self.assertIn("since the beginning of the corpus", self._run("status"))
 
 
 if __name__ == "__main__":

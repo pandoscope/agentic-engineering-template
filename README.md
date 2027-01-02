@@ -133,6 +133,21 @@ The workflow authenticates with a GitHub App installation token (same pattern as
 
 Until these are configured, scheduled runs fail at the token-minting step and do nothing else.
 
+### When a template update does not do what you expect
+
+`copier update` renders the old template version again before it applies the new one.
+It needs this to tell your own edits from the template's.
+The old version can therefore still affect the update.
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| The update aborts in a task that the new version has already fixed. | The old version's tasks run first. | Add `--skip-tasks` to this one update, then run the new version's tasks by hand. They are listed under `_tasks` in `copier.yml`. |
+| An option you had chosen was renamed, and your repository now has the default instead. | With `--defaults`, copier replaces a value the new version does not know with the new default, without an error. | Add `--data <key>=<new-value>` to this update. Do not edit the answers file first, because the old version rejects the new value. |
+| The template has a new default, but your repository keeps the old value. | Your stored answer wins over a default. | Add `--data <key>=<value>`. |
+
+The first case only happens when you run the update yourself,
+because the update workflow always skips tasks.
+
 ## Caches in the rendered workflows
 
 The rendered `lint.yml` and `template-update.yml` keep their downloads in GitHub's cache,

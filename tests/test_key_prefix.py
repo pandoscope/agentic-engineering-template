@@ -126,3 +126,12 @@ def test_every_subtemplate_ships_the_same_scan_config() -> None:
     ]
 
     assert len(set(sources)) == 1
+
+
+@pytest.mark.parametrize("prefix", ["Acme", "acme-corp", "a.*", "1acme", "a'''"])
+def test_a_prefix_that_is_no_lowercase_name_stops_the_stamp(
+    tmp_path: Path, base_answers: dict[str, str], prefix: str
+) -> None:
+    """The prefix lands inside the rule's regex, and a key is lowercase."""
+    with pytest.raises(ValueError, match="agentic_key_prefix"):
+        stamp_repo(tmp_path, base_answers, prefix)

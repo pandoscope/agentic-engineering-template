@@ -53,6 +53,27 @@ def test_the_ci_scan_fails_on_a_generated_key(
     assert_one_leak(scan_as_ci(repo, f"{key}\n"), key)
 
 
+def test_the_hook_refuses_a_key_whose_purpose_holds_false(
+    tmp_path: Path, base_answers: dict[str, str]
+) -> None:
+    """The default rules allow every secret that holds `false`."""
+    repo = stamp_repo(tmp_path, base_answers, "pando")
+    key = generated_key("pando", "false_positive")
+
+    assert_one_leak(commit_through_hook(repo, f"{key}\n"), key)
+
+
+@needs_the_job_platform
+@pytest.mark.parametrize("subtemplate", SCANNED_SUBTEMPLATES)
+def test_the_ci_scan_fails_on_a_key_whose_purpose_holds_false(
+    tmp_path: Path, base_answers: dict[str, str], subtemplate: str
+) -> None:
+    repo = stamp_repo(tmp_path, base_answers, "pando", subtemplate)
+    key = generated_key("pando", "false_positive")
+
+    assert_one_leak(scan_as_ci(repo, f"{key}\n"), key)
+
+
 def test_the_hook_refuses_what_a_default_rule_knows(
     tmp_path: Path, base_answers: dict[str, str]
 ) -> None:

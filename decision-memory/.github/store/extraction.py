@@ -16,6 +16,11 @@ to advance, nothing to keep in sync, nothing to conflict when two
 branches run a pass at once, and the message carries what the pass
 found.
 
+After parallel branches merged, no single pass holds the records of all
+of them. Every pass reachable from `HEAD` therefore counts: a record is
+in scope when none of them covers it. Below, "the watermark" stands for
+all the passes that bound the scope.
+
 Two properties fall out of deriving it rather than storing it:
 
 - **It self-heals.** A session merged without a pass is not lost; the
@@ -63,11 +68,16 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from extraction_passes import (  # noqa: E402  (path bootstrap above)
+    EXTRACTION_PREFIX,
+    bounding_passes,
+    last_extraction_commit,
+    run_git,
+)
 from promotion_mark import is_marked, is_promotion_record  # noqa: E402  (path bootstrap above)
 
 DECISIONS_DIR = "decisions"
@@ -85,20 +95,6 @@ QUEUE_CONFIRMATIONS = "confirmations"
 QUEUES = (QUEUE_CORRECTIONS, QUEUE_MISSES, QUEUE_REFINEMENTS, QUEUE_CONFIRMATIONS)
 
 PREFERENCE_DRIVEN = "preference-driven"
-
-# The commit that closes a pass, and therefore the watermark. A
-# dedicated type rather than `chore(extraction):` so the watermark is a
-# typed event that cannot be produced by accident — detection
-# reliability is the entire reason this is a commit and not a file.
-EXTRACTION_PREFIX = "pref-extract:"
-
-# git log --grep is a POSIX BASIC regex over the whole message. Written
-# literally rather than through re.escape, which emits `\-` — undefined
-# in BRE, where a stray backslash-punctuation is not portably a literal.
-# The prefix contains no BRE metacharacters, so only the anchor is
-# needed; it pins the match to a line start so a subject matches and a
-# mention inside a body does not.
-_EXTRACTION_GREP = "^pref-extract:"
 
 
 def prediction_option(record: dict) -> dict | None:
@@ -414,66 +410,6 @@ def check_pass(base: str, root: str = ".") -> list[str]:
     return []
 
 
-def _git(*args: str) -> str:
-    result = subprocess.run(["git", *args], capture_output=True, text=True, check=True)
-    return result.stdout
-
-
-def _is_shallow(root: str) -> bool:
-    return _git("-C", root, "rev-parse", "--is-shallow-repository").strip() == "true"
-
-
-def _require_complete_history(root: str) -> None:
-    """Refuse to derive a watermark from a truncated history.
-
-    Deriving the watermark instead of storing it buys self-healing: a
-    session merged without a pass is not lost, because the next pass
-    reaches further back. That property depends entirely on the history
-    being complete. Under a shallow clone the walk stops at the boundary
-    and returns None — indistinguishable from "no pass has ever run",
-    and wrong by however much was cut off.
-
-    This is the normal state, not an exotic one: the grilling skill
-    tells sessions to shallow-clone the store.
-
-    Refusing rather than fetching: a `status` command that silently
-    reaches the network is a surprise, and the remedy is one command the
-    caller can run deliberately.
-    """
-    if _is_shallow(root):
-        raise SystemExit(
-            "refusing to derive the watermark: this is a shallow clone, so "
-            "`pref-extract:` commits older than the boundary are invisible and "
-            "the scope would be overstated by however much history is missing. "
-            "Run `git fetch --unshallow` and try again."
-        )
-
-
-def last_extraction_commit(rev_range: str = "HEAD", root: str = ".") -> str | None:
-    """SHA of the newest `pref-extract:` commit in `rev_range`, or None.
-
-    None means no pass has ever run over that range, which is not an
-    error state: it is what the first pass on a fresh corpus sees, and
-    it is why bootstrap needs no special mode.
-
-    That reading is only sound over a COMPLETE history, so a shallow
-    clone is refused rather than reported as a bootstrap.
-    """
-    _require_complete_history(root)
-    out = _git(
-        "-C",
-        root,
-        "log",
-        "--format=%H",
-        "--grep",
-        _EXTRACTION_GREP,
-        "-n",
-        "1",
-        rev_range,
-    ).strip()
-    return out or None
-
-
 def added_since(
     since: str | None, root: str = ".", three_dot: bool = False
 ) -> set[str]:
@@ -500,7 +436,7 @@ def added_since(
         )
 
     separator = "..." if three_dot else ".."
-    diff = _git(
+    diff = run_git(
         "-C",
         root,
         "diff",
@@ -518,19 +454,25 @@ def added_since(
     return ids
 
 
-def scope_ids(root: str = ".") -> tuple[set[str], str | None]:
-    """The records this pass must act on, and the watermark it used.
+def scope_ids(root: str = ".") -> tuple[set[str], list[str]]:
+    """The records this pass must act on, and the passes that bound them.
+
+    A record is in scope when none of the passes reachable from HEAD
+    covers it. The newest pass alone does not decide: after parallel
+    branches merged, it lacks the records another branch's pass covered.
 
     A record marked `"promotion_session": true` is left out, also when
-    it was added after the watermark: it needs no extraction pass.
+    it was added after the last pass: it needs no extraction pass.
     """
-    watermark = last_extraction_commit("HEAD", root)
+    passes = bounding_passes(root)
+    # Without a pass, None stands in for the beginning of the corpus.
+    uncovered = set.intersection(*(added_since(sha, root) for sha in passes or [None]))
     scope = {
         record_id
-        for record_id in added_since(watermark, root)
+        for record_id in uncovered
         if not is_promotion_record(f"{DECISIONS_DIR}/{record_id}.json", root)
     }
-    return scope, watermark
+    return scope, passes
 
 
 def load_records(root: str = ".") -> list[dict]:
@@ -564,12 +506,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     records = load_records(args.root)
-    in_scope, watermark = scope_ids(args.root)
+    in_scope, watermarks = scope_ids(args.root)
     payload = build_batch(records, in_scope, load_active_rules(args.root))
-    payload["watermark"] = watermark
+    payload["watermarks"] = watermarks
 
     if args.command == "status":
-        since = f"{watermark[:9]}" if watermark else "the beginning of the corpus"
+        bounds = ", ".join(sha[:9] for sha in watermarks)
+        since = bounds or "the beginning of the corpus"
         violations = sum(
             1 for entry in payload["conflict_tally"] if entry["order_violation"]
         )

@@ -15,10 +15,10 @@ import io
 import json
 import os
 import subprocess
-import tempfile
 import unittest
 
 from store_support import (
+    StoreRepoCase,
     contest_record,
     extraction,
     guard,
@@ -202,43 +202,8 @@ class ExtractionTests(unittest.TestCase):
         self.assertIn("operative_reason", summary)
 
 
-class ExtractionWatermarkTests(unittest.TestCase):
+class ExtractionWatermarkTests(StoreRepoCase):
     """The watermark is a commit's position, derived not stored."""
-
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.root = self.tmp.name
-        os.makedirs(os.path.join(self.root, "decisions"))
-        self._git("init", "-q")
-        self._git("config", "user.email", "t@e.st")
-        self._git("config", "user.name", "test")
-        self._commit("chore: initialize repository", allow_empty=True)
-
-    def _git(self, *args):
-        subprocess.run(["git", "-C", self.root, *args], check=True, capture_output=True)
-
-    def _commit(self, subject, allow_empty=False):
-        self._git("add", "-A")
-        args = ["commit", "-qm", subject]
-        if allow_empty:
-            args.insert(1, "--allow-empty")
-        self._git(*args)
-        return subprocess.run(
-            ["git", "-C", self.root, "rev-parse", "HEAD"],
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout.strip()
-
-    def _add_record(self, suffix, **fields):
-        record = make_record(f"202607{suffix}T143205Z-case", 1)
-        record.update(fields)
-        path = os.path.join(self.root, "decisions", f"{record['id']}.json")
-        with open(path, "w", encoding="utf-8") as handle:
-            json.dump(record, handle)
-        self._commit(f"decision(f): case-{suffix} — a")
-        return record["id"]
 
     def test_a_shallow_clone_is_refused_rather_than_guessed_at(self):
         """A truncated history cannot distinguish "no pass ever ran" from
@@ -286,15 +251,15 @@ class ExtractionWatermarkTests(unittest.TestCase):
         """Bootstrap is not a mode — it is what an empty history means."""
         first = self._add_record("01")
         second = self._add_record("02")
-        scope, watermark = extraction.scope_ids(self.root)
-        self.assertIsNone(watermark)
+        scope, watermarks = extraction.scope_ids(self.root)
+        self.assertEqual(watermarks, [])
         self.assertEqual(scope, {first, second})
 
     def test_a_pass_moves_the_watermark(self):
         self._add_record("01")
-        self._commit(f"{extraction.EXTRACTION_PREFIX} 1 record", allow_empty=True)
-        scope, watermark = extraction.scope_ids(self.root)
-        self.assertIsNotNone(watermark)
+        sha = self._commit(f"{extraction.EXTRACTION_PREFIX} 1 record", allow_empty=True)
+        scope, watermarks = extraction.scope_ids(self.root)
+        self.assertEqual(watermarks, [sha])
         self.assertEqual(scope, set())
 
     def test_records_after_a_pass_are_the_next_scope(self):
@@ -355,8 +320,8 @@ class ExtractionWatermarkTests(unittest.TestCase):
         missed = self._add_record("01")
         # no pass here — this is the session that slipped through
         later = self._add_record("02")
-        scope, watermark = extraction.scope_ids(self.root)
-        self.assertIsNone(watermark)
+        scope, watermarks = extraction.scope_ids(self.root)
+        self.assertEqual(watermarks, [])
         self.assertEqual(scope, {missed, later})
 
 

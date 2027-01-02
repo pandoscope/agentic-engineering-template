@@ -78,8 +78,10 @@ python .github/store/extraction.py batch --out /tmp/batch.json
 ```
 
 `scope` is everything since the watermark; `history` is what earlier
-passes covered; `watermark` names the commit walked back to, or `null`
-on an untouched corpus.
+passes covered; `watermarks` lists the passes that bound the scope:
+one on a single line of passes,
+one per branch after parallel branches merged,
+and none on an untouched corpus.
 
 A scope larger than your own session means an earlier one merged
 without a pass. Cover them all.

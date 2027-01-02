@@ -243,6 +243,13 @@ nothing to conflict when two branches run a pass at once — and
 `record.py submit` already works this way for the `pref-confirm` half
 of the same pass.
 
+After two branches merged in parallel, each closed by its own pass,
+neither pass holds the other branch's records.
+Every pass reachable from `HEAD` therefore counts:
+a record is in scope when the commit that added it
+is an ancestor of none of them.
+`status` and `batch` name every pass that bounds the scope.
+
 Two properties fall out of deriving rather than storing:
 
 - **It self-heals.** A session merged without a pass is not lost; the

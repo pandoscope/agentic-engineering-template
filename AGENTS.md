@@ -336,6 +336,10 @@ Add packages using the package manager only, never edit requirements/dependencie
 - Test cases must cover edge cases for inputs and every @returns line in the contract
 - Non-trivial decisions or behavior should be documented via inline comments
 
+## Generated Keys
+
+Key you generate yourself: `pando_<purpose>_<random>`, so the secret scan blocks a commit that holds it. Command and rules: header of `.gitleaks.toml`.
+
 ## Failures Become Rules
 
 A preventable failure counts as unfixed until its prevention is encoded: a hook or CI check; else a doctor check; else a prose rule, in the rules artifact of agentic-engineering-template#123 with an ID and a tier, or in the skill it alone applies to. Until #123 is built, the rule waits as a ticket on #123. Before filing on the owning repo, search the open tickets across all repositories for the same defect; add to an existing ticket when there is one.

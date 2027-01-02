@@ -174,6 +174,28 @@ agentic_release_bot_permissions:
     pull_requests: write
     workflows: write
 
+agentic_key_prefix:
+  type: str
+  help: >-
+    Prefix of the keys your organisation generates itself, e.g. `acme` for
+    acme_<purpose>_<random>. The secret scan blocks a commit that holds such
+    a key. Empty adds no rule to the scan's default ones.
+  default: ""
+  # DECISION:SEC — the answer is rendered into the scan rule's regex as it is,
+  # so only characters that stand for themselves there are allowed.
+  # agentic_key_prefix_checked holds the check.
+  # session-memory runs no secret scan, so copier skips the question there.
+  when: "{{ agentic_subtemplate in ('template', 'decision-memory', 'evidence-memory') }}"
+
+# Computed for every stamp, and no `validator:` on the answer: a validator
+# makes `copier update --defaults` drop a stored answer that fails it, and the
+# scan would lose its rule without a word. agentic_actionlint_labels does the same.
+agentic_key_prefix_checked:
+  type: str
+  help: "The answer agentic_key_prefix, once it has passed its check."
+  default: "{{ checked_key_prefix(agentic_key_prefix) }}"
+  when: false
+
 agentic_merge_approval_gate:
   type: bool
   help: >-

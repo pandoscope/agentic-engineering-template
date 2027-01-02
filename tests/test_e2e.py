@@ -24,6 +24,7 @@ COMMON_FILES = frozenset(
         ".codespellrc",
         ".copier-answers.agentic.yml",
         ".editorconfig",
+        ".gitleaks.toml",
         ".markdownlint-cli2.yaml",
         ".yamllint.yaml",
         "AGENTS.md",

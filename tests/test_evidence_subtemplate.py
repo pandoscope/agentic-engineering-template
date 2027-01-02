@@ -62,6 +62,7 @@ STORE_FILES = frozenset(
         ".github/workflows/ticket-closed.yml",
         ".github/workflows/labels.yml",
         ".gitignore",
+        ".gitleaks.toml",
         "AGENTS.md",
         "CLAUDE.md",
         "README.md",

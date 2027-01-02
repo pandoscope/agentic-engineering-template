@@ -97,7 +97,7 @@ This template only writes files it is configured to own. It does not silently ta
 | `docs/glossary/`, `docs/architecture.md` | agentic-template |
 | `.editorconfig`, `.codespellrc`, `commitlint.config.mjs` | agentic-template |
 | `scripts/doctor.sh` | agentic-template |
-| `.gitleaks.toml` | agentic-template; an update replaces it, so a repository adds no rules or exceptions of its own |
+| `.gitleaks.toml` | agentic-template; a repository does not edit it and adds no rules or exceptions of its own |
 | `.github/workflows/template-update.yml`, `.github/workflows/lint.yml` | agentic-template (GitHub forge only) |
 | `.pre-commit-config.yaml` | agentic-template **only** when `agentic_precommit` is `prek`; otherwise not written |
 | `.file-length-allowlist` | seeded once by agentic-template when `agentic_precommit` is `prek`, then owned by the repo |

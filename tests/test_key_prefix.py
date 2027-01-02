@@ -176,6 +176,28 @@ def test_every_subtemplate_ships_the_same_scan_config() -> None:
     assert len(set(sources)) == 1
 
 
+@pytest.mark.parametrize("subtemplate", SCANNED_SUBTEMPLATES)
+def test_the_header_forbids_local_edits_and_promises_no_replacement(
+    tmp_path: Path, base_answers: dict[str, str], subtemplate: str
+) -> None:
+    """Copier merges a local edit into the new render, it replaces nothing."""
+    repo = stamp_repo(tmp_path, base_answers, None, subtemplate)
+
+    check_file_contents(
+        repo / ".gitleaks.toml",
+        ["a repository does not edit this file"],
+        ["replaces"],
+    )
+
+
+def test_the_readme_forbids_local_edits_and_promises_no_replacement() -> None:
+    readme = (PROJECT_ROOT / "README.md").read_text()
+    (row,) = re.findall(r"^\| `\.gitleaks\.toml` \|.*$", readme, re.M)
+
+    assert "a repository does not edit it" in row
+    assert "replaces" not in row
+
+
 @pytest.mark.parametrize("prefix", ["Acme", "acme-corp", "a.*", "1acme", "a'''"])
 def test_a_prefix_that_is_no_lowercase_name_stops_the_stamp(
     tmp_path: Path, base_answers: dict[str, str], prefix: str

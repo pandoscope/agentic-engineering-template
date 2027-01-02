@@ -13,12 +13,18 @@ import configparser
 import re
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import copier
 import pytest
 
-from tests.render_support import render_answers
+from tests.render_support import (
+    PROJECT_ROOT,
+    render_answers,
+    run_git,
+    template_repo,
+)
 
 
 def _files(root: Path) -> dict[str, bytes]:
@@ -55,13 +61,27 @@ def test_each_list_is_one_key_on_one_line(
     assert section["skip"] == "artifacts/naming/*"
 
 
-def test_the_drift_check_leaves_a_fresh_stamp_clean(
-    tmp_path: Path,
-    base_answers: dict[str, str],
-) -> None:
-    """The drift job's `copier recopy --overwrite` changes nothing on a
-    stamp that has not been edited, `.codespellrc` included."""
-    dst_path = render_answers(tmp_path, base_answers, "codespell-recopy")
+def _assert_recopy_leaves_the_stamp_clean(
+    checkout: Path, tmp_path: Path, answers: dict[str, str]
+) -> Path:
+    """Stamp from ``checkout``'s files as they stand, recopy; no file may change.
+
+    Args:
+        checkout: work tree whose tracked and untracked files are rendered.
+        tmp_path: directory the stamp is made in.
+        answers: answers to the template's questions.
+
+    Returns:
+        The stamp's path.
+
+    Raises:
+        AssertionError: the recopy changed, added or removed a file.
+        subprocess.CalledProcessError: a git command failed.
+    """
+    # copier commits a dirty checkout anew for each render, and the answers
+    # file records that commit: both renders read one committed repo instead.
+    template = template_repo(tmp_path, checkout)
+    dst_path = render_answers(tmp_path, answers, "codespell-recopy", src=template)
     before = _files(dst_path)
 
     copier.run_recopy(
@@ -75,6 +95,47 @@ def test_the_drift_check_leaves_a_fresh_stamp_clean(
     )
 
     assert _files(dst_path) == before
+    return dst_path
+
+
+def test_the_drift_check_leaves_a_fresh_stamp_clean(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+) -> None:
+    """The drift job's `copier recopy --overwrite` changes nothing on a
+    stamp that has not been edited, `.codespellrc` included."""
+    _assert_recopy_leaves_the_stamp_clean(PROJECT_ROOT, tmp_path, base_answers)
+
+
+def test_the_drift_check_judges_a_dirty_checkout_as_it_stands(
+    tmp_path: Path,
+    base_answers: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Uncommitted and untracked files are rendered, and the recopy changes
+    nothing (#493)."""
+    checkout = tmp_path / "checkout"
+    run_git(tmp_path, "clone", "-q", str(PROJECT_ROOT), str(checkout))
+    edited = checkout / "template" / "AGENTS.md.jinja"
+    edited.write_text(edited.read_text() + "\nAn uncommitted line.\n")
+    (checkout / "template" / "untracked-in-template.txt").write_text("probe\n")
+    (checkout / "untracked.txt").write_text("probe\n")
+
+    recopy = copier.run_recopy
+
+    def _recopy_a_second_later(*args, **kwargs):
+        # copier commits a dirty checkout anew for each render, and git
+        # dates a commit to the second: within one second, the copy and
+        # the recopy can record the same commit by chance.
+        time.sleep(1)
+        return recopy(*args, **kwargs)
+
+    monkeypatch.setattr(copier, "run_recopy", _recopy_a_second_later)
+
+    dst_path = _assert_recopy_leaves_the_stamp_clean(checkout, tmp_path, base_answers)
+
+    assert "An uncommitted line." in (dst_path / "AGENTS.md").read_text()
+    assert (dst_path / "untracked-in-template.txt").is_file()
 
 
 def test_the_pinned_codespell_honours_both_lists(

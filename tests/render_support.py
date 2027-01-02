@@ -86,10 +86,26 @@ def check_file_contents(
         assert content not in file_content, f"Unexpected {content!r} in {file_path}"
 
 
-def render_answers(tmp_path: Path, answers: dict[str, str], dst_name: str) -> Path:
+def render_answers(
+    tmp_path: Path,
+    answers: dict[str, str],
+    dst_name: str,
+    src: Path = PROJECT_ROOT,
+) -> Path:
+    """Render the template at ``src``'s HEAD into ``tmp_path / dst_name``.
+
+    Args:
+        tmp_path: directory the project is made in.
+        answers: answers to the template's questions.
+        dst_name: name of the project's directory.
+        src: work tree or repo the template is read from.
+
+    Returns:
+        The rendered project's path. Tasks are not run.
+    """
     dst_path = tmp_path / dst_name
     copier.run_copy(
-        src_path=str(PROJECT_ROOT),
+        src_path=str(src),
         dst_path=dst_path,
         data=answers,
         defaults=True,

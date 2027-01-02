@@ -77,7 +77,12 @@ PREF_EDIT_TYPES = ("pref-confirm:", "pref-promote:", "pref-compact:")
 
 def check_commit_subject(subject: str) -> str | None:
     """Return an error string if the subject matches none of the repo's
-    commit types, else None."""
+    commit types, else None.
+
+    The error lists the types and names `copier update` as the remedy
+    for a store whose guard is older than the tooling: the tooling may
+    write a type that this copy of the guard predates.
+    """
     if any(pattern.match(subject) for pattern in COMMIT_SUBJECT_RES):
         return None
     return (
@@ -85,7 +90,10 @@ def check_commit_subject(subject: str) -> str | None:
         "decision(<project>): <slug> — <chosen> | "
         "prediction(<project>): <slug> — <chosen> | pref-proposal: | "
         "pref-promote: | pref-confirm: ... (n=N) | pref-compact: | "
-        "pref-drift: | pref-extract: | chore:"
+        "pref-drift: | pref-extract: | chore:. "
+        "If the tooling that wrote the subject is newer than this guard, "
+        "update the guard: "
+        "`copier update --answers-file .copier-answers.agentic.yml --trust`"
     )
 
 

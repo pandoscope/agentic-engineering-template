@@ -97,6 +97,7 @@ This template only writes files it is configured to own. It does not silently ta
 | `docs/glossary/`, `docs/architecture.md` | agentic-template |
 | `.editorconfig`, `.codespellrc`, `commitlint.config.mjs` | agentic-template |
 | `scripts/doctor.sh` | agentic-template |
+| `.gitleaks.toml` | agentic-template; an update replaces it, so a repository adds no rules or exceptions of its own |
 | `.github/workflows/template-update.yml`, `.github/workflows/lint.yml` | agentic-template (GitHub forge only) |
 | `.pre-commit-config.yaml` | agentic-template **only** when `agentic_precommit` is `prek`; otherwise not written |
 | `.file-length-allowlist` | seeded once by agentic-template when `agentic_precommit` is `prek`, then owned by the repo |
@@ -178,6 +179,7 @@ Questions asked at generation time (all prefixed `agentic_`):
 | `agentic_forgejo_host` | Forgejo hostname; asked only when `agentic_forge` is `forgejo`. |
 | `agentic_repo_owner` | Repository owner / org. Defaults from `gh api user` or `git config github.user`; fails if neither resolves. |
 | `agentic_release_bot_permissions` | The release bot's GitHub App permissions, as a map from permission name to `read` or `write`, spelled as `org.yml` spells them. pandoscope fills it from `org.yml`; the default is the list a new `org.yml` starts with. Every workflow that mints the bot's token names its permissions, and `tests/test_release_bot_permissions.py` fails when one asks beyond this answer. |
+| `agentic_key_prefix` | Prefix of the keys your organisation generates itself: a lowercase letter, then lowercase letters, digits or underscores. The stamped `.gitleaks.toml` then blocks a commit that holds a key `<prefix>_<purpose>_<random>`, and its header says how to generate one. Empty (the default) leaves gitleaks' default rules alone. Not asked for `session-memory`, which runs no secret scan. |
 | `agentic_repo_host` | Derived — not asked. `github.com`, the Forgejo host, or unset. |
 
 ## Tooling

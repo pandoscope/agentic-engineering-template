@@ -1,6 +1,19 @@
 # Rules of the secret scan, read by the gitleaks hook and by the `leaks` job.
 # Owned by the agentic-engineering-template: an update replaces this file.
 {#- Each subtemplate that runs the scan holds a copy of this source, `template` the authoritative one; tests/test_key_prefix.py keeps the copies equal. #}
+{%- if agentic_key_prefix %}
+#
+# A key we generate has three parts, joined by underscores:
+# - the prefix {{ agentic_key_prefix }},
+# - the purpose, in lowercase letters, digits and underscores,
+# - 64 random lowercase hex digits (32 bytes).
+# Generate one with:
+#
+#   echo "{{ agentic_key_prefix }}_preview_$(openssl rand -hex 32)"
+#
+# The prefix is no secret and adds no strength.
+# The purpose is readable by everyone, so it names nothing confidential.
+{%- endif %}
 
 [extend]
 useDefault = true

@@ -183,7 +183,7 @@ agentic_key_prefix:
   default: ""
   # DECISION:SEC — the answer is rendered into the scan rule's regex as it is,
   # so only characters that stand for themselves there are allowed.
-  validator: "{% if agentic_key_prefix and not agentic_key_prefix | regex_search('^[a-z][a-z0-9_]*$') %}agentic_key_prefix={{ agentic_key_prefix }} must start with a lowercase letter and hold only lowercase letters, digits and underscores{% endif %}"
+  validator: "{% if agentic_key_prefix and not agentic_key_prefix | regex_search('^[a-z][a-z0-9_]*\\Z') %}agentic_key_prefix={{ agentic_key_prefix }} must start with a lowercase letter and hold only lowercase letters, digits and underscores{% endif %}"
   # session-memory runs no secret scan, so copier skips the question there.
   when: "{{ agentic_subtemplate in ('template', 'decision-memory', 'evidence-memory') }}"
 

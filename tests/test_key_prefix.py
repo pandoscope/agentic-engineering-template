@@ -219,7 +219,9 @@ def test_the_readme_forbids_local_edits_and_promises_no_replacement() -> None:
     assert "replaces" not in row
 
 
-@pytest.mark.parametrize("prefix", ["Acme", "acme-corp", "a.*", "1acme", "a'''"])
+@pytest.mark.parametrize(
+    "prefix", ["Acme", "acme-corp", "a.*", "1acme", "a'''", "pando\n"]
+)
 def test_a_prefix_that_is_no_lowercase_name_stops_the_stamp(
     tmp_path: Path, base_answers: dict[str, str], prefix: str
 ) -> None:

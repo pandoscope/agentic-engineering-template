@@ -62,6 +62,17 @@ def template_repo(tmp_path: Path, checkout: Path = PROJECT_ROOT) -> Path:
     return repo
 
 
+def release(template: Path, copier_yml: str, tag: str) -> None:
+    """Commit `copier_yml` as the questions of a `template_repo` and tag it.
+
+    Raises:
+        subprocess.CalledProcessError: a git command failed.
+    """
+    (template / "copier.yml").write_text(copier_yml)
+    run_git(template, "commit", "-q", "-am", f"chore: release {tag}")
+    run_git(template, "tag", tag)
+
+
 def check_file_contents(
     file_path: Path,
     expected_strs: Sequence[str] = (),

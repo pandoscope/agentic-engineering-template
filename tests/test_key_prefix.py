@@ -8,9 +8,16 @@ import subprocess
 import tomllib
 from pathlib import Path
 
+import copier
 import pytest
 
-from tests.render_support import PROJECT_ROOT, check_file_contents
+from tests.render_support import (
+    PROJECT_ROOT,
+    check_file_contents,
+    release,
+    run_git,
+    template_repo,
+)
 from tests.secret_scan_support import (
     SCANNED_SUBTEMPLATES,
     assert_no_leak,
@@ -228,3 +235,47 @@ def test_a_prefix_that_is_no_lowercase_name_stops_the_stamp(
     """The prefix lands inside the rule's regex, and a key is lowercase."""
     with pytest.raises(ValueError, match="agentic_key_prefix"):
         stamp_repo(tmp_path, base_answers, prefix)
+
+
+@pytest.mark.parametrize("prefix", ["Pando", "|\n  pando"])
+@pytest.mark.parametrize("subtemplate", SCANNED_SUBTEMPLATES)
+def test_an_update_stops_on_an_invalid_stored_prefix(
+    tmp_path: Path, base_answers: dict[str, str], subtemplate: str, prefix: str
+) -> None:
+    """Someone sets the prefix in the answers before the update that asks for it.
+    The update names the answer instead of rendering a scan without the rule.
+    """
+    template = template_repo(tmp_path)
+    with_prefix = (template / "copier.yml").read_text()
+    without_prefix = re.sub(
+        r"(?m)^agentic_key_prefix\w*:\n(?:  .*\n)+", "", with_prefix
+    )
+    assert without_prefix != with_prefix, "fixture: copier.yml asks for no prefix"
+    release(template, without_prefix, "v1.1.0")
+    release(template, with_prefix, "v1.2.0")
+    repo = tmp_path / "stamp"
+    copier.run_copy(
+        src_path=str(template),
+        dst_path=repo,
+        data={**base_answers, "agentic_subtemplate": subtemplate},
+        defaults=True,
+        unsafe=True,
+        skip_tasks=True,
+        vcs_ref="v1.1.0",
+    )
+    with (repo / ".copier-answers.agentic.yml").open("a") as answers:
+        answers.write(f"agentic_key_prefix: {prefix}\n")
+    run_git(repo, "init", "-q")
+    run_git(repo, "add", "-A")
+    run_git(repo, "commit", "-q", "-m", "chore: stamp")
+
+    with pytest.raises(ValueError, match="agentic_key_prefix"):
+        copier.run_update(
+            dst_path=repo,
+            answers_file=".copier-answers.agentic.yml",
+            defaults=True,
+            overwrite=True,
+            unsafe=True,
+            skip_tasks=True,
+            vcs_ref="v1.2.0",
+        )

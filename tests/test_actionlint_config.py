@@ -11,7 +11,13 @@ import pytest
 import yaml
 
 from tests.conftest import load_module
-from tests.render_support import PROJECT_ROOT, render_answers, run_git, template_repo
+from tests.render_support import (
+    PROJECT_ROOT,
+    release,
+    render_answers,
+    run_git,
+    template_repo,
+)
 
 
 def _stamp(tmp_path: Path, base_answers: dict[str, str], runner: str) -> Path:
@@ -139,12 +145,6 @@ def test_an_answer_that_names_no_label_fails_a_store_stamp(
         _stamp(tmp_path, answers, "[]")
 
 
-def _release(template: Path, copier_yml: str, tag: str) -> None:
-    (template / "copier.yml").write_text(copier_yml)
-    run_git(template, "commit", "-q", "-am", f"chore: release {tag}")
-    run_git(template, "tag", tag)
-
-
 def test_a_store_update_stops_on_a_stored_answer_without_a_label(
     tmp_path: Path,
 ) -> None:
@@ -157,8 +157,8 @@ def test_a_store_update_stops_on_a_stored_answer_without_a_label(
         r"(?m)^agentic_actionlint_labels:\n(?:  .*\n)+", "", with_check
     )
     assert without_check != with_check, "fixture: copier.yml holds no check"
-    _release(template, without_check, "v1.1.0")
-    _release(template, with_check, "v1.2.0")
+    release(template, without_check, "v1.1.0")
+    release(template, with_check, "v1.2.0")
     store = tmp_path / "store"
     store.mkdir()
     run_git(store, "init", "-q")

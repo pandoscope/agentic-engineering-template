@@ -330,6 +330,29 @@ def actionlint_labels(runner: str) -> list[str]:
     return [label for label in labels if label.lower() not in ACTIONLINT_KNOWN_LABELS]
 
 
+def checked_key_prefix(prefix: str) -> str:
+    """The agentic_key_prefix answer, when the scan rule's regex can hold it.
+
+    copier.yml's agentic_key_prefix_checked calls it for every stamp and
+    update, so its ValueError is the check on the answer.
+
+    Args:
+        prefix: the agentic_key_prefix answer; empty asks for no rule.
+
+    Returns:
+        The answer, unchanged.
+
+    Raises:
+        ValueError: the answer is not empty and no lowercase name.
+    """
+    if prefix and not re.fullmatch(r"[a-z][a-z0-9_]*", prefix):
+        raise ValueError(
+            f"agentic_key_prefix={prefix!r} must start with a lowercase letter "
+            "and hold only lowercase letters, digits and underscores"
+        )
+    return prefix
+
+
 def _git_remote_url() -> str | None:
     try:
         result = subprocess.run(
@@ -398,3 +421,4 @@ class AgenticExtension(Extension):
         environment.globals["disambiguate_command"] = disambiguate_command
         environment.globals["disambiguate_pin"] = disambiguate_pin
         environment.globals["actionlint_labels"] = actionlint_labels
+        environment.globals["checked_key_prefix"] = checked_key_prefix

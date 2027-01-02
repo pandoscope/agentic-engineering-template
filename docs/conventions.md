@@ -29,6 +29,7 @@ For any change touching a templated file, always follow this route:
      --data agentic_project_slug=agentic-engineering-template \
      --data agentic_repo_owner=pandoscope \
      --data agentic_merge_approvers=pando-genet \
+     --data agentic_key_prefix=pando \
      . <tmp-render-dir>
    ```
 

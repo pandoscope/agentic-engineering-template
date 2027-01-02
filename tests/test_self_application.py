@@ -66,6 +66,7 @@ def test_repo_root_matches_the_rendered_template(tmp_path: Path) -> None:
             "agentic_project_slug": "agentic-engineering-template",
             "agentic_repo_owner": "pandoscope",
             "agentic_merge_approvers": "pando-genet",
+            "agentic_key_prefix": "pando",
         },
         defaults=True,
         unsafe=True,

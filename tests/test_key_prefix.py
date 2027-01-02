@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import re
 import secrets
+import subprocess
 import tomllib
 from pathlib import Path
 
 import pytest
 
-from tests.render_support import PROJECT_ROOT
+from tests.render_support import PROJECT_ROOT, check_file_contents
 from tests.secret_scan_support import (
     SCANNED_SUBTEMPLATES,
     assert_no_leak,
@@ -76,12 +77,59 @@ def test_the_ci_scan_fails_on_what_a_default_rule_knows(
     assert_one_leak(scan_as_ci(repo, f"{token}\n"), token)
 
 
-def test_the_hook_lets_a_placeholder_pass(
+def _documented_command(repo: Path) -> str:
+    """Return the command that the header of `.gitleaks.toml` documents."""
+    (command,) = re.findall(
+        r"^#\s+(echo .*openssl.*)$", (repo / ".gitleaks.toml").read_text(), re.M
+    )
+    return command
+
+
+@pytest.mark.parametrize("subtemplate", SCANNED_SUBTEMPLATES)
+def test_the_documented_command_generates_a_key_the_rule_finds(
+    tmp_path: Path, base_answers: dict[str, str], subtemplate: str
+) -> None:
+    repo = stamp_repo(tmp_path, base_answers, "acme", subtemplate)
+    key = subprocess.run(
+        ["bash", "-c", _documented_command(repo)],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+    (rule,) = _scan_config(repo)["rules"]
+    assert re.fullmatch(rule["regex"], key)
+
+
+def test_the_hook_lets_the_documented_command_and_a_placeholder_pass(
     tmp_path: Path, base_answers: dict[str, str]
 ) -> None:
     repo = stamp_repo(tmp_path, base_answers, "pando")
+    content = f"{_documented_command(repo)}\npando_preview_<random>\n"
 
-    assert_no_leak(commit_through_hook(repo, "pando_preview_<random>\n"))
+    assert_no_leak(commit_through_hook(repo, content))
+
+
+@needs_the_job_platform
+def test_the_ci_scan_lets_the_documented_command_and_a_placeholder_pass(
+    tmp_path: Path, base_answers: dict[str, str]
+) -> None:
+    repo = stamp_repo(tmp_path, base_answers, "pando")
+    content = f"{_documented_command(repo)}\npando_preview_<random>\n"
+
+    assert_no_leak(scan_as_ci(repo, content))
+
+
+def test_the_agent_rules_name_the_format_when_a_prefix_is_answered(
+    tmp_path: Path, base_answers: dict[str, str]
+) -> None:
+    named = stamp_repo(tmp_path / "named", base_answers, "acme")
+    check_file_contents(
+        named / "AGENTS.md", ["`acme_<purpose>_<random>`", "`.gitleaks.toml`"]
+    )
+
+    unnamed = stamp_repo(tmp_path / "unnamed", base_answers, None)
+    check_file_contents(unnamed / "AGENTS.md", unexpect_strs=[".gitleaks.toml"])
 
 
 @pytest.mark.parametrize("subtemplate", SCANNED_SUBTEMPLATES)
